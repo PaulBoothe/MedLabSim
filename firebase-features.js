@@ -385,14 +385,15 @@ function computePlayerMetrics(snapshot, achievementsMap) {
     let certificateLabel = 'None';
     if (capAccredited) certificateLabel = 'CAP Accredited';
     else if (goldCertificate) certificateLabel = 'CMS Compliance';
+    else if (cert?.grade === 'waiver') certificateLabel = 'CLIA Waiver';
     else if (cert) certificateLabel = 'CLIA Registration';
 
     const currentDay = clampInt(snapshot?.currentDay || 1, 1, 100000);
-    const currentBudget = clampNumber(snapshot?.currentBudget ?? 250000, -100000000, 1000000000);
+    const currentBudget = clampNumber(snapshot?.currentBudget ?? 18000, -100000000, 1000000000);
     const owned = Array.isArray(snapshot?.ownedInstruments) ? snapshot.ownedInstruments : [];
     const instrumentsOnline = clampInt(owned.filter(i => i.status === 'Online').length, 0, 200);
     const instrumentsVerified = clampInt(
-        owned.filter(i => i.verification === 'Verified' || i.verification === 'Complete' || i.status === 'Online').length,
+        owned.filter(i => i.verification === 'Verified' || i.verification === 'Complete' || i.verification === 'Waived' || i.status === 'Online').length,
         0,
         200
     );
@@ -404,7 +405,7 @@ function computePlayerMetrics(snapshot, achievementsMap) {
     const operationsBonus =
         Math.min(instrumentsOnline, 10) * 100 +
         Math.min(currentDay, 365) * 2 +
-        Math.min(50, Math.max(0, Math.floor((currentBudget - 250000) / 10000))) * 10;
+        Math.min(50, Math.max(0, Math.floor((currentBudget - 18000) / 10000))) * 10;
 
     const totalScore = clampInt(achievementPoints + quizBonus + complianceBonus + operationsBonus, 0, 10000000);
 

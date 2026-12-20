@@ -1,15 +1,31 @@
 
         /** --- GAME STATE & CONFIG --- */
-        const gameConfig = { startingBudget: 250000, dailyOperatingCost: 2000, revenuePerTest: 15, baseDailyVolume: 300 };
+        const gameConfig = {
+            startingBudget: 18000,
+            revenuePerTest: 10,
+            waiverFee: 248,
+            registrationFee: 1500,
+            highComplexityUpgradeFee: 250,
+            sendOutCostPerSpecimen: 6,
+            facilityOverhead: { none: 0, waived: 0, moderate: 150, high: 300 }
+        };
         const SAVE_STORAGE_KEY = 'medical-laboratory-simulator-save-v1';
+        const CLIA_COMPETENCY_ELEMENTS = [
+            'Direct observation of routine patient test performance (specimen prep, processing, testing)',
+            'Monitoring the recording and reporting of test results (including critical values & flags)',
+            'Review of intermediate test results, QC records, PT results, and preventive maintenance logs',
+            'Direct observation of instrument maintenance and function checks',
+            'Assessment of test performance via previously analyzed specimens, blind samples, or external PT',
+            'Evaluation of problem-solving skills and troubleshooting workflow'
+        ];
         const personnelRoles = [
-            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, preparation, and routine laboratory workflow. Does not perform high-complexity testing or QC review.', annualSalary: 43700, salary: 43700 / 365, unlockDay: 1 },
-            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Performs routine testing and quality-control tasks. Can build experience before taking on additional supervisory responsibilities.', annualSalary: 63520, salary: 63520 / 365, unlockDay: 1 },
-            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity bench testing, supports troubleshooting and QC review, and can assist with staff training.', annualSalary: 81330, salary: 81330 / 365, unlockDay: 1 },
-            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Supports General Supervisor duties, competency assessments, instrument verification coordination, and preparation for inspections.', annualSalary: 92000, salary: 92000 / 365, unlockDay: 30 },
-            { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, unlockDay: 45 },
-            { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, unlockDay: 75 },
-            { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', description: 'Provides laboratory direction, approves procedures and verification, and leads the laboratory’s compliance program.', annualSalary: 0, salary: 0, playerRole: true, unlockDay: 1 }
+            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, and CLIA-waived benchtop POC testing (up to 20 CBCs/day). Cannot operate moderate- or high-complexity analyzers.', annualSalary: 43700, salary: 43700 / 365, onboardingFee: 500, unlockDay: 1 },
+            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Operates moderate-complexity analyzers (85/day on Mid-Range, 250/day on Top-Tier autoloader) and performs routine QC.', annualSalary: 63520, salary: 63520 / 365, onboardingFee: 3500, unlockDay: 1 },
+            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity testing & manual differentials (110/day Mid-Range, 310/day Top-Tier). Eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, onboardingFee: 5000, unlockDay: 1 },
+            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Top bench throughput (120/day Mid-Range, 350/day Top-Tier) and eligible for formal General Supervisor delegation to sign off 6-element competency assessments.', annualSalary: 92000, salary: 92000 / 365, onboardingFee: 6500, unlockDay: 30 },
+            { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, onboardingFee: 7500, unlockDay: 45 },
+            { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, onboardingFee: 6500, unlockDay: 75 },
+            { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', description: 'Provides laboratory direction, approves procedures and verification, delegates competency supervision, and leads the compliance program.', annualSalary: 0, salary: 0, onboardingFee: 0, playerRole: true, unlockDay: 1 }
         ];
         function personnelRoleSprite(roleId) {
             const roleDetails = {
@@ -30,6 +46,7 @@
         let saveTimeoutId = null;
         let isResettingGame = false;
         let currentDay = 1; let currentBudget = gameConfig.startingBudget;
+        let cumulativeSendOutCount = 0; let cumulativeSendOutCost = 0;
         const complianceState = {
             certificate: null,
             certificationPath: null,
@@ -55,23 +72,112 @@
             ptEnrollment: false,
             staffQualified: true,
             testingDisabled: false,
+            manualDiffEnabled: false,
             permanentActions: []
         };
 
-        const instrumentCatalog = [
-            { 
-                id: 'hem_analyzer', name: 'Hematology Analyzer', price: 85000, color: '#1e293b', w: 80, h: 80, abv: 'HA',
-                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">Precision Criteria</h3>
+        const hematologyIfuHtml = `<h3 style="color:var(--accent-color); margin-top:0;">Precision Criteria</h3>
                     <ul><li>Coefficient of Variation (%CV) must be &le; 5% for all parameters.</li></ul>
                     <h3 style="color:var(--accent-color);">Accuracy Criteria</h3>
                     <ul><li>Correlation coefficient (R) must be &ge; 0.95 compared to reference method.</li></ul>
                     <h3 style="color:var(--accent-color);">AMR Criteria</h3>
                     <ul><li>Results must demonstrate linearity across the specified analytical range.</li></ul>
                     <h3 style="color:var(--accent-color);">Reference Intervals</h3>
-                    <ul><li>At least 95% of healthy donor samples must fall within established normal ranges (Mean &plusmn; 2SD).</li></ul>`,
+                    <ul><li>At least 95% of healthy donor samples must fall within established normal ranges (Mean &plusmn; 2SD).</li></ul>`;
+
+        const instrumentCatalog = [
+            {
+                id: 'benchtop_poc_analyzer',
+                tierLabel: 'Tier 1 · CLIA-Waived Starter',
+                name: 'Benchtop POC Analyzer',
+                price: 15000,
+                color: '#0f172a',
+                w: 72,
+                h: 72,
+                abv: 'POC',
+                waived: true,
+                requiredComplexity: 'waived',
+                machineCapacity: 20,
+                staffThroughput: { mla: 20, mlt: 20, mls: 20, lead_tech: 20 },
+                allowedRoles: ['mla', 'mlt', 'mls', 'lead_tech'],
+                reagentCostPerTest: 0.90,
+                abnormalSendOutRate: 0.25,
+                manualDiffSendOutRate: 0.25,
+                dailyServiceContract: 0,
+                summary: 'CLIA-waived compact CBC analyzer (20 samples/day, MLA-staffed). High 25% abnormal send-out rate; no method verification or PT required.',
+                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Point-of-Care Hematology</h3>
+                    <ul><li>Follow manufacturer instructions for use (IFU) and run built-in electronic checks.</li><li>Flagged abnormal specimens (25%) require referral send-out to a moderate/high-complexity laboratory.</li></ul>`,
+                icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="18" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="66" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="14" y="20" width="68" height="62" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.8"/><path d="M14 27a7 7 0 0 1 7-7h54a7 7 0 0 1 7 7v5H14v-5Z" fill="#0d9488"/><rect x="20" y="24.5" width="22" height="3" rx="1.2" fill="#ccfbf1"/><circle cx="71" cy="26" r="2" fill="#4ade80"/><rect x="20" y="37" width="32" height="22" rx="3" fill="#061626" stroke="#475569" stroke-width="1.5"/><rect x="24" y="41" width="14" height="2.4" rx="1" fill="#2dd4bf"/><rect x="24" y="46" width="11" height="2.4" rx="1" fill="#38bdf8"/><rect x="24" y="51" width="16" height="2.4" rx="1" fill="#f87171"/><path d="M40 53c1.5-5 3.5-5 5-1 1-2.5 2-2.5 3.5 1" fill="none" stroke="#4ade80" stroke-width="1.5" stroke-linecap="round"/><rect x="57" y="37" width="19" height="32" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="66.5" y1="39" x2="66.5" y2="48" stroke="#cbd5e1" stroke-width="2"/><rect x="62" y="48" width="9" height="3.8" rx="1.2" fill="#a855f7"/><rect x="63" y="51.8" width="7" height="12" rx="1.2" fill="#dc2626"/><rect x="63.8" y="54" width="5.4" height="4.5" fill="#f8fafc" opacity="0.92"/><rect x="20" y="64" width="32" height="12" rx="2.5" fill="#cbd5e1"/><circle cx="28" cy="70" r="3.4" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="36" y="68" width="12" height="4" rx="1.5" fill="#0f172a"/></svg>`
+            },
+            {
+                id: 'mid_range_analyzer',
+                tierLabel: 'Tier 2 · Moderate Complexity',
+                name: 'Mid-Range Hematology Analyzer',
+                price: 38000,
+                color: '#1e293b',
+                w: 82,
+                h: 82,
+                abv: 'MID',
+                waived: false,
+                requiredComplexity: 'moderate',
+                machineCapacity: 120,
+                staffThroughput: { mlt: 85, mls: 110, lead_tech: 120 },
+                allowedRoles: ['mlt', 'mls', 'lead_tech'],
+                reagentCostPerTest: 1.45,
+                abnormalSendOutRate: 0.10,
+                manualDiffSendOutRate: 0.02,
+                dailyServiceContract: 18,
+                summary: '5-part differential benchtop analyzer (85–120 samples/day per tech, MLT/MLS/Lead Tech). Cuts abnormal send-outs to 10% (2% w/ manual diff).',
+                ifu: hematologyIfuHtml,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="73" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="8" y="10" width="50" height="47" rx="5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><path d="M8 15a5 5 0 0 1 5-5h40a5 5 0 0 1 5 5v4H8v-4Z" fill="#0284c7"/><rect x="12" y="13" width="16" height="2.5" rx="1" fill="#e0f2fe"/><circle cx="48" cy="14.2" r="1.6" fill="#4ade80"/><circle cx="53" cy="14.2" r="1.6" fill="#38bdf8"/><rect x="12" y="22" width="30" height="29" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/><path d="M14 24h9l-9 11V24Z" fill="#ffffff" opacity="0.06"/><path d="M16 25c4 0 5 3 8 3" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><path d="M38 25c-4 0-5 3-8 3" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-linecap="round"/><rect x="24" y="23" width="6" height="9" rx="1.5" fill="#94a3b8"/><rect x="25.5" y="25" width="3" height="5" fill="#e2e8f0"/><line x1="27" y1="32" x2="27" y2="39" stroke="#cbd5e1" stroke-width="1.6"/><rect x="23" y="38" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="24" y="41.2" width="6" height="8" rx="1" fill="#dc2626"/><rect x="24.5" y="42.5" width="5" height="3.2" fill="#f8fafc" opacity="0.9"/><rect x="22" y="48.5" width="10" height="2" rx="1" fill="#475569"/><rect x="45" y="22" width="9" height="29" rx="2" fill="#cbd5e1"/><circle cx="49.5" cy="27.5" r="3" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="47" y="33" width="5" height="2" rx="1" fill="#38bdf8"/><rect x="46.5" y="38" width="6" height="10" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="1"/><rect x="57" y="37" width="6" height="8" rx="1" fill="#475569"/><rect x="60" y="13" width="31" height="32" rx="3.5" fill="#0f172a" stroke="#64748b" stroke-width="1.8"/><rect x="62.5" y="15.5" width="26" height="24" rx="2" fill="#061626"/><line x1="65" y1="32" x2="77" y2="32" stroke="#334155" stroke-width="1"/><line x1="65" y1="18" x2="65" y2="32" stroke="#334155" stroke-width="1"/><circle cx="67.5" cy="29.5" r="1.2" fill="#38bdf8"/><circle cx="69.5" cy="28.5" r="1.1" fill="#38bdf8"/><circle cx="68.5" cy="27" r="1" fill="#38bdf8"/><circle cx="71" cy="25.5" r="1.2" fill="#4ade80"/><circle cx="72.5" cy="26.5" r="1" fill="#4ade80"/><circle cx="73" cy="22" r="1.4" fill="#a855f7"/><circle cx="74.8" cy="23.2" r="1.2" fill="#a855f7"/><circle cx="71.5" cy="21" r="1.1" fill="#a855f7"/><circle cx="75.2" cy="20" r="1" fill="#fbbf24"/><rect x="79" y="18.5" width="8" height="1.8" rx="0.8" fill="#38bdf8"/><rect x="79" y="21.8" width="6.5" height="1.8" rx="0.8" fill="#4ade80"/><rect x="79" y="25.1" width="7.5" height="1.8" rx="0.8" fill="#f87171"/><path d="M78.5 32c1.5-5 3.5-5 5-1.5 1.2-2.5 2.5-2.5 3.8 1.5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/><rect x="64" y="35.5" width="16" height="2" rx="1" fill="#1e3a5f"/><circle cx="85" cy="36.5" r="1.5" fill="#4ade80"/><rect x="6" y="54" width="84" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="6" y="54" width="84" height="4" rx="2" fill="#cbd5e1"/><rect x="11" y="59" width="74" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="13" y="76" width="70" height="3.5" rx="1" fill="#1e293b"/><rect x="17" y="67.5" width="58" height="11" rx="2" fill="#0284c7" stroke="#38bdf8" stroke-width="1"/><rect x="19" y="73.5" width="54" height="3.5" rx="1" fill="#0369a1"/><g><rect x="21" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="21.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="21.8" y="62.5" width="4.9" height="8.5" rx="0.8" fill="#dc2626"/><rect x="22.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="32" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="32.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="32.8" y="62" width="4.9" height="9" rx="0.8" fill="#dc2626"/><rect x="33.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="43" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="43.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="43.8" y="63" width="4.9" height="8" rx="0.8" fill="#dc2626"/><rect x="44.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="54" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="54.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="54.8" y="62.2" width="4.9" height="8.8" rx="0.8" fill="#dc2626"/><rect x="55.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="65" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="65.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="65.8" y="62.8" width="4.9" height="8.2" rx="0.8" fill="#dc2626"/><rect x="66.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/></g><rect x="78" y="63" width="4.5" height="13" rx="1.5" fill="#1e293b" stroke="#475569" stroke-width="1"/><circle cx="80.2" cy="66.5" r="1.2" fill="#4ade80"/><rect x="79.2" y="70" width="2" height="4" rx="0.8" fill="#38bdf8"/></svg>`
+            },
+            {
+                id: 'top_tier_analyzer',
+                tierLabel: 'Tier 3 · High-Throughput Autoloader',
+                name: 'Top-Tier Hematology Analyzer',
+                price: 125000,
+                color: '#1e1b4b',
+                w: 92,
+                h: 86,
+                abv: 'TOP',
+                waived: false,
+                requiredComplexity: 'moderate',
+                supportsReagentRental: true,
+                reagentRentalMinDay: 30,
+                machineCapacity: 350,
+                staffThroughput: { mlt: 250, mls: 310, lead_tech: 350 },
+                allowedRoles: ['mlt', 'mls', 'lead_tech'],
+                reagentCostPerTest: 1.15,
+                reagentRentalCostPerTest: 3.10,
+                dailyServiceContract: 40,
+                reagentRentalDailyFee: 55,
+                abnormalSendOutRate: 0.06,
+                manualDiffSendOutRate: 0.01,
+                summary: 'Autoloader-boosted flagship analyzer (250–350 samples/day per tech). Available via capital purchase or $0-upfront Reagent Rental (Day 30+).',
+                ifu: hematologyIfuHtml,
+                icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="86" width="12" height="5" rx="2" fill="#334155"/><rect x="76" y="86" width="12" height="5" rx="2" fill="#334155"/><rect x="5" y="8" width="54" height="48" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/><path d="M5 13a5 5 0 0 1 5-5h44a5 5 0 0 1 5 5v5H5v-5Z" fill="#4f46e5"/><rect x="9" y="11.5" width="20" height="2.8" rx="1" fill="#e0e7ff"/><rect x="33" y="11.5" width="10" height="2.8" rx="1" fill="#fbbf24"/><circle cx="50" cy="13" r="1.7" fill="#4ade80"/><circle cx="55" cy="13" r="1.7" fill="#38bdf8"/><rect x="9" y="21" width="22" height="30" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="20" y1="23" x2="20" y2="36" stroke="#cbd5e1" stroke-width="1.8"/><rect x="16" y="36" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="17" y="39.2" width="6" height="9" rx="1" fill="#dc2626"/><rect x="34" y="21" width="21" height="30" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="44.5" y1="23" x2="44.5" y2="36" stroke="#cbd5e1" stroke-width="1.8"/><rect x="40.5" y="36" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="41.5" y="39.2" width="6" height="9" rx="1" fill="#dc2626"/><rect x="61" y="10" width="31" height="36" rx="3.5" fill="#0f172a" stroke="#a78bfa" stroke-width="1.8"/><rect x="63.5" y="12.5" width="26" height="27" rx="2" fill="#061626"/><circle cx="67.5" cy="27" r="1.4" fill="#38bdf8"/><circle cx="70" cy="25" r="1.4" fill="#4ade80"/><circle cx="73" cy="21" r="1.6" fill="#a855f7"/><circle cx="75.5" cy="18.5" r="1.3" fill="#fbbf24"/><rect x="79" y="16" width="8" height="2" rx="0.8" fill="#38bdf8"/><rect x="79" y="20" width="7" height="2" rx="0.8" fill="#4ade80"/><rect x="79" y="24" width="8" height="2" rx="0.8" fill="#f43f5e"/><path d="M66 34c3-5 6-5 9-1 2-3 5-3 9 1" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round"/><rect x="4" y="54" width="88" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="4" y="54" width="88" height="4" rx="2" fill="#c7d2fe"/><rect x="8" y="59" width="80" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="11" y="67.5" width="74" height="11" rx="2" fill="#4338ca" stroke="#818cf8" stroke-width="1"/><g><rect x="14" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="14.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="24" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="24.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="34" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="34.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="44" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="44.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="54" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="54.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="64" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="64.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="74" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="74.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/></g></svg>`
             }
         ];
+
+        function getCatalogItem(catalogId) {
+            const normalized = catalogId === 'hem_analyzer' ? 'mid_range_analyzer' : catalogId;
+            return instrumentCatalog.find(item => item.id === normalized) || null;
+        }
+        function isWaivedInstrument(inst) {
+            const cat = getCatalogItem(inst?.catalogId);
+            return Boolean(cat?.waived);
+        }
+        function isComplexitySufficient(requiredComplexity) {
+            const rank = { none: 0, waived: 1, moderate: 2, high: 3 };
+            const currentRank = rank[complianceState.complexity || 'none'] || 0;
+            const reqRank = rank[requiredComplexity || 'waived'] || 1;
+            return currentRank >= reqRank;
+        }
+        function canRoleOperateCatalog(roleId, catalogData) {
+            if (!catalogData) return false;
+            return (catalogData.allowedRoles || []).includes(roleId);
+        }
+        let pendingAcquisitionType = 'purchase';
 
         let ownedInstruments = []; let instrumentIdCounter = 0; let activeInstrument = null; let ghostElement = null; let isArrangeMode = false; let movingInstrumentId = null; let activeShopSegment = 'instruments';
         let verifyingInstrumentId = null; let activeStudyKey = null; let precisionRunCounter = 0; let accuracyRunCounter = 0; let referenceRunCounter = 0;
@@ -134,6 +240,8 @@
                 savedAt: new Date().toISOString(),
                 currentDay,
                 currentBudget,
+                cumulativeSendOutCount,
+                cumulativeSendOutCost,
                 complianceState,
                 ownedInstruments,
                 personnel,
@@ -215,6 +323,8 @@
         function resetSimulatorStateInMemory() {
             currentDay = 1;
             currentBudget = gameConfig.startingBudget;
+            cumulativeSendOutCount = 0;
+            cumulativeSendOutCost = 0;
             Object.assign(complianceState, {
                 certificate: null,
                 certificationPath: null,
@@ -241,6 +351,7 @@
                 ptEnrollment: false,
                 staffQualified: true,
                 testingDisabled: false,
+                manualDiffEnabled: false,
                 permanentActions: []
             });
             ownedInstruments = [];
@@ -273,7 +384,10 @@
 
             if (Number.isFinite(save.currentDay)) currentDay = Math.max(1, Math.floor(save.currentDay));
             if (Number.isFinite(save.currentBudget)) currentBudget = save.currentBudget;
+            if (Number.isFinite(save.cumulativeSendOutCount)) cumulativeSendOutCount = Math.max(0, Math.floor(save.cumulativeSendOutCount));
+            if (Number.isFinite(save.cumulativeSendOutCost)) cumulativeSendOutCost = Math.max(0, save.cumulativeSendOutCost);
             if (save.complianceState && typeof save.complianceState === 'object') Object.assign(complianceState, save.complianceState);
+            complianceState.manualDiffEnabled = Boolean(complianceState.manualDiffEnabled);
             complianceState.deficiencies = Array.isArray(complianceState.deficiencies) ? complianceState.deficiencies : [];
             complianceState.permanentActions = Array.isArray(complianceState.permanentActions) ? complianceState.permanentActions : [];
             const hadDirectorLogFinding = complianceState.deficiencies.some(item => item.id === 'director-logs');
@@ -317,15 +431,27 @@
                     member.salary = role.salary;
                 }
                 member.assignedInstrumentId ??= null;
+                member.training = member.training && typeof member.training === 'object' ? member.training : {};
+                member.competencies = member.competencies && typeof member.competencies === 'object' ? member.competencies : {};
+                member.delegatedSupervisor = Boolean(member.delegatedSupervisor);
+                member.delegatedDay ??= null;
             });
             personnelIdCounter = Number.isFinite(save.personnelIdCounter) ? save.personnelIdCounter : personnel.length;
             const legacyPtEnrollment = Boolean(complianceState.ptEnrollment);
             instrumentIdCounter = Number.isFinite(save.instrumentIdCounter) ? save.instrumentIdCounter : ownedInstruments.length;
+            ownedInstruments.forEach(inst => {
+                if (inst.catalogId === 'hem_analyzer') inst.catalogId = 'mid_range_analyzer';
+            });
             renumberOwnedInstruments();
             ownedInstruments.forEach(inst => {
+                const cat = getCatalogItem(inst.catalogId);
                 inst.position = save.instrumentPositions?.[inst.id] || inst.position || { x: 0, y: 0 };
+                inst.acquisitionType ??= 'purchase';
                 inst.studies ||= {};
                 inst.studies = Object.fromEntries(requiredVerificationStudies.map(key => [key, inst.studies[key] || 'Not Started']));
+                if (cat?.waived) {
+                    inst.verification = 'Waived';
+                }
                 inst.sopSigned ??= false;
                 inst.sopSignedDay ??= null;
                 inst.maintenanceLog ||= [];
@@ -393,7 +519,7 @@
         function renderOwnedInstrumentSprites() {
             labFloor.querySelectorAll('.instrument-sprite').forEach(sprite => sprite.remove());
             ownedInstruments.forEach(inst => {
-                const catalogData = instrumentCatalog.find(item => item.id === inst.catalogId);
+                const catalogData = getCatalogItem(inst.catalogId);
                 if (!catalogData) return;
                 const position = inst.position || { x: 0, y: 0 };
                 const sprite = document.createElement('div');
@@ -415,7 +541,7 @@
         function renumberOwnedInstruments() {
             const countsByCatalogId = new Map();
             ownedInstruments.forEach(inst => {
-                const catalogData = instrumentCatalog.find(item => item.id === inst.catalogId);
+                const catalogData = getCatalogItem(inst.catalogId);
                 if (!catalogData) return;
                 const number = (countsByCatalogId.get(inst.catalogId) || 0) + 1;
                 countsByCatalogId.set(inst.catalogId, number);
@@ -427,12 +553,14 @@
         }
         function openInstrumentDetail(instId) {
             const inst = ownedInstruments.find(item => item.id === instId);
-            const catalogData = instrumentCatalog.find(item => item.id === inst?.catalogId);
+            const catalogData = getCatalogItem(inst?.catalogId);
             if (!inst || !catalogData) return;
             activeInstrumentDetailId = instId;
             inst.maintenanceLog ||= [];
+            const waived = Boolean(catalogData.waived);
+            const rentalTag = inst.acquisitionType === 'reagent_rental' ? ' · Reagent Rental' : '';
             document.getElementById('instrument-detail-title').textContent = inst.name;
-            document.getElementById('instrument-detail-model').textContent = `${inst.name} · ${catalogData.abv}`;
+            document.getElementById('instrument-detail-model').textContent = `${catalogData.tierLabel || catalogData.abv} · Max ${catalogData.machineCapacity}/day${rentalTag}`;
             document.getElementById('instrument-detail-graphic').innerHTML = catalogData.icon || `<strong>${catalogData.abv}</strong>`;
             const status = document.getElementById('instrument-detail-status');
             status.textContent = inst.status;
@@ -442,22 +570,39 @@
             onlineToggle.setAttribute('aria-checked', String(inst.status === 'Online'));
             onlineToggle.disabled = inst.status !== 'Online' && !assignedWorker;
             const readinessWarnings = [];
-            if (!inst.qcEnrolled) readinessWarnings.push('QC is not performing.');
-            if (!inst.ptEnrolled) readinessWarnings.push('PT enrollment is not active for this instrument.');
+            if (!complianceState.certificate) readinessWarnings.push('File CMS-116 in Compliance to obtain a CLIA certificate before billing patient tests.');
+            if (!waived) {
+                if (!inst.qcEnrolled) readinessWarnings.push('QC is not performing.');
+                if (!inst.ptEnrolled) readinessWarnings.push('PT enrollment is not active.');
+                if (!isInstrumentVerified(inst)) readinessWarnings.push('Method verification is incomplete.');
+                if (!inst.sopSigned) readinessWarnings.push('SOP awaiting Medical Director sign-off.');
+                if (!inst.lisMapping?.signed) readinessWarnings.push('LIS mapping is not verified.');
+            }
+            if (assignedWorker) {
+                const comp = getStaffCompetencyStatus(assignedWorker, inst.catalogId);
+                if (comp.status === 'untrained') readinessWarnings.push(`${assignedWorker.title} needs initial analyzer training sign-off.`);
+                else if (comp.status === 'overdue') readinessWarnings.push(`${assignedWorker.title} has an overdue ${comp.nextLabel} competency assessment.`);
+            }
             const warningBox = document.getElementById('instrument-readiness-warning');
             warningBox.hidden = readinessWarnings.length === 0;
-            warningBox.textContent = readinessWarnings.length ? `Not recommended for routine testing: ${readinessWarnings.join(' ')}` : '';
-            document.getElementById('instrument-detail-actions').innerHTML = `
-                <button class="instrument-action-card ${inst.qcEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handleQcButtonClick('${inst.id}')"><span class="instrument-action-label">Quality Control</span><strong>${inst.qcEnrolled ? 'Performing' : 'Not Performing'}</strong></button>
-                <button class="instrument-action-card ${inst.ptEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handlePtButtonClick('${inst.id}')"><span class="instrument-action-label">Proficiency Testing</span><strong>${inst.ptEnrolled ? 'PT Enrolled' : 'PT Not Enrolled'}</strong></button>
-                ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied</strong></button>'}`;
+            warningBox.textContent = readinessWarnings.length ? `Readiness notice: ${readinessWarnings.join(' ')}` : '';
+            const workerThroughput = assignedWorker ? (catalogData.staffThroughput?.[assignedWorker.roleId] || 0) : 0;
+            const effectiveThroughput = assignedWorker ? Math.min(catalogData.machineCapacity, workerThroughput) : 0;
+            document.getElementById('instrument-detail-actions').innerHTML = waived
+                ? `
+                    <button class="instrument-action-card action-active" disabled><span class="instrument-action-label">CLIA Classification</span><strong>Waived (IFU Checks)</strong></button>
+                    <button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openSendOutsModal()"><span class="instrument-action-label">Daily Throughput</span><strong>${effectiveThroughput} / ${catalogData.machineCapacity} CBCs/day</strong></button>
+                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openCompetencyModal('${assignedWorker.id}', '${inst.catalogId}')"><span class="instrument-action-label">Assigned Staff</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLA+)</strong></button>'}`
+                : `
+                    <button class="instrument-action-card ${inst.qcEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handleQcButtonClick('${inst.id}')"><span class="instrument-action-label">Quality Control</span><strong>${inst.qcEnrolled ? 'Performing' : 'Not Performing'}</strong></button>
+                    <button class="instrument-action-card ${inst.ptEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handlePtButtonClick('${inst.id}')"><span class="instrument-action-label">Proficiency Testing</span><strong>${inst.ptEnrolled ? 'PT Enrolled' : 'PT Not Enrolled'}</strong></button>
+                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openCompetencyModal('${assignedWorker.id}', '${inst.catalogId}')"><span class="instrument-action-label">Assigned (${effectiveThroughput}/day)</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLT+)</strong></button>'}`;
             const lastMaintenance = inst.maintenanceLog.length ? inst.maintenanceLog[inst.maintenanceLog.length - 1] : null;
             document.getElementById('instrument-last-maintenance').textContent = lastMaintenance ? `Day ${lastMaintenance.day} · ${lastMaintenance.label}` : 'Not yet performed';
-            const monthlyMaintenance = inst.catalogId === 'hem_analyzer';
-            document.getElementById('instrument-maintenance-schedule').textContent = monthlyMaintenance ? 'Monthly · every 30 in-game days' : 'As required';
-            document.getElementById('instrument-maintenance-note').textContent = monthlyMaintenance
-                ? 'Preventive maintenance is recorded automatically every 30 in-game days.'
-                : 'No recurring maintenance schedule is configured for this instrument.';
+            document.getElementById('instrument-maintenance-schedule').textContent = waived ? 'Per IFU · Electronic checks' : 'Monthly · every 30 in-game days';
+            document.getElementById('instrument-maintenance-note').textContent = waived
+                ? 'CLIA-waived benchtop analyzer: follow manufacturer IFU and route abnormal flags (25%) as send-outs.'
+                : 'Preventive maintenance is recorded automatically every 30 in-game days.';
             document.getElementById('instrument-detail-modal').style.display = 'flex';
         }
         function closeInstrumentDetail() {
@@ -481,28 +626,38 @@
         function toggleInstrumentOnline() {
             const inst = ownedInstruments.find(item => item.id === activeInstrumentDetailId);
             if (!inst) return;
+            const catalogData = getCatalogItem(inst.catalogId);
             if (inst.status === 'Online') {
                 inst.status = 'Offline';
             } else {
                 const assignedWorker = personnel.find(member => member.id === inst.staffAssignmentId);
                 if (!assignedWorker) {
-                    alert('Assign a staff member to this analyzer before switching it online.');
+                    alert('Assign a qualified staff member to this analyzer before switching it online.');
                     return;
                 }
-                const missingSetup = [];
-                if (!inst.qcEnrolled) missingSetup.push('QC is not performing');
-                if (!inst.ptEnrolled) missingSetup.push('PT enrollment is not active');
-                if (missingSetup.length && !window.confirm(`${missingSetup.join(' and ')}. Running without these safeguards is not recommended. Switch the analyzer online anyway?`)) return;
+                if (!canRoleOperateCatalog(assignedWorker.roleId, catalogData)) {
+                    alert(`${assignedWorker.title} is not qualified to operate ${inst.name}.`);
+                    return;
+                }
+                if (!catalogData?.waived) {
+                    const missingSetup = [];
+                    if (!inst.qcEnrolled) missingSetup.push('QC is not performing');
+                    if (!inst.ptEnrolled) missingSetup.push('PT enrollment is not active');
+                    if (!isInstrumentVerified(inst)) missingSetup.push('method verification is incomplete');
+                    if (!inst.sopSigned) missingSetup.push('SOP is unsigned');
+                    if (!inst.lisMapping?.signed) missingSetup.push('LIS mapping is unverified');
+                    if (missingSetup.length && !window.confirm(`${missingSetup.join(', ')}. Bringing a non-waived analyzer online without these safeguards risks inspection deficiencies. Switch it online anyway?`)) return;
+                }
                 inst.status = 'Online';
             }
             updateInstrumentFloorStatus(inst);
             openInstrumentDetail(inst.id);
             if (rosterModal.style.display === 'flex') populateRoster();
-            scheduleGameSave();
+            updateUI();
         }
         function recordScheduledInstrumentMaintenance() {
             ownedInstruments.forEach(inst => {
-                if (inst.catalogId !== 'hem_analyzer' || !Number.isFinite(inst.nextMaintenanceDay) || currentDay < inst.nextMaintenanceDay) return;
+                if (isWaivedInstrument(inst) || !Number.isFinite(inst.nextMaintenanceDay) || currentDay < inst.nextMaintenanceDay) return;
                 inst.maintenanceLog ||= [];
                 inst.maintenanceLog.push({ day: currentDay, label: 'Monthly preventive maintenance' });
                 inst.lastMaintenanceDay = currentDay;
@@ -614,33 +769,127 @@
         function assignPersonnelToInstrument(personnelId, instrumentId) {
             const member = personnel.find(item => item.id === personnelId);
             const target = ownedInstruments.find(item => item.id === instrumentId);
-            if (!member || !target || target.staffAssignmentId && target.staffAssignmentId !== personnelId) return;
+            const catalogData = getCatalogItem(target?.catalogId);
+            if (!member || !target || !catalogData || target.staffAssignmentId && target.staffAssignmentId !== personnelId) return;
+            if (!canRoleOperateCatalog(member.roleId, catalogData)) {
+                alert(`${member.title} cannot operate ${target.name}. MLAs may only operate CLIA-waived benchtop POC analyzers; assign an MLT, MLS, or Lead Tech to moderate/high-complexity analyzers.`);
+                return;
+            }
             const previous = ownedInstruments.find(item => item.staffAssignmentId === personnelId);
-            if (previous) previous.staffAssignmentId = null;
+            if (previous) {
+                previous.staffAssignmentId = null;
+                previous.status = 'Offline';
+            }
             target.staffAssignmentId = personnelId;
             member.assignedInstrumentId = instrumentId;
             renderOwnedInstrumentSprites();
             if (rosterModal.style.display === 'flex') populateRoster();
-            scheduleGameSave();
+            updateUI();
         }
         function unassignPersonnel(personnelId) {
             const member = personnel.find(item => item.id === personnelId);
             if (!member?.assignedInstrumentId) return;
             const inst = ownedInstruments.find(item => item.id === member.assignedInstrumentId);
-            if (inst) inst.staffAssignmentId = null;
+            if (inst) {
+                inst.staffAssignmentId = null;
+                inst.status = 'Offline';
+            }
             member.assignedInstrumentId = null;
             renderOwnedInstrumentSprites();
             if (rosterModal.style.display === 'flex') populateRoster();
-            scheduleGameSave();
+            updateUI();
+        }
+
+        function hasQualifiedHighComplexityStaff() {
+            return personnel.some(m => m.roleId === 'mls' || m.roleId === 'lead_tech');
+        }
+
+        function calculateDailyFinancials() {
+            const revenueBonus = complianceState.agency === 'CAP' ? 1.1 : 1;
+            const cbcRate = Math.round(gameConfig.revenuePerTest * revenueBonus * 100) / 100;
+            const testingAllowed = Boolean(complianceState.certificate) && !complianceState.testingDisabled;
+            const manualDiffActive = complianceState.complexity === 'high' && complianceState.manualDiffEnabled && hasQualifiedHighComplexityStaff();
+
+            let totalVolume = 0;
+            let grossRevenue = 0;
+            let reagentCost = 0;
+            let sendOutCount = 0;
+            let sendOutCost = 0;
+            let serviceCost = 0;
+            const analyzerBreakdown = [];
+
+            ownedInstruments.forEach(inst => {
+                const catalog = getCatalogItem(inst.catalogId);
+                if (!catalog) return;
+                const worker = personnel.find(m => m.id === inst.staffAssignmentId);
+                const isRental = inst.acquisitionType === 'reagent_rental';
+                const instService = isRental ? (catalog.reagentRentalDailyFee || 0) : (catalog.dailyServiceContract || 0);
+                serviceCost += instService;
+
+                const canRun = testingAllowed && inst.status === 'Online' && worker && canRoleOperateCatalog(worker.roleId, catalog);
+                const staffCap = worker ? (catalog.staffThroughput?.[worker.roleId] || 0) : 0;
+                const volume = canRun ? Math.min(catalog.machineCapacity, staffCap) : 0;
+                const unitReagent = isRental ? (catalog.reagentRentalCostPerTest || catalog.reagentCostPerTest) : catalog.reagentCostPerTest;
+                const instReagent = volume * unitReagent;
+                const sendRate = (!catalog.waived && manualDiffActive) ? catalog.manualDiffSendOutRate : catalog.abnormalSendOutRate;
+                const instSendOuts = Math.round(volume * sendRate);
+                const instSendOutCost = instSendOuts * gameConfig.sendOutCostPerSpecimen;
+                const instRevenue = volume * cbcRate;
+
+                totalVolume += volume;
+                grossRevenue += instRevenue;
+                reagentCost += instReagent;
+                sendOutCount += instSendOuts;
+                sendOutCost += instSendOutCost;
+
+                analyzerBreakdown.push({
+                    id: inst.id,
+                    name: inst.name,
+                    tierLabel: catalog.tierLabel,
+                    status: inst.status,
+                    waived: Boolean(catalog.waived),
+                    isRental,
+                    workerTitle: worker ? getPersonnelShortLabel(worker) : 'Unassigned',
+                    machineCapacity: catalog.machineCapacity,
+                    staffCapacity: staffCap,
+                    volume,
+                    revenue: instRevenue,
+                    reagentCost: instReagent,
+                    sendOutRate: sendRate,
+                    sendOutCount: instSendOuts,
+                    sendOutCost: instSendOutCost,
+                    serviceCost: instService
+                });
+            });
+
+            const overheadKey = complianceState.complexity || 'none';
+            const facilityOverhead = gameConfig.facilityOverhead[overheadKey] ?? 0;
+            const payroll = getDailyPersonnelPayroll();
+            const dailyNet = Math.round((grossRevenue - reagentCost - sendOutCost - serviceCost - facilityOverhead - payroll) * 100) / 100;
+
+            return {
+                cbcRate,
+                testingAllowed,
+                manualDiffActive,
+                totalVolume,
+                grossRevenue: Math.round(grossRevenue * 100) / 100,
+                reagentCost: Math.round(reagentCost * 100) / 100,
+                sendOutCount,
+                sendOutCost: Math.round(sendOutCost * 100) / 100,
+                serviceCost: Math.round(serviceCost * 100) / 100,
+                facilityOverhead,
+                payroll,
+                dailyNet,
+                analyzerBreakdown
+            };
         }
 
         function advanceShift() {
             currentDay++;
-            const revenueBonus = complianceState.agency === 'CAP' ? 1.1 : 1;
-            const dailyRevenue = complianceState.testingDisabled ? 0 : gameConfig.baseDailyVolume * gameConfig.revenuePerTest * revenueBonus;
-            const personnelPayroll = getDailyPersonnelPayroll();
-            const payroll = (complianceState.complexity === 'high' ? 3500 : gameConfig.dailyOperatingCost) + personnelPayroll;
-            currentBudget += dailyRevenue - payroll;
+            const fin = calculateDailyFinancials();
+            currentBudget = Math.round((currentBudget + fin.dailyNet) * 100) / 100;
+            cumulativeSendOutCount += fin.sendOutCount;
+            cumulativeSendOutCost = Math.round((cumulativeSendOutCost + fin.sendOutCost) * 100) / 100;
             recordScheduledInstrumentMaintenance();
             if (complianceState.capInspectionWindowDaysRemaining !== null) {
                 complianceState.capInspectionWindowDaysRemaining--;
@@ -659,6 +908,8 @@
                     complianceState.testingDisabled = true;
                     complianceState.pocTimer = 0;
                 }
+            } else if (complianceState.certificate?.grade === 'waiver') {
+                // Certificate of Waiver has no routine CMS/CAP inspection countdown.
             } else if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'registration') {
                 // CAP registration uses its 11-month application deadline and scheduled CAP inspection, not the CMS survey timer.
             } else if (complianceState.certificate && complianceState.certificate.grade !== 'gold') {
@@ -667,6 +918,8 @@
             }
             updateQCDataOnDayAdvance(); updateUI();
             if (activeInstrumentDetailId && document.getElementById('instrument-detail-modal').style.display === 'flex') openInstrumentDetail(activeInstrumentDetailId);
+            if (document.getElementById('clinical-services-modal')?.style.display === 'flex') renderClinicalServicesModal();
+            if (document.getElementById('sendouts-modal')?.style.display === 'flex') renderSendOutsModal();
         }
         function advanceMultipleDays() {
             advanceDaysInput.value = '7';
@@ -684,17 +937,136 @@
             for (let day = 0; day < daysToAdvance; day++) advanceShift();
         }
         function updateUI() {
-            dayDisplay.textContent = currentDay; budgetDisplay.textContent = "$" + currentBudget.toLocaleString();
-            const revenueBonus = complianceState.agency === 'CAP' ? 1.1 : 1;
-            const personnelPayroll = getDailyPersonnelPayroll();
-            const dailyNet = Math.round(((complianceState.testingDisabled ? 0 : gameConfig.baseDailyVolume * gameConfig.revenuePerTest * revenueBonus) - (complianceState.complexity === 'high' ? 3500 : gameConfig.dailyOperatingCost) - personnelPayroll) * 100) / 100;
+            dayDisplay.textContent = currentDay;
+            budgetDisplay.textContent = (currentBudget < 0 ? '-$' : '$') + Math.abs(Math.round(currentBudget)).toLocaleString();
+            const fin = calculateDailyFinancials();
+            const dailyNet = fin.dailyNet;
             const dailyNetLabel = Math.abs(dailyNet).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            if (dailyNet >= 0) { netDisplay.textContent = `+$${dailyNetLabel} / day`; netDisplay.className = "net-indicator net-positive"; budgetDisplay.style.color = "var(--positive-color)"; }
-            else { netDisplay.textContent = `-$${dailyNetLabel} / day`; netDisplay.className = "net-indicator net-negative"; budgetDisplay.style.color = "var(--negative-color)"; }
+            if (dailyNet >= 0) { netDisplay.textContent = `+$${dailyNetLabel} / day · ${fin.totalVolume} CBCs`; netDisplay.className = "net-indicator net-positive"; budgetDisplay.style.color = "var(--positive-color)"; }
+            else { netDisplay.textContent = `-$${dailyNetLabel} / day · ${fin.totalVolume} CBCs`; netDisplay.className = "net-indicator net-negative"; budgetDisplay.style.color = "var(--negative-color)"; }
             if (shopModal.style.display === "flex") { renderShopSegment(); }
             if (complianceModal.style.display === 'flex') renderComplianceModal();
             updateCertificateFrame();
             scheduleGameSave();
+        }
+
+        /* --- CLINICAL SERVICES & SEND-OUTS MODALS --- */
+        function openClinicalServicesModal() {
+            if (activeInstrument) return;
+            renderClinicalServicesModal();
+            document.getElementById('clinical-services-modal').style.display = 'flex';
+        }
+        function closeClinicalServicesModal() {
+            document.getElementById('clinical-services-modal').style.display = 'none';
+        }
+        function toggleManualDifferentials() {
+            if (complianceState.complexity !== 'high') {
+                alert('In-house manual differentials are High Complexity testing. Upgrade your CLIA certificate to High Complexity in Laboratory Compliance first.');
+                return;
+            }
+            if (!hasQualifiedHighComplexityStaff()) {
+                alert('Hire an MLS or Lead Tech to perform High Complexity in-house manual differentials.');
+                return;
+            }
+            complianceState.manualDiffEnabled = !complianceState.manualDiffEnabled;
+            renderClinicalServicesModal();
+            if (document.getElementById('sendouts-modal')?.style.display === 'flex') renderSendOutsModal();
+            updateUI();
+        }
+        function renderClinicalServicesModal() {
+            const container = document.getElementById('clinical-services-content');
+            if (!container) return;
+            const fin = calculateDailyFinancials();
+            const canEnableDiff = complianceState.complexity === 'high' && hasQualifiedHighComplexityStaff();
+
+            container.innerHTML = `
+                <div class="scoreboard-summary">
+                    <div class="scoreboard-kpi"><span>Daily CBC Volume</span><strong>${fin.totalVolume} / day</strong></div>
+                    <div class="scoreboard-kpi"><span>CBC Reimbursement</span><strong>$${fin.cbcRate.toFixed(2)}</strong></div>
+                    <div class="scoreboard-kpi"><span>Daily Gross Revenue</span><strong>+$${fin.grossRevenue.toFixed(2)}</strong></div>
+                    <div class="scoreboard-kpi"><span>Daily Net Margin</span><strong style="color:${fin.dailyNet >= 0 ? 'var(--positive-color)' : 'var(--negative-color)'}">${fin.dailyNet >= 0 ? '+' : '-'}$${Math.abs(fin.dailyNet).toFixed(2)}</strong></div>
+                </div>
+                ${!complianceState.certificate ? '<div class="instrument-readiness-warning">File CMS-116 in <strong>Compliance</strong> to obtain your CLIA certificate before patient testing can generate revenue.</div>' : ''}
+                <div class="compliance-section">
+                    <h3>Daily P&amp;L Breakdown</h3>
+                    <div class="pnl-grid">
+                        <div class="pnl-row"><span>Gross CBC Billing (${fin.totalVolume} × $${fin.cbcRate.toFixed(2)})</span><strong class="net-positive">+$${fin.grossRevenue.toFixed(2)}</strong></div>
+                        <div class="pnl-row"><span>Reagents</span><strong class="net-negative">-$${fin.reagentCost.toFixed(2)}</strong></div>
+                        <div class="pnl-row"><span>Abnormal Send-Outs (${fin.sendOutCount} specimens × $${gameConfig.sendOutCostPerSpecimen})</span><strong class="net-negative">-$${fin.sendOutCost.toFixed(2)}</strong></div>
+                        <div class="pnl-row"><span>Service Contracts &amp; Reagent Rental Fees</span><strong class="net-negative">-$${fin.serviceCost.toFixed(2)}</strong></div>
+                        <div class="pnl-row"><span>Facility Overhead (${complianceState.complexity || 'none'})</span><strong class="net-negative">-$${fin.facilityOverhead.toFixed(2)}</strong></div>
+                        <div class="pnl-row"><span>Staff Payroll (${personnel.length} staff)</span><strong class="net-negative">-$${fin.payroll.toFixed(2)}</strong></div>
+                    </div>
+                </div>
+                <div class="compliance-section">
+                    <h3>In-House Manual Differentials (High Complexity)</h3>
+                    <div class="compliance-status">
+                        <div>
+                            <strong>${fin.manualDiffActive ? 'Active · Low Send-Out Loss (1–2%)' : 'Inactive · Abnormal Diffs Sent Out'}</strong>
+                            <p class="devtools-note">${canEnableDiff ? 'Perform microscopic manual differentials in-house to slash abnormal send-out losses on non-waived analyzers.' : 'Requires High Complexity CLIA certificate and at least one MLS or Lead Tech on staff.'}</p>
+                        </div>
+                        <button class="compliance-action" ${!canEnableDiff ? 'disabled' : ''} onclick="toggleManualDifferentials()">${complianceState.manualDiffEnabled ? 'Disable Manual Diffs' : 'Enable In-House Manual Diffs'}</button>
+                    </div>
+                </div>
+                <div class="compliance-section">
+                    <h3>Analyzer Throughput &amp; Bottlenecks</h3>
+                    ${fin.analyzerBreakdown.length ? `
+                        <div class="board-table-wrap">
+                            <table class="scoreboard-table">
+                                <thead><tr><th>Analyzer</th><th>Status</th><th>Staff</th><th>Machine Cap</th><th>Staff Cap</th><th>Daily CBCs</th><th>Send-Outs</th></tr></thead>
+                                <tbody>
+                                    ${fin.analyzerBreakdown.map(row => `
+                                        <tr>
+                                            <td><strong>${row.name}</strong>${row.isRental ? ' <span class="rental-pill">Rental</span>' : ''}</td>
+                                            <td><span class="status-badge ${getBadgeClass(row.status)}">${row.status}</span></td>
+                                            <td>${row.workerTitle}</td>
+                                            <td>${row.machineCapacity}/day</td>
+                                            <td>${row.staffCapacity ? `${row.staffCapacity}/day` : '—'}</td>
+                                            <td><strong>${row.volume}/day</strong></td>
+                                            <td>${row.sendOutCount}/day (${Math.round(row.sendOutRate * 100)}%)</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : '<p class="devtools-note">No analyzers purchased yet. Open Purchase Catalogue to buy your starter Benchtop POC Analyzer.</p>'}
+                </div>
+            `;
+        }
+
+        function openSendOutsModal() {
+            if (activeInstrument) return;
+            renderSendOutsModal();
+            document.getElementById('sendouts-modal').style.display = 'flex';
+        }
+        function closeSendOutsModal() {
+            document.getElementById('sendouts-modal').style.display = 'none';
+        }
+        function renderSendOutsModal() {
+            const container = document.getElementById('sendouts-content');
+            if (!container) return;
+            const fin = calculateDailyFinancials();
+            container.innerHTML = `
+                <div class="scoreboard-summary">
+                    <div class="scoreboard-kpi"><span>Daily Send-Outs</span><strong>${fin.sendOutCount} / day</strong></div>
+                    <div class="scoreboard-kpi"><span>Daily Send-Out Loss</span><strong style="color:var(--negative-color)">-$${fin.sendOutCost.toFixed(2)}</strong></div>
+                    <div class="scoreboard-kpi"><span>Lifetime Sent Out</span><strong>${cumulativeSendOutCount.toLocaleString()}</strong></div>
+                    <div class="scoreboard-kpi"><span>Lifetime Loss</span><strong style="color:var(--negative-color)">-$${Math.round(cumulativeSendOutCost).toLocaleString()}</strong></div>
+                </div>
+                <div class="compliance-section">
+                    <h3>Why Abnormal Send-Outs Hurt Starter Margins</h3>
+                    <p class="devtools-note">Every abnormal CBC that exceeds your analyzer's capability costs <strong>$${gameConfig.sendOutCostPerSpecimen.toFixed(2)}</strong> in reference-lab send-out fees:</p>
+                    <ul class="sendout-tier-list">
+                        <li><strong>Tier 1 · Benchtop POC Analyzer (CLIA-Waived):</strong> <strong>25%</strong> abnormal send-out rate (no 5-part diff or slide review).</li>
+                        <li><strong>Tier 2 · Mid-Range Analyzer (Moderate):</strong> Cuts send-outs to <strong>10%</strong> (drops to <strong>2%</strong> with High Complexity in-house manual differentials).</li>
+                        <li><strong>Tier 3 · Top-Tier Autoloader (Moderate/High):</strong> Cuts send-outs to <strong>6%</strong> (drops to <strong>1%</strong> with High Complexity in-house manual differentials).</li>
+                    </ul>
+                </div>
+                <div class="cap-form-actions">
+                    <button class="quiz-back-btn" onclick="closeSendOutsModal()">Close</button>
+                    <button class="compliance-action" onclick="closeSendOutsModal(); openClinicalServicesModal()">Open Clinical Services &amp; P&amp;L</button>
+                </div>
+            `;
         }
 
         /** --- SHOP / PLACEMENT --- */
@@ -712,11 +1084,16 @@
         }
         function populateComplianceShop() {
             catalogContainer.innerHTML = '';
+            const nonWaived = ownedInstruments.filter(inst => !isWaivedInstrument(inst));
             if (!ownedInstruments.length) {
                 catalogContainer.innerHTML = '<p class="devtools-note">Purchase an instrument first to add its instrument-specific QC and PT services to the catalogue.</p>';
                 return;
             }
-            ownedInstruments.forEach(inst => {
+            if (!nonWaived.length) {
+                catalogContainer.innerHTML = '<p class="devtools-note">CLIA-waived Benchtop POC Analyzers do not require external PT or daily moderate-complexity QC enrollment. Upgrade to a Mid-Range or Top-Tier analyzer to enroll in QC &amp; PT services.</p>';
+                return;
+            }
+            nonWaived.forEach(inst => {
                 const qcCard = document.createElement('div'); qcCard.className = 'catalog-item';
                 if (inst.qcEnrolled) {
                     qcCard.innerHTML = `<div><div class="item-name">QC for ${inst.name}</div><div class="item-price">Performing</div><p class="devtools-note">Quality control is active for this instrument.</p></div><button class="buy-btn" disabled>Performing</button>`;
@@ -735,21 +1112,38 @@
             });
         }
         function populateShop() {
-            catalogContainer.innerHTML = ''; 
+            catalogContainer.innerHTML = '';
             instrumentCatalog.forEach((inst, index) => {
-                const complexityLocked = complianceState.complexity === 'waived' && inst.id !== 'spun_hct';
-                const canAfford = currentBudget >= inst.price && !complexityLocked; const card = document.createElement('div'); card.className = 'catalog-item';
+                const hasCert = Boolean(complianceState.certificate);
+                const complexityOk = inst.waived ? true : isComplexitySufficient(inst.requiredComplexity);
+                const canAfford = currentBudget >= inst.price && complexityOk;
+                const rentalUnlocked = inst.supportsReagentRental && complexityOk && (currentDay >= (inst.reagentRentalMinDay || 30) || ownedInstruments.some(o => !isWaivedInstrument(o)));
+                const card = document.createElement('div');
+                card.className = 'catalog-item analyzer-tier-card';
+                const staffRange = inst.waived ? 'MLA+ · 20/day' : inst.id === 'mid_range_analyzer' ? 'MLT/MLS/Lead · 85–120/day' : 'MLT/MLS/Lead · 250–350/day';
+                const rentalHtml = inst.supportsReagentRental
+                    ? `<button class="buy-btn rental-buy-btn" ${!rentalUnlocked ? 'disabled' : ''} onclick="rentInstrument(${index})">${!complexityOk ? 'Moderate/High CLIA Required' : rentalUnlocked ? 'Reagent Rental · $0 Upfront' : `Reagent Rental Unlocks Day ${inst.reagentRentalMinDay}`}</button>`
+                    : '';
                 card.innerHTML = `
-                    <div style="display:flex; gap:12px; align-items:center;">
-                        <div style="width:48px; height:48px; display:flex; align-items:center; justify-content:center; border-radius:6px; overflow:hidden;">
-                            ${inst.icon ? inst.icon : `<div style=\"width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;background:${inst.color};\">${inst.abv}</div>`}
+                    <div>
+                        <span class="analyzer-tier-tag ${inst.waived ? 'tier-waived' : inst.id === 'top_tier_analyzer' ? 'tier-top' : 'tier-mid'}">${inst.tierLabel}</span>
+                        <div style="display:flex; gap:12px; align-items:center; margin-top:8px;">
+                            <div style="width:58px; height:58px; flex:0 0 58px; display:flex; align-items:center; justify-content:center; border-radius:6px; overflow:hidden; background:rgba(15,23,42,0.8); border:1px solid var(--border-color);">
+                                ${inst.icon || inst.abv}
+                            </div>
+                            <div style="flex:1;">
+                                <div class="item-name">${inst.name}</div>
+                                <div class="item-price" style="margin-bottom:4px;">$${inst.price.toLocaleString()}${inst.supportsReagentRental ? ' <span class="rental-alt-label">or $0 Rental</span>' : ''}</div>
+                                <div class="catalog-specs">${staffRange} · ${Math.round(inst.abnormalSendOutRate * 100)}% send-outs</div>
+                            </div>
                         </div>
-                        <div style="flex:1;">
-                            <div class="item-name">${inst.name}</div>
-                            <div class="item-price">$${Number.isInteger(inst.price) ? inst.price.toLocaleString() : inst.price.toFixed(2)}</div>
-                        </div>
+                        <p class="catalog-desc">${inst.summary}</p>
+                        ${!hasCert && inst.waived ? '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing CBCs.</p>' : ''}
                     </div>
-                    <button class="buy-btn" ${!canAfford ? 'disabled' : ''} onclick="buyInstrument(${index})">${complexityLocked ? 'High Complexity Required' : canAfford ? 'Purchase' : 'Insufficient Funds'}</button>`;
+                    <div class="catalog-card-actions">
+                        <button class="buy-btn" ${!canAfford ? 'disabled' : ''} onclick="buyInstrument(${index})">${!complexityOk ? 'Upgrade to Moderate/High CLIA' : canAfford ? `Purchase · $${inst.price.toLocaleString()}` : 'Insufficient Funds'}</button>
+                        ${rentalHtml}
+                    </div>`;
                 catalogContainer.appendChild(card);
             });
         }
@@ -759,7 +1153,7 @@
             currentBudget -= 2500;
             inst.ptEnrolled = true;
             inst.ptEnrollmentDay = currentDay;
-            complianceState.ptEnrollment = ownedInstruments.every(item => item.ptEnrolled);
+            complianceState.ptEnrollment = ownedInstruments.filter(i => !isWaivedInstrument(i)).every(item => item.ptEnrolled);
             updateUI(); renderShopSegment(); renderComplianceModal();
         }
         function purchaseQcService(instId) {
@@ -776,8 +1170,33 @@
         }
         function buyInstrument(index) {
             const inst = instrumentCatalog[index];
-            if (complianceState.complexity === 'waived' && inst.id !== 'spun_hct') { alert('Waived complexity laboratories cannot purchase this analyzer.'); return; }
-            if (currentBudget >= inst.price) { currentBudget -= inst.price; updateUI(); closeShop(); startPlacementMode(inst, null); }
+            if (!inst) return;
+            if (!inst.waived && !isComplexitySufficient(inst.requiredComplexity)) {
+                alert('Upgrade your CLIA certificate to Moderate or High Complexity in Laboratory Compliance before acquiring this analyzer.');
+                return;
+            }
+            if (currentBudget >= inst.price) {
+                pendingAcquisitionType = 'purchase';
+                currentBudget -= inst.price;
+                updateUI(); closeShop(); startPlacementMode(inst, null);
+            }
+        }
+        function rentInstrument(index) {
+            const inst = instrumentCatalog[index];
+            if (!inst || !inst.supportsReagentRental) return;
+            if (!isComplexitySufficient(inst.requiredComplexity)) {
+                alert('Upgrade your CLIA certificate to Moderate or High Complexity first.');
+                return;
+            }
+            const rentalUnlocked = currentDay >= (inst.reagentRentalMinDay || 30) || ownedInstruments.some(o => !isWaivedInstrument(o));
+            if (!rentalUnlocked) {
+                alert(`Reagent rental agreements unlock on Day ${inst.reagentRentalMinDay} (or after acquiring a Mid-Range analyzer).`);
+                return;
+            }
+            if (!window.confirm(`Enter a $0-upfront Reagent Rental agreement for ${inst.name}? Reagent cost is $${inst.reagentRentalCostPerTest.toFixed(2)}/CBC plus $${inst.reagentRentalDailyFee}/day (includes service contract).`)) return;
+            pendingAcquisitionType = 'reagent_rental';
+            closeShop();
+            startPlacementMode(inst, null);
         }
         function startPlacementMode(catalogData, existingId) {
             activeInstrument = catalogData; movingInstrumentId = existingId; labFloor.style.cursor = 'crosshair';
@@ -793,7 +1212,9 @@
             else {
                 const uniqueId = 'inst_' + instrumentIdCounter++; const perm = document.createElement('div'); perm.id = uniqueId; perm.className = 'instrument-sprite'; perm.style.backgroundColor = activeInstrument.color; perm.style.width = activeInstrument.w + 'px'; perm.style.height = activeInstrument.h + 'px'; perm.style.left = x + 'px'; perm.style.top = y + 'px'; perm.innerHTML = activeInstrument.icon ? activeInstrument.icon : activeInstrument.abv;
                 perm.onclick = (event) => handleInstrumentClick(event, uniqueId); labFloor.appendChild(perm);
-                const newInstrument = { id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, position: { x, y }, status: 'Offline', qc: 'Not Verified', qcEnrolled: false, pt: 'Not Verified', verification: 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, staffAssignmentId: null, sopSigned: false, sopSignedDay: null, maintenanceLog: [], nextMaintenanceDay: currentDay + 30, lisMapping: { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' }, studies: Object.fromEntries(requiredVerificationStudies.map(key => [key, 'Not Started'])) };
+                const isWaived = Boolean(activeInstrument.waived);
+                const newInstrument = { id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, acquisitionType: pendingAcquisitionType || 'purchase', position: { x, y }, status: 'Offline', qc: isWaived ? 'Waived' : 'Not Verified', qcEnrolled: false, pt: isWaived ? 'Waived' : 'Not Verified', ptEnrolled: false, verification: isWaived ? 'Waived' : 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, staffAssignmentId: null, sopSigned: false, sopSignedDay: null, maintenanceLog: [], nextMaintenanceDay: currentDay + 30, lisMapping: { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' }, studies: Object.fromEntries(requiredVerificationStudies.map(key => [key, 'Not Started'])) };
+                pendingAcquisitionType = 'purchase';
                 ownedInstruments.push(newInstrument);
                 renumberOwnedInstruments();
                 perm.title = newInstrument.name;
@@ -814,7 +1235,7 @@
                 openInstrumentDetail(domId);
                 return;
             }
-            const instData = ownedInstruments.find(i => i.id === domId); const catalogData = instrumentCatalog.find(c => c.id === instData.catalogId);
+            const instData = ownedInstruments.find(i => i.id === domId); const catalogData = getCatalogItem(instData.catalogId);
             document.getElementById(domId).style.display = 'none'; startPlacementMode(catalogData, domId);
             if (ghostElement) { ghostElement.style.left = e.clientX + 'px'; ghostElement.style.top = e.clientY + 'px'; }
         }
@@ -861,7 +1282,7 @@
             const floorCapNumber = document.getElementById('floor-cap-number');
             const hasCertificate = Boolean(complianceState.certificate);
             if (floorCertificateSeal) {
-                const certificateLabel = !hasCertificate ? 'NONE' : complianceState.certificate.grade === 'registration' ? 'REG' : complianceState.certificate.title.includes('Accreditation') ? 'CAP' : 'CMS';
+                const certificateLabel = !hasCertificate ? 'NONE' : complianceState.certificate.grade === 'waiver' ? 'COW' : complianceState.certificate.grade === 'registration' ? 'REG' : complianceState.certificate.title.includes('Accreditation') ? 'CAP' : 'CMS';
                 const certificateText = floorCertificateSeal.querySelector('.floor-certificate-label');
                 if (certificateText) certificateText.textContent = certificateLabel;
                 else floorCertificateSeal.textContent = certificateLabel;
@@ -882,6 +1303,7 @@
                 const capApplicationPending = hasCertificate && complianceState.certificationPath === 'cap' && complianceState.certificate.grade === 'registration' && complianceState.capApplicationSubmittedDay === null;
                 if (floorInspectionLabel) floorInspectionLabel.textContent = capApplicationPending ? 'Time to apply to CAP' : complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open' ? 'CAP inspection' : 'Inspection window';
                 if (!hasCertificate) floorInspection.textContent = '';
+                else if (complianceState.certificate.grade === 'waiver') floorInspection.textContent = 'Waived (No routine survey)';
                 else if (capApplicationPending) {
                     const daysToApply = Math.max(0, (complianceState.capApplicationDeadlineDay ?? currentDay) - currentDay);
                     floorInspection.textContent = daysToApply === 330 ? '11 months (330 days)' : `${daysToApply} day${daysToApply === 1 ? '' : 's'}`;
@@ -912,14 +1334,39 @@
             complianceState[key] = !complianceState[key];
             renderComplianceModal(); updateUI();
         }
+        function onRegistrationComplexityChange() {
+            const complexity = document.querySelector('input[name="lab-complexity"]:checked')?.value;
+            const pathSection = document.getElementById('registration-pathway-section');
+            const submitBtn = document.getElementById('registration-submit-btn');
+            const isWaived = complexity === 'waived';
+            if (pathSection) pathSection.hidden = isWaived;
+            if (submitBtn) {
+                submitBtn.textContent = isWaived
+                    ? `Submit CMS-116 (Certificate of Waiver) · $${gameConfig.waiverFee}`
+                    : `Submit CMS-116 (Registration) · $${gameConfig.registrationFee.toLocaleString()}`;
+            }
+        }
         function submitRegistration() {
             const complexity = document.querySelector('input[name="lab-complexity"]:checked')?.value;
             const certificationPath = document.querySelector('input[name="certificate-path"]:checked')?.value;
-            if (!complexity || !certificationPath) { alert('Select a laboratory complexity and certificate pathway before submitting.'); return; }
-            if (currentBudget < 1500) { alert('The $1,500 application fee cannot be paid.'); return; }
-            currentBudget -= 1500;
+            if (!complexity) { alert('Select a laboratory complexity before submitting Form CMS-116.'); return; }
+            if (complexity === 'waived') {
+                if (currentBudget < gameConfig.waiverFee) { alert(`The $${gameConfig.waiverFee} Certificate of Waiver fee cannot be paid.`); return; }
+                currentBudget -= gameConfig.waiverFee;
+                complianceState.complexity = 'waived';
+                complianceState.certificationPath = 'waiver';
+                complianceState.agency = 'CMS';
+                complianceState.cliaId ||= generateCliaId();
+                complianceState.inspectionTimer = 730;
+                complianceState.certificate = { title: 'Certificate of Waiver', grade: 'waiver', issuedDay: currentDay, expiresDay: currentDay + 730 };
+                closeComplianceModal(); updateUI();
+                return;
+            }
+            if (!certificationPath) { alert('Select a certificate pathway (CMS or CAP) before submitting.'); return; }
+            if (currentBudget < gameConfig.registrationFee) { alert(`The $${gameConfig.registrationFee.toLocaleString()} registration fee cannot be paid.`); return; }
+            currentBudget -= gameConfig.registrationFee;
             complianceState.complexity = complexity; complianceState.certificationPath = certificationPath; complianceState.agency = 'CMS';
-            complianceState.cliaId = generateCliaId();
+            complianceState.cliaId ||= generateCliaId();
             complianceState.inspectionTimer = 90;
             complianceState.capApplicationDeadlineDay = certificationPath === 'cap' ? currentDay + 330 : null;
             complianceState.capApplicationSubmittedDay = null;
@@ -937,38 +1384,102 @@
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
             closeComplianceModal(); updateUI();
         }
-        function getInspectionDeficiencies() {
+        function openComplexityUpgradeForm() {
+            complianceContent.innerHTML = `
+                <div class="compliance-section registration-intro"><span class="cap-form-kicker">Updated CMS-116</span><h3>Upgrade from Certificate of Waiver</h3><p class="devtools-note">Upgrade your CLIA certificate to Moderate or High Complexity ($${gameConfig.registrationFee.toLocaleString()}) to unlock Mid-Range &amp; Top-Tier analyzers and pursue CMS Compliance or CAP Accreditation.</p></div>
+                <div class="compliance-section"><h3>Target Complexity</h3>
+                    <div class="compliance-grid">
+                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="moderate" checked><strong>Moderate Complexity</strong><span>Unlocks Mid-Range &amp; Top-Tier hematology analyzers (requires MLT/MLS/Lead Tech staff, verification, QC, PT, SOP, LIS, and 6-element competencies).</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="high"><strong>High Complexity</strong><span>Includes Moderate Complexity plus in-house microscopic manual differentials (requires MLS/Lead Tech) to slash send-out losses to 1–2%.</span></label>
+                    </div>
+                </div>
+                <div class="compliance-section"><h3>Certificate Pathway</h3>
+                    <div class="compliance-grid certificate-path-grid">
+                        <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>Pursue a CMS state survey starting 90 days after registration.</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Apply within 11 months (330 days); initial inspection occurs 90–180 days after application.</span></label>
+                    </div>
+                </div>
+                <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back</button><button class="compliance-action" onclick="confirmWaiverUpgrade()">Submit Upgrade · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
+        }
+        function confirmWaiverUpgrade() {
+            const complexity = document.querySelector('input[name="upgrade-complexity"]:checked')?.value;
+            const certificationPath = document.querySelector('input[name="upgrade-path"]:checked')?.value;
+            if (!complexity || !certificationPath) return;
+            if (currentBudget < gameConfig.registrationFee) { alert(`Insufficient funds. You need $${gameConfig.registrationFee.toLocaleString()} to upgrade to Moderate/High Complexity.`); return; }
+            currentBudget -= gameConfig.registrationFee;
+            complianceState.complexity = complexity;
+            complianceState.certificationPath = certificationPath;
+            complianceState.agency = 'CMS';
+            complianceState.inspectionTimer = 90;
+            complianceState.capApplicationDeadlineDay = certificationPath === 'cap' ? currentDay + 330 : null;
+            complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
+            renderComplianceModal();
+            updateUI();
+        }
+        function upgradeModerateToHighComplexity() {
+            if (complianceState.complexity !== 'moderate') return;
+            if (!hasQualifiedHighComplexityStaff()) {
+                alert('Hire an MLS or Lead Tech before upgrading to High Complexity for in-house manual differentials.');
+                return;
+            }
+            if (currentBudget < gameConfig.highComplexityUpgradeFee) {
+                alert(`Insufficient funds. Updating CMS-116 to High Complexity costs $${gameConfig.highComplexityUpgradeFee}.`);
+                return;
+            }
+            currentBudget -= gameConfig.highComplexityUpgradeFee;
+            complianceState.complexity = 'high';
+            complianceState.manualDiffEnabled = true;
+            renderComplianceModal();
+            updateUI();
+        }
+        function getInspectionDeficiencies(isCap = false) {
             const findings = [];
-            const activeAnalyzers = ownedInstruments.filter(inst => inst.status === 'Online');
+            const activeAnalyzers = ownedInstruments.filter(inst => inst.status === 'Online' && !isWaivedInstrument(inst));
             if (!activeAnalyzers.length) return findings;
-            if (complianceState.complexity === 'high' && !complianceState.staffQualified) {
-                findings.push({ id: 'staff', text: 'High Complexity laboratory is using under-qualified staff.', fine: 10000, action: 'Staff training completed and competency records added.' });
+            const fee = amount => (isCap ? 0 : amount);
+            if (complianceState.complexity === 'high' && (!complianceState.staffQualified || !hasQualifiedHighComplexityStaff())) {
+                findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS/Lead Tech testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
             }
             const activeAnalyzersVerified = activeAnalyzers.every(inst => requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass') && isInstrumentVerified(inst));
             if (!activeAnalyzersVerified) {
-                findings.push({ id: 'checklist-verification', text: 'The pre-inspection checklist is incomplete: instrument verification records are not 100% complete.', fine: 10000, action: 'All instruments must complete their verification studies before release.' });
+                findings.push({ id: 'checklist-verification', text: 'The pre-inspection checklist is incomplete: non-waived instrument verification records are not 100% complete.', fine: fee(10000), nonMonetary: isCap, action: 'All non-waived instruments must complete method verification before release.' });
             }
             activeAnalyzers.forEach(inst => {
                 const studiesComplete = requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass');
                 if (!studiesComplete) {
-                    findings.push({ id: `verification-${inst.id}`, text: `${inst.name} was placed Online before all verification studies were completed.`, fine: 15000, action: `${inst.name} release workflow requires completed verification.` });
+                    findings.push({ id: `verification-${inst.id}`, text: `${inst.name} was placed Online before all verification studies were completed.`, fine: fee(15000), nonMonetary: isCap, action: `${inst.name} release workflow requires completed verification.` });
                 }
             });
             activeAnalyzers.forEach(inst => {
                 if (getQcMonthStatus(inst, getCurrentQcMonthKey()) === 'Out of Control' && inst.qc !== 'Verified' && inst.qc !== 'Pass') {
-                    findings.push({ id: `qc-${inst.id}`, text: `${inst.name} has an out-of-control QC period without documented corrective action.`, fine: 7500, action: 'QC review and corrective-action documentation required.' });
+                    findings.push({ id: `qc-${inst.id}`, text: `${inst.name} has an out-of-control QC period without documented corrective action.`, fine: fee(7500), nonMonetary: isCap, action: 'QC review and corrective-action documentation required.' });
                 }
             });
             activeAnalyzers.forEach(inst => {
                 if (!inst.ptEnrolled) {
-                    findings.push({ id: `pt-${inst.id}`, text: `${inst.name} has no proficiency testing enrollment on file.`, fine: 7500, action: `Purchase annual PT enrollment for ${inst.name}.` });
+                    findings.push({ id: `pt-${inst.id}`, text: `${inst.name} has no proficiency testing enrollment on file.`, fine: fee(7500), nonMonetary: isCap, action: `Enroll ${inst.name} in external proficiency testing.` });
+                }
+            });
+            activeAnalyzers.forEach(inst => {
+                if (!inst.sopSigned) {
+                    findings.push({ id: `sop-${inst.id}`, text: `${inst.name} is operating without a Medical Director–signed SOP.`, fine: fee(5000), nonMonetary: isCap, action: `Medical Director review and sign-off completed for ${inst.name} SOP.` });
+                }
+                if (!inst.lisMapping?.signed) {
+                    findings.push({ id: `lis-${inst.id}`, text: `${inst.name} lacks signed LIS interface mapping verification.`, fine: fee(5000), nonMonetary: isCap, action: `LIS mapping verified and signed off for ${inst.name}.` });
+                }
+                const worker = personnel.find(m => m.id === inst.staffAssignmentId);
+                if (worker) {
+                    const comp = getStaffCompetencyStatus(worker, inst.catalogId);
+                    if (comp.status === 'untrained' || comp.status === 'overdue') {
+                        findings.push({ id: `competency-${worker.id}-${inst.id}`, text: `${worker.title} assigned to ${inst.name} has ${comp.status === 'untrained' ? 'missing initial training' : `overdue ${comp.nextLabel} 6-element competency assessment`}.`, fine: fee(5000), nonMonetary: isCap, action: `Documented per-analyzer training and 6-element competency sign-off for ${worker.title}.` });
+                    }
                 }
             });
             return findings;
         }
         function runInspection() {
             if (!complianceState.certificate || complianceState.certificate.grade === 'gold') return;
-            complianceState.deficiencies = getInspectionDeficiencies();
+            complianceState.deficiencies = getInspectionDeficiencies(true);
             if (!complianceState.deficiencies.length) {
                 awardGoldCertificate();
                 alert('The Inspector has arrived. The laboratory passed inspection with no deficiencies.');
@@ -1034,7 +1545,7 @@
             complianceState.capInspectionScheduledDay = null;
             complianceState.capReinspectionWindowDaysRemaining = null;
             complianceState.capReinspectionScheduledDay = null;
-            complianceState.deficiencies = getInspectionDeficiencies();
+            complianceState.deficiencies = getInspectionDeficiencies(true);
             complianceState.capInspectionCycle = complianceState.capInspectionStatus === 'reinspection-window' ? 'reaccreditation' : 'initial';
             complianceState.capInspectionStatus = 'results-ready';
             openCapInspectionAlert();
@@ -1067,7 +1578,7 @@
             const wasReaccreditation = inspectionCycle === 'reaccreditation';
             const findings = complianceState.deficiencies || [];
             const resultRows = findings.length
-                ? `<div class="cap-results-list">${findings.map((item, index) => `<article class="cap-results-finding"><strong>Finding ${index + 1} · ${item.id.startsWith('verification-') ? 'Instrument verification' : item.id.startsWith('qc-') ? 'Quality control' : item.id}</strong><p>${item.text}</p><small>Corrective action: ${item.action} · Fine: $${item.fine.toLocaleString()}</small></article>`).join('')}</div>`
+                ? `<div class="cap-results-list">${findings.map((item, index) => `<article class="cap-results-finding"><strong>Finding ${index + 1} · ${item.id.startsWith('verification-') ? 'Instrument verification' : item.id.startsWith('qc-') ? 'Quality control' : item.id.startsWith('competency-') ? 'Personnel competency' : item.id}</strong><p>${item.text}</p><small>Corrective action: ${item.action} · ${item.nonMonetary || !item.fine ? 'Non-monetary CAP deficiency (30-day POC response required)' : `Fine: $${item.fine.toLocaleString()}`}</small></article>`).join('')}</div>`
                 : '<p class="devtools-note">No deficiencies were identified during the CAP inspection.</p>';
             capInspectionResultsContent.innerHTML = `
                 <section class="cap-results-banner ${passed ? '' : 'fail'}"><div class="cap-results-status-mark" aria-hidden="true">${passed ? '✓' : '!'}</div><div><h3>${passed ? wasReaccreditation ? 'Accreditation renewed' : 'Accreditation awarded' : 'Plan of Correction required'}</h3><p>${passed ? wasReaccreditation ? 'The laboratory passed its CAP reaccreditation inspection and its accreditation has been renewed for another two-year cycle.' : 'The laboratory passed its initial CAP inspection and has been awarded a Certificate of Accreditation.' : `The ${wasReaccreditation ? 'CAP reaccreditation' : 'initial CAP'} inspection identified ${findings.length} finding(s). Resolve them within ${complianceState.pocTimer} days.`}</p></div></section>
@@ -1101,8 +1612,10 @@
         }
         function resolveDeficiency(deficiencyId) {
             const deficiency = complianceState.deficiencies.find(item => item.id === deficiencyId);
-            if (!deficiency || currentBudget < deficiency.fine) { alert('Insufficient funds for this corrective action.'); return; }
-            currentBudget -= deficiency.fine;
+            if (!deficiency) return;
+            const fineAmount = deficiency.nonMonetary ? 0 : (Number(deficiency.fine) || 0);
+            if (fineAmount > 0 && currentBudget < fineAmount) { alert('Insufficient funds for this corrective action.'); return; }
+            if (fineAmount > 0) currentBudget -= fineAmount;
             complianceState.permanentActions.push(deficiency.action);
             complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== deficiencyId);
             if (!complianceState.deficiencies.length) {
@@ -1115,24 +1628,30 @@
             if (!complianceContent) return;
             if (!complianceState.certificate) {
                 complianceContent.innerHTML = `
-                    <div class="compliance-section registration-intro"><span class="cap-form-kicker">Step 1 · CMS-116</span><h3>Certificate of Registration</h3><p class="devtools-note">Every new laboratory starts with registration. After it is issued, the lab receives a CLIA ID, a two-year certificate term, and an inspection countdown. Application fee: $1,500.</p></div>
+                    <div class="compliance-section registration-intro"><span class="cap-form-kicker">Step 1 · Form CMS-116</span><h3>CLIA Laboratory Application</h3><p class="devtools-note">File Form CMS-116 on Day 1. Starter laboratories with a tight budget begin with a <strong>Certificate of Waiver ($${gameConfig.waiverFee})</strong> for the Benchtop POC Analyzer, then upgrade to Moderate/High Complexity ($${gameConfig.registrationFee.toLocaleString()}) when ready to scale.</p></div>
                     <div class="compliance-section"><h3>Laboratory Complexity</h3><p class="devtools-note">Choose the complexity level for testing performed by this laboratory.</p>
                         <div class="compliance-grid">
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="waived"><strong>Waived</strong><span>Simple, low-risk tests with minimal steps and a low likelihood of an incorrect result when performed as directed.</span></label>
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="moderate"><strong>Moderate</strong><span>Tests that require more technical steps, skill, and judgment than waived testing, with established procedures for quality control.</span></label>
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high"><strong>High</strong><span>Complex tests requiring advanced technical skill, detailed quality systems, and careful interpretation of results.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="waived" checked onchange="onRegistrationComplexityChange()"><strong>Waived · $${gameConfig.waiverFee}</strong><span>Issues a Certificate of Waiver for the starter Benchtop POC Analyzer (MLA-staffed, no routine CMS/CAP survey).</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="moderate" onchange="onRegistrationComplexityChange()"><strong>Moderate · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Issues a Certificate of Registration for Mid-Range &amp; Top-Tier analyzers (requires MLT/MLS staff, verification, QC, PT, SOP, LIS).</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high" onchange="onRegistrationComplexityChange()"><strong>High · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Includes Moderate Complexity plus in-house microscopic manual differentials (requires MLS/Lead Tech).</span></label>
                         </div>
                     </div>
-                    <div class="compliance-section"><h3>Certificate Pathway</h3><p class="devtools-note">Registration is the first step for every laboratory. Choose the certificate pathway you plan to pursue afterward.</p>
+                    <div class="compliance-section" id="registration-pathway-section" hidden><h3>Certificate Pathway</h3><p class="devtools-note">Choose the inspection pathway you plan to pursue after initial registration.</p>
                         <div class="compliance-grid certificate-path-grid">
-                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>Continue through a CMS state survey and pursue a Certificate of Compliance. The inspection window opens 90 days after form submission and remains open through month 12.</span></label>
-                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cap"><strong>CAP Laboratory Accreditation</strong><span>Apply at any time during the first 11 months after registration. The initial accreditation inspection will be scheduled 90–180 days after submission.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>Continue through a CMS state survey and pursue a Certificate of Compliance. The inspection window opens 90 days after form submission.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Apply within 11 months (330 days); initial inspection occurs 90–180 days after submission with non-monetary 30-day Plans of Correction.</span></label>
                         </div>
                     </div>
-                    <div class="cap-form-actions"><button class="compliance-action" onclick="submitRegistration()">Submit Registration · $1,500</button></div>`;
+                    <div class="cap-form-actions"><button class="compliance-action" id="registration-submit-btn" onclick="submitRegistration()">Submit CMS-116 (Certificate of Waiver) · $${gameConfig.waiverFee}</button></div>`;
                 return;
             }
-            const findings = complianceState.deficiencies.length ? `<div class="compliance-section"><h3>Plan of Correction <strong>${complianceState.pocTimer} days</strong></h3>${complianceState.deficiencies.map(item => `<div class="compliance-finding"><div><p>${item.text}</p><span class="compliance-fine">Corrective action fine: $${item.fine.toLocaleString()} | Preventive action: ${item.action}</span></div><button class="compliance-action danger" onclick="resolveDeficiency('${item.id}')">Resolve</button></div>`).join('')}</div>` : '';
+            const findings = complianceState.deficiencies.length ? `<div class="compliance-section"><h3>Plan of Correction <strong>${complianceState.pocTimer} days</strong></h3>${complianceState.deficiencies.map(item => `<div class="compliance-finding"><div><p>${item.text}</p><span class="compliance-fine">${item.nonMonetary || !item.fine ? 'Non-monetary CAP deficiency · Submit documented Plan of Correction' : `Corrective action fine: $${item.fine.toLocaleString()}`} | Preventive action: ${item.action}</span></div><button class="compliance-action ${item.nonMonetary || !item.fine ? '' : 'danger'}" onclick="resolveDeficiency('${item.id}')">${item.nonMonetary || !item.fine ? 'Submit CAP Response' : 'Resolve'}</button></div>`).join('')}</div>` : '';
+            let upgradeSection = '';
+            if (complianceState.complexity === 'waived') {
+                upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Scale Your Laboratory</span><h3>Upgrade to Moderate or High Complexity</h3><p class="devtools-note">File an updated CMS-116 ($${gameConfig.registrationFee.toLocaleString()}) when you are ready to acquire Mid-Range or Top-Tier analyzers and pursue CMS Compliance or CAP Accreditation.</p><button class="compliance-action" onclick="openComplexityUpgradeForm()">Upgrade CLIA Complexity · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
+            } else if (complianceState.complexity === 'moderate') {
+                upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">High Complexity Option</span><h3>Add In-House Manual Differentials</h3><p class="devtools-note">Upgrade to High Complexity ($${gameConfig.highComplexityUpgradeFee}, requires an MLS or Lead Tech on staff) to perform microscopic manual differentials in-house and slash abnormal send-out losses to 1–2%.</p><button class="compliance-action" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="upgradeModerateToHighComplexity()">${hasQualifiedHighComplexityStaff() ? `Upgrade to High Complexity · $${gameConfig.highComplexityUpgradeFee}` : 'Hire an MLS or Lead Tech First'}</button></div>`;
+            }
             let capApplicationSection = '';
             if (complianceState.certificationPath === 'cap') {
                 const capDaysRemaining = Math.max(0, (complianceState.capApplicationDeadlineDay ?? currentDay) - currentDay);
@@ -1144,7 +1663,7 @@
                 } else if (complianceState.capInspectionStatus === 'results-ready' && complianceState.capInspectionCycle === 'reaccreditation') {
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP reaccreditation</span><h3>Inspection results are ready</h3><p class="devtools-note">Review the reaccreditation inspection results to continue.</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'poc') {
-                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP inspection</span><h3>Plan of Correction in progress</h3><p class="devtools-note">Resolve findings within ${complianceState.pocTimer} days.</p></div>`;
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP inspection</span><h3>Plan of Correction in progress</h3><p class="devtools-note">Resolve non-monetary findings within ${complianceState.pocTimer} days.</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'complete') {
                     const timeline = getCapReinspectionTimeline();
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP accreditation</span><h3>Accreditation active</h3><p class="devtools-note">${timeline?.text || 'The CAP inspection was completed successfully.'}. CAP reaccreditation repeats every two years; the inspection window opens 90 days before its due date.</p></div>`;
@@ -1154,7 +1673,7 @@
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application period ended</span><h3>Application deadline passed</h3><p class="devtools-note">The CAP application must be submitted within 11 months after registration.</p></div>`;
                 }
             }
-                const complianceTimerMarkup = complianceState.certificate.grade === 'registration'
+                const complianceTimerMarkup = (complianceState.certificate.grade === 'registration' || complianceState.certificate.grade === 'waiver')
                     ? ''
                     : complianceState.pocTimer !== null
                         ? `<div><strong>${complianceState.pocTimer} days</strong><p class="devtools-note">POC timer</p></div>`
@@ -1162,7 +1681,8 @@
                             ? `<div><strong>${getCapReinspectionTimeline()?.shortText || 'CAP accredited'}</strong><p class="devtools-note">Reaccreditation</p></div>`
                             : `<div><strong>${complianceState.inspectionTimer} days</strong><p class="devtools-note">until inspection</p></div>`;
             complianceContent.innerHTML = `
-                    <div class="compliance-section"><div class="compliance-status"><div><h3>Certificate Status</h3><strong>${complianceState.certificate.title}</strong><p class="devtools-note">${complianceState.agency} | ${complianceState.complexity} complexity</p></div>${complianceTimerMarkup}</div></div>
+                    <div class="compliance-section"><div class="compliance-status"><div><h3>Certificate Status</h3><strong>${complianceState.certificate.title}</strong><p class="devtools-note">${complianceState.agency} | ${complianceState.complexity} complexity${complianceState.manualDiffEnabled ? ' | Manual Diffs Active' : ''}</p></div>${complianceTimerMarkup}</div></div>
+                ${upgradeSection}
                 ${capApplicationSection}
                 ${findings}
                 <div class="compliance-section"><h3>Audit Record</h3><p class="devtools-note">Permanent preventive actions: ${complianceState.permanentActions.length ? complianceState.permanentActions.join(' | ') : 'None recorded'}</p><p class="devtools-note">Patient testing: ${complianceState.testingDisabled ? 'DISABLED until compliance is restored' : 'Enabled'}</p></div>`;
@@ -1185,11 +1705,204 @@
         function hirePersonnel(roleId) {
             const role = personnelRoles.find(item => item.id === roleId);
             if (!role || role.playerRole || currentDay < role.unlockDay) return;
-            personnel.push({ id: `staff_${personnelIdCounter++}`, roleId: role.id, title: role.title, salary: role.salary, annualSalary: role.annualSalary, hiredDay: currentDay });
+            const fee = Number(role.onboardingFee) || 0;
+            if (currentBudget < fee) {
+                alert(`Insufficient funds. Onboarding a ${role.title} costs $${fee.toLocaleString()}.`);
+                return;
+            }
+            if (fee > 0) currentBudget -= fee;
+            personnel.push({
+                id: `staff_${personnelIdCounter++}`,
+                roleId: role.id,
+                title: role.title,
+                salary: role.salary,
+                annualSalary: role.annualSalary,
+                hiredDay: currentDay,
+                assignedInstrumentId: null,
+                training: {},
+                competencies: {},
+                delegatedSupervisor: false,
+                delegatedDay: null
+            });
             renderPersonnelFloorDock();
             renderPersonnelModal();
             updateUI();
             scheduleGameSave();
+        }
+        function toggleSupervisorDelegation(personnelId) {
+            const member = personnel.find(item => item.id === personnelId);
+            if (!member || !['lead_tech', 'mls'].includes(member.roleId)) return;
+            member.delegatedSupervisor = !member.delegatedSupervisor;
+            member.delegatedDay = member.delegatedSupervisor ? currentDay : null;
+            renderPersonnelModal();
+            scheduleGameSave();
+        }
+        function getAuthorizedCompetencySigners() {
+            const signers = [{ id: 'medical_director', label: 'Medical Director (You)' }];
+            personnel.forEach(member => {
+                if (member.delegatedSupervisor && ['lead_tech', 'mls'].includes(member.roleId)) {
+                    signers.push({ id: member.id, label: `${member.title} (Delegated Day ${member.delegatedDay ?? 1})` });
+                }
+            });
+            return signers;
+        }
+        function getStaffCompetencyStatus(member, catalogId) {
+            const cat = getCatalogItem(catalogId);
+            if (!member || !cat) return { status: 'na', label: 'N/A', nextLabel: '', dueDay: null };
+            member.training ||= {};
+            member.competencies ||= {};
+            const trained = member.training[cat.id];
+            if (!trained) {
+                return { status: 'untrained', label: 'Initial Training Needed', nextLabel: 'Initial Training', dueDay: currentDay };
+            }
+            if (cat.waived) {
+                return { status: 'current', label: `Trained Day ${trained.trainedDay}`, nextLabel: 'Initial Training Complete', dueDay: null };
+            }
+            const history = Array.isArray(member.competencies[cat.id]) ? member.competencies[cat.id] : [];
+            const hasSixMonth = history.some(c => c.type === '6-month');
+            const hasTwelveMonth = history.some(c => c.type === '12-month');
+            let nextType = '6-month';
+            let nextLabel = '6-Month';
+            let dueDay = trained.trainedDay + 180;
+            if (hasSixMonth && !hasTwelveMonth) {
+                nextType = '12-month';
+                nextLabel = '12-Month';
+                dueDay = trained.trainedDay + 365;
+            } else if (hasTwelveMonth) {
+                const last = history[history.length - 1];
+                nextType = 'annual';
+                nextLabel = 'Annual';
+                dueDay = (last?.completedDay || trained.trainedDay) + 365;
+            }
+            if (currentDay > dueDay) {
+                return { status: 'overdue', label: `${nextLabel} Overdue (Due Day ${dueDay})`, nextType, nextLabel, dueDay };
+            }
+            if (dueDay - currentDay <= 30) {
+                return { status: 'due-soon', label: `${nextLabel} Due Day ${dueDay}`, nextType, nextLabel, dueDay };
+            }
+            return { status: 'current', label: `Current · Next ${nextLabel} Day ${dueDay}`, nextType, nextLabel, dueDay };
+        }
+        let activeCompetencyTarget = null;
+        function openCompetencyModal(personnelId, catalogId = null) {
+            const member = personnel.find(item => item.id === personnelId);
+            if (!member) return;
+            const assignedInst = ownedInstruments.find(inst => inst.id === member.assignedInstrumentId);
+            const targetCatalogId = catalogId || assignedInst?.catalogId || ownedInstruments[0]?.catalogId || 'benchtop_poc_analyzer';
+            activeCompetencyTarget = { personnelId, catalogId: targetCatalogId };
+            renderCompetencyModal();
+            document.getElementById('competency-modal').style.display = 'flex';
+        }
+        function closeCompetencyModal() {
+            document.getElementById('competency-modal').style.display = 'none';
+            activeCompetencyTarget = null;
+        }
+        function selectCompetencyAnalyzer(catalogId) {
+            if (!activeCompetencyTarget) return;
+            activeCompetencyTarget.catalogId = catalogId;
+            renderCompetencyModal();
+        }
+        function selectAllCompetencyElements() {
+            document.querySelectorAll('.competency-element-check').forEach(cb => { cb.checked = true; });
+        }
+        function signOffTrainingOrCompetency(mode) {
+            if (!activeCompetencyTarget) return;
+            const member = personnel.find(item => item.id === activeCompetencyTarget.personnelId);
+            const cat = getCatalogItem(activeCompetencyTarget.catalogId);
+            if (!member || !cat) return;
+            const signerSelect = document.getElementById('competency-signer-select');
+            const signerLabel = signerSelect?.options[signerSelect.selectedIndex]?.text || 'Medical Director (You)';
+            member.training ||= {};
+            member.competencies ||= {};
+
+            if (mode === 'training') {
+                member.training[cat.id] = { trainedDay: currentDay, signedBy: signerLabel };
+            } else {
+                const checks = Array.from(document.querySelectorAll('.competency-element-check'));
+                if (!checks.length || !checks.every(cb => cb.checked)) {
+                    alert('Verify all 6 CLIA competency elements before signing off.');
+                    return;
+                }
+                const comp = getStaffCompetencyStatus(member, cat.id);
+                member.competencies[cat.id] ||= [];
+                member.competencies[cat.id].push({
+                    type: comp.nextType || 'annual',
+                    label: comp.nextLabel || 'Annual',
+                    completedDay: currentDay,
+                    signedBy: signerLabel,
+                    elementsVerified: 6
+                });
+            }
+            renderCompetencyModal();
+            if (document.getElementById('personnel-modal')?.style.display === 'flex') renderPersonnelModal();
+            if (activeInstrumentDetailId && document.getElementById('instrument-detail-modal')?.style.display === 'flex') openInstrumentDetail(activeInstrumentDetailId);
+            scheduleGameSave();
+        }
+        function renderCompetencyModal() {
+            const content = document.getElementById('competency-content');
+            const subtitle = document.getElementById('competency-subtitle');
+            if (!content || !activeCompetencyTarget) return;
+            const member = personnel.find(item => item.id === activeCompetencyTarget.personnelId);
+            const cat = getCatalogItem(activeCompetencyTarget.catalogId);
+            if (!member || !cat) return;
+            if (subtitle) subtitle.textContent = `${member.title} · Per-analyzer initial training & CLIA 6-element competency assessments`;
+            const comp = getStaffCompetencyStatus(member, cat.id);
+            const signers = getAuthorizedCompetencySigners();
+            const eligibleCatalogs = instrumentCatalog.filter(c => canRoleOperateCatalog(member.roleId, c));
+            const history = Array.isArray(member.competencies?.[cat.id]) ? member.competencies[cat.id] : [];
+            const trained = member.training?.[cat.id] || null;
+            const canSignComp = Boolean(trained && !cat.waived);
+
+            content.innerHTML = `
+                <div class="compliance-section">
+                    <h3>Analyzer Model</h3>
+                    <div class="avatar-pill-grid">
+                        ${eligibleCatalogs.map(c => `<button type="button" class="avatar-pill-btn ${c.id === cat.id ? 'active' : ''}" onclick="selectCompetencyAnalyzer('${c.id}')">${c.name}</button>`).join('')}
+                    </div>
+                </div>
+                <div class="compliance-section">
+                    <div class="compliance-status">
+                        <div>
+                            <h3>Status on ${cat.name}</h3>
+                            <strong>${comp.label}</strong>
+                            <p class="devtools-note">${trained ? `Initial training signed Day ${trained.trainedDay} by ${trained.signedBy}.` : 'Initial training has not yet been signed off for this analyzer.'}</p>
+                        </div>
+                        <span class="status-badge ${comp.status === 'current' ? 'badge-pass' : comp.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${comp.status === 'current' ? 'Compliant' : comp.status === 'due-soon' ? 'Due Soon' : 'Action Needed'}</span>
+                    </div>
+                </div>
+                <div class="compliance-section">
+                    <h3>Authorizing Supervisor</h3>
+                    <p class="devtools-note">Assessments must be signed by the Medical Director or a formally delegated Lead Tech / MLS supervisor.</p>
+                    <select id="competency-signer-select" class="competency-select">
+                        ${signers.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                    </select>
+                </div>
+                ${!trained ? `
+                    <div class="compliance-section">
+                        <h3>Step 1 · Initial Analyzer Training</h3>
+                        <p class="devtools-note">Confirm ${member.title} has completed manufacturer &amp; SOP initial training on ${cat.name} before independent patient testing.</p>
+                        <button class="compliance-action" onclick="signOffTrainingOrCompetency('training')">Sign Off Initial Training (Day ${currentDay})</button>
+                    </div>
+                ` : canSignComp ? `
+                    <div class="compliance-section">
+                        <div class="compliance-status" style="margin-bottom:10px;">
+                            <h3 style="margin:0;">CLIA 6-Element Competency (${comp.nextLabel})</h3>
+                            <button type="button" class="quiz-back-btn" onclick="selectAllCompetencyElements()">Verify All 6 Elements</button>
+                        </div>
+                        <div class="competency-checklist">
+                            ${CLIA_COMPETENCY_ELEMENTS.map((el, idx) => `<label class="competency-check-item"><input type="checkbox" class="competency-element-check"><span><strong>Element ${idx + 1}:</strong> ${el}</span></label>`).join('')}
+                        </div>
+                        <div class="cap-form-actions">
+                            <button class="compliance-action" onclick="signOffTrainingOrCompetency('competency')">Sign Off ${comp.nextLabel} Competency (Day ${currentDay})</button>
+                        </div>
+                    </div>
+                ` : '<div class="compliance-section"><p class="devtools-note">CLIA-waived Benchtop POC Analyzer requires documented initial training per IFU; 6-element non-waived competency assessments apply once operating Mid-Range or Top-Tier analyzers.</p></div>'}
+                ${history.length ? `
+                    <div class="compliance-section">
+                        <h3>Competency History</h3>
+                        <ul class="sendout-tier-list">${history.map(h => `<li><strong>${h.label} Competency</strong> · Completed Day ${h.completedDay} · All 6 elements verified · Signed by ${h.signedBy}</li>`).join('')}</ul>
+                    </div>
+                ` : ''}
+            `;
         }
         function firePersonnel(personnelId) {
             const memberIndex = personnel.findIndex(member => member.id === personnelId);
@@ -1226,20 +1939,34 @@
             if (activePersonnelFolder === 'existing') {
                 content.innerHTML = `<div class="personnel-list">${existingPersonnel.map(member => {
                     const role = personnelRoles.find(item => item.id === member.roleId);
-                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3>${member.title}</h3><p>${role?.description || 'Laboratory team member.'}</p><div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${member.playerRole ? '' : `<button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>`}</article>`;
+                    const assignedInst = ownedInstruments.find(inst => inst.id === member.assignedInstrumentId);
+                    const compStatus = !member.playerRole && assignedInst ? getStaffCompetencyStatus(member, assignedInst.catalogId) : null;
+                    const canDelegate = !member.playerRole && ['lead_tech', 'mls'].includes(member.roleId);
+                    const badgeHtml = compStatus
+                        ? `<div class="personnel-comp-row"><span class="status-badge ${compStatus.status === 'current' ? 'badge-pass' : compStatus.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${compStatus.label}</span></div>`
+                        : (!member.playerRole && ['mla', 'mlt', 'mls', 'lead_tech'].includes(member.roleId) ? '<div class="personnel-comp-row"><span class="devtools-note">Assign to an analyzer to track competency</span></div>' : '');
+                    const actionButtons = member.playerRole ? '' : `
+                        <div class="personnel-card-actions">
+                            ${['mla', 'mlt', 'mls', 'lead_tech'].includes(member.roleId) ? `<button class="quiz-back-btn" onclick="openCompetencyModal('${member.id}')">Training &amp; Competency</button>` : ''}
+                            ${canDelegate ? `<button class="quiz-back-btn ${member.delegatedSupervisor ? 'delegated-active' : ''}" onclick="toggleSupervisorDelegation('${member.id}')">${member.delegatedSupervisor ? '✓ Delegated Sign-Off' : 'Delegate Sign-Off'}</button>` : ''}
+                            <button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>
+                        </div>`;
+                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3>${member.title}</h3><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
                 }).join('')}</div>`;
                 return;
             }
             content.innerHTML = `<div class="personnel-list">${personnelRoles.filter(role => !role.playerRole).map(role => {
                 const unavailable = currentDay < role.unlockDay;
+                const fee = Number(role.onboardingFee) || 0;
+                const cannotAfford = !unavailable && currentBudget < fee;
                 const roleCount = personnel.filter(member => member.roleId === role.id).length;
-                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Estimated pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : `Hire ${role.title}`}</button>${personnelRoleSprite(role.id)}</article>`;
+                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Onboarding · Pay</span><strong>$${fee.toLocaleString()} upfront<br>$${role.salary.toFixed(2)} / day · $${role.annualSalary.toLocaleString()}/yr</strong></div><button class="personnel-hire-btn" ${unavailable || cannotAfford ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : cannotAfford ? `Need $${fee.toLocaleString()} Upfront` : `Hire · $${fee.toLocaleString()}`}</button>${personnelRoleSprite(role.id)}</article>`;
             }).join('')}</div>`;
         }
         function openSopModal(instId) {
             if (activeInstrument) return;
             const inst = ownedInstruments.find(item => item.id === instId);
-            const catalogData = instrumentCatalog.find(item => item.id === inst?.catalogId);
+            const catalogData = getCatalogItem(inst?.catalogId);
             if (!inst || !catalogData) return;
             activeSopInstrumentId = instId;
             const sopPolicies = {
@@ -1992,8 +2719,8 @@
         }
 
         function getInstrumentAnalytes(inst) {
-            const catalogData = instrumentCatalog.find(c => c.id === inst.catalogId);
-            if (catalogData && catalogData.id === 'hem_analyzer') {
+            const catalogData = getCatalogItem(inst?.catalogId);
+            if (catalogData) {
                 return [
                     { key: 'RBC', label: 'RBC', target: 5.1, sd: 0.18 },
                     { key: 'WBC', label: 'WBC', target: 7.8, sd: 0.32 },
@@ -2315,6 +3042,13 @@
             if (ownedInstruments.length === 0) { rosterBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No instruments currently in lab.</td></tr>`; return; }
             ownedInstruments.forEach(inst => {
                 const tr = document.createElement('tr');
+                const waived = isWaivedInstrument(inst);
+                const rentalBadge = inst.acquisitionType === 'reagent_rental' ? ' <span class="rental-pill">Rental</span>' : '';
+                if (waived) {
+                    tr.innerHTML = `<td><span class="instrument-name-label">${inst.name}</span></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td><span class="status-badge badge-pass">Waived (IFU)</span></td><td><span class="status-badge badge-offline">Not Required</span></td><td><span class="status-badge badge-pass">CLIA-Waived</span></td><td><button class="${inst.sopSigned ? 'sop-status-badge sop-signed' : 'sop-row-button'}" onclick="openSopModal('${inst.id}')">${inst.sopSigned ? 'Signed' : 'Optional SOP'}</button></td><td><span class="status-badge badge-offline">Not Required</span></td>`;
+                    rosterBody.appendChild(tr);
+                    return;
+                }
                 const verificationIsActive = inst.verification === 'Verified';
                 const verificationClass = verificationIsActive ? 'clickable green-action badge-pass' : `clickable ${getBadgeClass(inst.verification)}`;
                 let verifHTML = `<button class="status-badge ${verificationClass}" onclick="openVerificationScreen('${inst.id}')">${inst.verification}</button>`;
@@ -2331,19 +3065,19 @@
                 const lisState = inst.lisMapping || { signed: false, errors: [] };
                 const lisLabel = lisState.signed ? 'Signed' : lisState.errors?.length ? 'Needs IT' : 'Test Mapping';
                 const lisCell = `<button class="${lisState.signed ? 'sop-status-badge sop-signed' : 'lis-row-button'}" onclick="openLisModal('${inst.id}')">${lisLabel}</button>`;
-                tr.innerHTML = `<td><span class="instrument-name-label">${inst.name}</span></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td>${qcCell}</td><td>${ptCell}</td><td>${verifHTML}</td><td>${sopCell}</td><td>${lisCell}</td>`;
+                tr.innerHTML = `<td><span class="instrument-name-label">${inst.name}${rentalBadge}</span></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td>${qcCell}</td><td>${ptCell}</td><td>${verifHTML}</td><td>${sopCell}</td><td>${lisCell}</td>`;
                 rosterBody.appendChild(tr);
             });
         }
         function openVerificationScreen(instId) {
-            verifyingInstrumentId = instId; const instData = ownedInstruments.find(i => i.id === instId); const catalogData = instrumentCatalog.find(c => c.id === instData.catalogId);
+            verifyingInstrumentId = instId; const instData = ownedInstruments.find(i => i.id === instId); const catalogData = getCatalogItem(instData.catalogId);
             verifName.textContent = instData.name; verifSprite.style.backgroundColor = catalogData.color; verifSprite.replaceChildren();
             if (catalogData.icon) { verifSprite.innerHTML = catalogData.icon; } else { verifSprite.textContent = catalogData.abv; }
             verifSprite.style.width = (catalogData.w * 2) + 'px'; verifSprite.style.height = (catalogData.h * 2) + 'px';
             renderStudyButtons(instData); closeRoster(); verificationView.style.display = 'flex';
         }
         function openIFU() {
-            if (!verifyingInstrumentId) return; const instData = ownedInstruments.find(i => i.id === verifyingInstrumentId); const catalogData = instrumentCatalog.find(c => c.id === instData.catalogId);
+            if (!verifyingInstrumentId) return; const instData = ownedInstruments.find(i => i.id === verifyingInstrumentId); const catalogData = getCatalogItem(instData.catalogId);
             document.getElementById('ifu-content').innerHTML = catalogData.ifu || '<p>No IFU available for this instrument.</p>'; document.getElementById('ifu-modal').style.display = 'flex';
         }
         function renderStudyButtons(instData) {
@@ -2548,7 +3282,7 @@
 
         function launchStudyRunner(studyKey) {
             activeStudyKey = studyKey; const def = studyDefs[studyKey];
-            const instData = ownedInstruments.find(i => i.id === verifyingInstrumentId); const catalogData = instrumentCatalog.find(c => c.id === instData.catalogId);
+            const instData = ownedInstruments.find(i => i.id === verifyingInstrumentId); const catalogData = getCatalogItem(instData.catalogId);
 
             document.getElementById('runner-title').textContent = def.title; document.getElementById('runner-desc').textContent = def.desc;
             const machineIcon = document.getElementById('runner-machine-icon');

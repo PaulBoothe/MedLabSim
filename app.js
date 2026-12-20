@@ -1,6 +1,34 @@
 
         /** --- GAME STATE & CONFIG --- */
         const gameConfig = { startingBudget: 250000, dailyOperatingCost: 2000, revenuePerTest: 15, baseDailyVolume: 300 };
+        const SAVE_STORAGE_KEY = 'medical-laboratory-simulator-save-v1';
+        const personnelRoles = [
+            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, preparation, and routine laboratory workflow. Does not perform high-complexity testing or QC review.', annualSalary: 43700, salary: 43700 / 365, unlockDay: 1 },
+            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Performs routine testing and quality-control tasks. Can build experience before taking on additional supervisory responsibilities.', annualSalary: 63520, salary: 63520 / 365, unlockDay: 1 },
+            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity bench testing, supports troubleshooting and QC review, and can assist with staff training.', annualSalary: 81330, salary: 81330 / 365, unlockDay: 1 },
+            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Supports General Supervisor duties, competency assessments, instrument verification coordination, and preparation for inspections.', annualSalary: 92000, salary: 92000 / 365, unlockDay: 30 },
+            { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, unlockDay: 45 },
+            { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, unlockDay: 75 },
+            { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', description: 'Provides laboratory direction, approves procedures and verification, and leads the laboratory’s compliance program.', annualSalary: 0, salary: 0, playerRole: true, unlockDay: 1 }
+        ];
+        function personnelRoleSprite(roleId) {
+            const roleDetails = {
+                mla: { shirt: '#22d3ee', hair: '#713f12', accessory: '<rect x="43" y="33" width="6" height="15" fill="#f8fafc"/><rect x="44" y="35" width="4" height="4" fill="#fb7185"/><rect x="44" y="42" width="4" height="3" fill="#7dd3fc"/><rect x="12" y="39" width="6" height="8" fill="#67e8f9"/>' },
+                mlt: { shirt: '#1e40af', hair: '#3f2a1d', accessory: '<path d="M29 27v7l5 4 5-4v-7" fill="none" stroke="#38bdf8" stroke-width="2"/><rect x="44" y="35" width="8" height="10" fill="#fbbf24"/><rect x="46" y="37" width="4" height="2" fill="#7c2d12"/>' },
+                mls: { shirt: '#0f766e', hair: '#292524', accessory: '<rect x="43" y="40" width="13" height="4" fill="#94a3b8"/><rect x="45" y="28" width="4" height="12" fill="#cbd5e1"/><rect x="48" y="27" width="9" height="4" fill="#cbd5e1"/><rect x="52" y="31" width="3" height="8" fill="#cbd5e1"/><rect x="45" y="37" width="11" height="3" fill="#64748b"/>' },
+                lead_tech: { shirt: '#166534', hair: '#78350f', accessory: '<rect x="43" y="30" width="12" height="16" fill="#f8fafc"/><rect x="45" y="33" width="7" height="2" fill="#94a3b8"/><rect x="45" y="37" width="6" height="2" fill="#4ade80"/><path d="m45 37 2 2 3-4" fill="none" stroke="#166534" stroke-width="1.5"/><rect x="28" y="22" width="4" height="7" fill="#fbbf24"/>' },
+                lis_specialist: { shirt: '#312e81', hair: '#1f2937', accessory: '<rect x="42" y="32" width="15" height="11" fill="#38bdf8"/><rect x="44" y="34" width="11" height="7" fill="#0f172a"/><rect x="46" y="36" width="3" height="2" fill="#4ade80"/><rect x="51" y="36" width="3" height="2" fill="#a78bfa"/><rect x="48" y="39" width="4" height="2" fill="#fbbf24"/><path d="M47 37v2m6-2v2m-3 0v1" stroke="#e2e8f0" stroke-width="1"/>' },
+                qa_officer: { shirt: '#6b21a8', hair: '#451a03', accessory: '<rect x="42" y="30" width="13" height="17" fill="#f8fafc"/><rect x="44" y="33" width="7" height="2" fill="#94a3b8"/><rect x="44" y="37" width="7" height="2" fill="#4ade80"/><rect x="44" y="41" width="7" height="2" fill="#4ade80"/><circle cx="53" cy="44" r="5" fill="none" stroke="#c4b5fd" stroke-width="2"/><path d="m56 47 4 4" stroke="#c4b5fd" stroke-width="2"/>' },
+                medical_director: { shirt: '#7c2d12', hair: '#334155', accessory: '<path d="M27 29v8l5 4 5-4v-8" fill="none" stroke="#fbbf24" stroke-width="2"/><rect x="46" y="34" width="7" height="7" fill="#fbbf24"/><rect x="48" y="36" width="3" height="3" fill="#78350f"/><rect x="29" y="40" width="4" height="5" fill="#fbbf24"/>' }
+            };
+            const details = roleDetails[roleId] || roleDetails.mls;
+            return `<div class="personnel-role-sprite" aria-hidden="true"><svg viewBox="0 0 64 64" role="img" shape-rendering="crispEdges"><rect x="0" y="0" width="64" height="64" rx="8" fill="#0f172a"/><rect x="9" y="49" width="46" height="5" fill="#1e293b"/><rect x="23" y="8" width="18" height="5" fill="${details.hair}"/><rect x="19" y="13" width="27" height="7" fill="${details.hair}"/><rect x="20" y="19" width="24" height="13" fill="#f2c9a5"/><rect x="19" y="21" width="3" height="7" fill="${details.hair}"/><rect x="42" y="21" width="3" height="7" fill="${details.hair}"/><rect x="26" y="24" width="3" height="3" fill="#0f172a"/><rect x="36" y="24" width="3" height="3" fill="#0f172a"/><rect x="29" y="29" width="7" height="2" fill="#a44a42"/><rect x="28" y="32" width="8" height="5" fill="#e9b38c"/><rect x="19" y="36" width="27" height="16" fill="#f8fafc"/><rect x="15" y="38" width="7" height="14" fill="#f8fafc"/><rect x="43" y="38" width="7" height="14" fill="#f8fafc"/><rect x="29" y="36" width="8" height="16" fill="${details.shirt}"/><rect x="21" y="52" width="10" height="5" fill="#334155"/><rect x="35" y="52" width="10" height="5" fill="#334155"/><rect x="21" y="57" width="11" height="3" fill="#0b1220"/><rect x="34" y="57" width="12" height="3" fill="#0b1220"/><rect x="23" y="38" width="5" height="14" fill="#e2e8f0"/><rect x="38" y="38" width="5" height="14" fill="#e2e8f0"/>${details.accessory}</svg></div>`;
+        }
+        let personnel = [];
+        let activePersonnelFolder = 'existing';
+        let personnelIdCounter = 0;
+        let saveTimeoutId = null;
+        let isResettingGame = false;
         let currentDay = 1; let currentBudget = gameConfig.startingBudget;
         const complianceState = {
             certificate: null,
@@ -8,10 +36,23 @@
             complexity: null,
             agency: null,
             inspectionTimer: 90,
+            cliaId: null,
+            capApplicationDeadlineDay: null,
+            capApplicationSubmittedDay: null,
+            capNumber: null,
+            capInspectionWindowDaysRemaining: null,
+            capInspectionScheduledDay: null,
+            capInspectionStatus: null,
+            capInspectionCycle: null,
+            capLastInspectionCycle: null,
+            capAccreditationDay: null,
+            capNextReinspectionDueDay: null,
+            capReinspectionWindowStartDay: null,
+            capReinspectionScheduledDay: null,
+            capReinspectionWindowDaysRemaining: null,
             pocTimer: null,
             deficiencies: [],
             ptEnrollment: false,
-            directorLogsSigned: false,
             staffQualified: true,
             testingDisabled: false,
             permanentActions: []
@@ -20,11 +61,7 @@
         const instrumentCatalog = [
             { 
                 id: 'hem_analyzer', name: 'Hematology Analyzer', price: 85000, color: '#1e293b', w: 80, h: 80, abv: 'HA',
-                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">Background Check Acceptable Limits</h3>
-                    <ul><li><strong>WBC:</strong> &le; 0.1 (10&sup3;/&mu;L)</li><li><strong>RBC:</strong> &le; 0.02 (10&#8306;/&mu;L)</li><li><strong>HGB:</strong> &le; 0.1 (g/dL)</li><li><strong>PLT:</strong> &le; 10 (10&sup3;/&mu;L)</li></ul>
-                    <h3 style="color:var(--accent-color);">Carryover Limits</h3>
-                    <ul><li>Blank samples run immediately after High samples must not exceed Background limits, or calculated carryover must be &le; 1%.</li></ul>
-                    <h3 style="color:var(--accent-color);">Precision Criteria</h3>
+                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">Precision Criteria</h3>
                     <ul><li>Coefficient of Variation (%CV) must be &le; 5% for all parameters.</li></ul>
                     <h3 style="color:var(--accent-color);">Accuracy Criteria</h3>
                     <ul><li>Correlation coefficient (R) must be &ge; 0.95 compared to reference method.</li></ul>
@@ -36,15 +73,22 @@
             },
             { id: 'slide_maker', name: 'Automatic Slide Maker', price: 45000, color: '#8b5cf6', w: 60, h: 60, abv: 'SM', icon: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="48" height="48" rx="4" fill="#8b5cf6" stroke="#38bdf8" stroke-width="2"/><rect x="12" y="16" width="40" height="10" rx="2" fill="#ffffff" opacity="0.06"/><rect x="14" y="20" width="12" height="6" rx="1" fill="#ffffff"/><rect x="32" y="20" width="12" height="6" rx="1" fill="#a78bfa"/><rect x="14" y="32" width="36" height="10" rx="2" fill="#334155"/></svg>` },
             { id: 'vis_analyzer', name: 'Visual Slide Analyzer', price: 90000, color: '#10b981', w: 70, h: 70, abv: 'VA', icon: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="48" height="48" rx="4" fill="#10b981" stroke="#38bdf8" stroke-width="2"/><circle cx="26" cy="26" r="10" fill="#34d399" stroke="#0f172a" stroke-width="1"/><rect x="38" y="16" width="10" height="20" rx="2" fill="#065f46"/><line x1="18" y1="38" x2="46" y2="38" stroke="#94a3b8" stroke-width="2"/><rect x="14" y="44" width="36" height="8" rx="1" fill="#334155"/></svg>` },
-            { id: 'spun_hct', name: 'Spun Hematocrit', price: 1500, color: '#f59e0b', w: 40, h: 40, abv: 'SH', icon: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="48" height="48" rx="4" fill="#f59e0b" stroke="#38bdf8" stroke-width="2"/><circle cx="32" cy="28" r="10" fill="#fb923c" stroke="#0f172a" stroke-width="1"/><rect x="30" y="18" width="4" height="8" rx="1" fill="#0f172a" transform="rotate(25 32 22)"/><rect x="26" y="40" width="12" height="8" rx="2" fill="#334155"/><rect x="30" y="34" width="4" height="6" rx="1" fill="#ffffff" opacity="0.9"/></svg>` }
+            { id: 'spun_hct', name: 'Spun Hematocrit', price: 1500, color: '#f59e0b', w: 40, h: 40, abv: 'SH', icon: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="48" height="48" rx="4" fill="#f59e0b" stroke="#38bdf8" stroke-width="2"/><circle cx="32" cy="28" r="10" fill="#fb923c" stroke="#0f172a" stroke-width="1"/><rect x="30" y="18" width="4" height="8" rx="1" fill="#0f172a" transform="rotate(25 32 22)"/><rect x="26" y="40" width="12" height="8" rx="2" fill="#334155"/><rect x="30" y="34" width="4" height="6" rx="1" fill="#ffffff" opacity="0.9"/></svg>` },
+            { id: 'plasma_free_hgb', name: 'Plasma Free Hemoglobin Analyzer', price: 3.5, color: '#be123c', w: 56, h: 56, abv: 'PFH', icon: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="7" y="8" width="50" height="48" rx="7" fill="#4c0519" stroke="#fb7185" stroke-width="2.5"/><rect x="13" y="14" width="24" height="16" rx="3" fill="#0f172a" stroke="#fda4af" stroke-width="1.5"/><path d="M18 25h5l3-7 4 9 3-4h3" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 15c-4 6-7 9-7 13a7 7 0 0 0 14 0c0-4-3-7-7-13Z" fill="#e11d48" stroke="#fecdd3" stroke-width="1.5"/><rect x="14" y="37" width="36" height="11" rx="3" fill="#881337"/><text x="32" y="45" text-anchor="middle" font-family="Arial,sans-serif" font-size="8" font-weight="700" fill="#fff1f2">PFH</text></svg>` }
         ];
 
         let ownedInstruments = []; let instrumentIdCounter = 0; let activeInstrument = null; let ghostElement = null; let isArrangeMode = false; let movingInstrumentId = null; let activeShopSegment = 'instruments';
-        let verifyingInstrumentId = null; let activeStudyKey = null; let precisionRunCounter = 0;
+        let verifyingInstrumentId = null; let activeStudyKey = null; let precisionRunCounter = 0; let accuracyRunCounter = 0; let referenceRunCounter = 0;
+        let activeSopInstrumentId = null;
+        let activeLisInstrumentId = null;
+        let activeInstrumentDetailId = null;
 
+        const requiredVerificationStudies = ['Precision', 'Accuracy', 'AMR', 'Reference'];
+        const referenceIntervalProfiles = {
+            male: { wbc: [4, 10], rbc: [4.5, 5.9], hgb: [13, 16.5], plt: [150, 450] },
+            discordant: { wbc: [20, 40], rbc: [1, 2], hgb: [5, 8], plt: [600, 1000] }
+        };
         const studyDefs = {
-            Background: { title: 'Background Check', samples: 3, desc: 'Run 3 blanks (diluent) consecutively. Verifies the system is clean with no particulate interference.' },
-            Carryover: { title: 'Carryover', samples: 6, desc: 'Alternates a high concentration sample with a blank sample (High, Blank, High, Blank, High, Blank). Verifies high samples do not artificially inflate subsequent low/blank samples.' },
             Precision: { title: 'Precision Studies', samples: 20, desc: 'Run the exact same patient sample 20 consecutive times. This measures random error. We evaluate the Standard Deviation (SD) and Coefficient of Variation (%CV).' },
             Accuracy: { title: 'Accuracy Studies', samples: 40, desc: 'Run patient samples and compare them against an established reference method. Verifies correlation across a wide clinical range.' },
             AMR: { title: 'Analytical Measurement Range', samples: 5, desc: 'Run calibration materials of known concentrations from very low to very high. Proves the instrument measures linearly across the entire reportable range.' },
@@ -55,33 +99,486 @@
         const shopModal = document.getElementById('shop-modal'); const catalogContainer = document.getElementById('catalog-container');
         const advanceDaysModal = document.getElementById('advance-days-modal'); const advanceDaysInput = document.getElementById('advance-days-input');
         const rosterModal = document.getElementById('roster-modal'); const rosterBody = document.getElementById('roster-body');
+        const lisModal = document.getElementById('lis-modal'); const lisInstrumentLabel = document.getElementById('lis-instrument-label'); const lisComparisonBody = document.getElementById('lis-comparison-body'); const lisTestStatus = document.getElementById('lis-test-status'); const lisItNote = document.getElementById('lis-it-note'); const lisModalActions = document.getElementById('lis-modal-actions');
+        const sopSignButton = document.getElementById('sop-sign-button');
         const devToolsModal = document.getElementById('devtools-modal'); const devToolsContainer = document.getElementById('devtools-container');
         const complianceModal = document.getElementById('compliance-modal'); const complianceContent = document.getElementById('compliance-content');
-        const certificateFrame = document.getElementById('certificate-frame'); const certificateTitle = document.getElementById('certificate-title'); const certificateCountdown = document.getElementById('certificate-countdown');
+        const capInspectionAlertModal = document.getElementById('cap-inspection-alert-modal'); const capInspectionResultsModal = document.getElementById('cap-inspection-results-modal'); const capInspectionResultsContent = document.getElementById('cap-inspection-results-content');
         const qcModal = document.getElementById('qc-modal'); const qcModalContent = document.getElementById('qc-modal-content'); const qcModalTitle = document.getElementById('qc-modal-title');
         const labFloor = document.getElementById('lab-floor'); const arrangeBtn = document.getElementById('arrange-btn');
         const verificationView = document.getElementById('verification-view'); const verifSprite = document.getElementById('verif-sprite'); const verifName = document.getElementById('verif-name'); const studyButtonsContainer = document.getElementById('study-buttons-container');
         const studyRunnerView = document.getElementById('study-runner-view'); const runnerTableBody = document.getElementById('runner-table-body'); const runnerProgress = document.getElementById('runner-progress'); const runnerLight = document.getElementById('runner-light'); const runnerDecisions = document.getElementById('runner-decisions'); const runnerStats = document.getElementById('runner-stats'); const runnerGraphContainer = document.getElementById('runner-graph-container');
 
         /** --- CORE LOOP & UI --- */
-        function initGame() { updateUI(); }
+        function initGame() {
+            const restored = restoreGameSave();
+            document.addEventListener('pointerdown', handlePersonnelPointerDown);
+            document.addEventListener('pointermove', movePersonnelDragGhost);
+            document.addEventListener('pointerup', handlePersonnelPointerUp);
+            if (restored) renderOwnedInstrumentSprites();
+            else renderPersonnelFloorDock();
+            updateUI();
+            const saveStatus = document.getElementById('save-status');
+            if (restored && saveStatus) saveStatus.textContent = 'Saved progress loaded from this browser';
+            if (complianceState.capInspectionStatus === 'results-ready') openCapInspectionAlert();
+        }
+
+        function getGameSaveSnapshot() {
+            const instrumentPositions = {};
+            ownedInstruments.forEach(inst => {
+                const sprite = document.getElementById(inst.id);
+                const x = Number.parseFloat(sprite?.style.left);
+                const y = Number.parseFloat(sprite?.style.top);
+                instrumentPositions[inst.id] = {
+                    x: Number.isFinite(x) ? x : Number(inst.position?.x) || 0,
+                    y: Number.isFinite(y) ? y : Number(inst.position?.y) || 0
+                };
+            });
+            return {
+                version: 1,
+                savedAt: new Date().toISOString(),
+                currentDay,
+                currentBudget,
+                complianceState,
+                ownedInstruments,
+                personnel,
+                personnelIdCounter,
+                instrumentIdCounter,
+                instrumentPositions,
+                quizState,
+                quizAnswers: westgardQuizBank.map(question => ({
+                    ruleSelected: question.ruleSelected ?? null,
+                    ruleAnswered: Boolean(question.ruleAnswered),
+                    ruleCorrect: Boolean(question.ruleCorrect),
+                    followUpSelected: question.followUpSelected ?? null,
+                    followUpAnswered: Boolean(question.followUpAnswered),
+                    followUpCorrect: Boolean(question.followUpCorrect)
+                })),
+                precisionRunCounter,
+                accuracyRunCounter,
+                referenceRunCounter,
+                analyzerResults,
+                analyzerFlags,
+                analyzerSex: document.getElementById('analyzer-sex')?.value || 'female'
+            };
+        }
+
+        function saveGame() {
+            if (isResettingGame) return false;
+            if (activeInstrument && !movingInstrumentId) return false;
+            try {
+                localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(getGameSaveSnapshot()));
+                const saveStatus = document.getElementById('save-status');
+                if (saveStatus) saveStatus.textContent = `Progress saved on this browser • ${new Date().toLocaleTimeString()}`;
+                return true;
+            } catch (error) {
+                const saveStatus = document.getElementById('save-status');
+                if (saveStatus) saveStatus.textContent = 'Save unavailable: browser storage is full or disabled';
+                console.error('Unable to save simulator progress:', error);
+                return false;
+            }
+        }
+
+        function scheduleGameSave() {
+            if (saveTimeoutId !== null) clearTimeout(saveTimeoutId);
+            saveTimeoutId = setTimeout(() => {
+                saveTimeoutId = null;
+                saveGame();
+            }, 250);
+        }
+
+        function resetSimulator() {
+            if (!window.confirm('Reset the simulator and permanently erase this browser’s saved progress?')) return;
+            isResettingGame = true;
+            if (saveTimeoutId !== null) {
+                clearTimeout(saveTimeoutId);
+                saveTimeoutId = null;
+            }
+            try {
+                localStorage.removeItem(SAVE_STORAGE_KEY);
+                window.location.reload();
+            } catch (error) {
+                isResettingGame = false;
+                alert('Unable to reset saved progress. Check browser storage permissions and try again.');
+                console.error('Unable to reset simulator progress:', error);
+            }
+        }
+
+        function restoreGameSave() {
+            try {
+                const rawSave = localStorage.getItem(SAVE_STORAGE_KEY);
+                if (!rawSave) return false;
+                const save = JSON.parse(rawSave);
+                if (save.version !== 1 || !Array.isArray(save.ownedInstruments)) return false;
+
+                if (Number.isFinite(save.currentDay)) currentDay = Math.max(1, Math.floor(save.currentDay));
+                if (Number.isFinite(save.currentBudget)) currentBudget = save.currentBudget;
+                if (save.complianceState && typeof save.complianceState === 'object') Object.assign(complianceState, save.complianceState);
+                complianceState.deficiencies = Array.isArray(complianceState.deficiencies) ? complianceState.deficiencies : [];
+                complianceState.permanentActions = Array.isArray(complianceState.permanentActions) ? complianceState.permanentActions : [];
+                const hadDirectorLogFinding = complianceState.deficiencies.some(item => item.id === 'director-logs');
+                complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== 'director-logs');
+                complianceState.permanentActions = complianceState.permanentActions.filter(action => action !== 'Director log sign-off is required at every inspection.');
+                delete complianceState.directorLogsSigned;
+                if (hadDirectorLogFinding && !complianceState.deficiencies.length && complianceState.pocTimer !== null) {
+                    if (complianceState.certificationPath === 'cap') complianceState.agency = 'CAP';
+                    awardGoldCertificate();
+                }
+                if (complianceState.certificate) {
+                    complianceState.cliaId ||= generateCliaId();
+                    complianceState.certificationPath ||= 'cms';
+                    complianceState.certificate.issuedDay ??= currentDay;
+                    complianceState.certificate.expiresDay ??= complianceState.certificate.issuedDay + 730;
+                    complianceState.capApplicationDeadlineDay ??= complianceState.capEligibleDay ?? (complianceState.certificationPath === 'cap' ? complianceState.certificate.issuedDay + 330 : null);
+                }
+                if (complianceState.certificationPath === 'cap' && Number.isFinite(complianceState.capApplicationSubmittedDay) && !complianceState.capNumber) {
+                    complianceState.capNumber = `CAP-${Math.floor(100000 + Math.random() * 900000)}`;
+                }
+                if (complianceState.capInspectionStatus === 'window-open' && !Number.isFinite(complianceState.capInspectionScheduledDay)) {
+                    const submittedDay = complianceState.capApplicationSubmittedDay ?? currentDay;
+                    complianceState.capInspectionScheduledDay = Math.max(currentDay, submittedDay + Math.floor(Math.random() * 91) + 90);
+                }
+                if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'gold') {
+                    complianceState.capAccreditationDay ??= currentDay;
+                    complianceState.capNextReinspectionDueDay ??= complianceState.capAccreditationDay + 730;
+                    complianceState.capLastInspectionCycle ??= complianceState.capNextReinspectionDueDay > complianceState.capAccreditationDay + 730 ? 'reaccreditation' : 'initial';
+                    complianceState.capReinspectionWindowStartDay ??= complianceState.capNextReinspectionDueDay - 90;
+                    complianceState.certificate.expiresDay = complianceState.capNextReinspectionDueDay;
+                    if (complianceState.capInspectionStatus === 'complete' || !complianceState.capInspectionStatus) complianceState.capInspectionStatus = 'complete';
+                    if (currentDay >= complianceState.capReinspectionWindowStartDay && complianceState.capInspectionStatus === 'complete') beginCapReinspectionWindow();
+                    if (complianceState.capInspectionStatus === 'reinspection-window' && !Number.isFinite(complianceState.capReinspectionScheduledDay)) scheduleCapReinspectionDay();
+                }
+                ownedInstruments = save.ownedInstruments;
+                personnel = Array.isArray(save.personnel) ? save.personnel : [];
+                personnel.forEach(member => {
+                    const role = personnelRoles.find(item => item.id === member.roleId);
+                    if (role && !role.playerRole && role.annualSalary) {
+                        member.annualSalary = role.annualSalary;
+                        member.salary = role.salary;
+                    }
+                    member.assignedInstrumentId ??= null;
+                });
+                personnelIdCounter = Number.isFinite(save.personnelIdCounter) ? save.personnelIdCounter : personnel.length;
+                const legacyPtEnrollment = Boolean(complianceState.ptEnrollment);
+                instrumentIdCounter = Number.isFinite(save.instrumentIdCounter) ? save.instrumentIdCounter : ownedInstruments.length;
+                renumberOwnedInstruments();
+                ownedInstruments.forEach(inst => {
+                    inst.position = save.instrumentPositions?.[inst.id] || inst.position || { x: 0, y: 0 };
+                    inst.studies ||= {};
+                    inst.studies = Object.fromEntries(requiredVerificationStudies.map(key => [key, inst.studies[key] || 'Not Started']));
+                    inst.sopSigned ??= false;
+                    inst.sopSignedDay ??= null;
+                        inst.maintenanceLog ||= []; 
+                        inst.nextMaintenanceDay ??= currentDay + 30;
+                    inst.qcEnrolled ??= ['Verified', 'Pass'].includes(inst.qc);
+                    inst.ptEnrolled ??= legacyPtEnrollment;
+                    inst.ptEnrollmentDay ??= inst.ptEnrolled ? currentDay : null;
+                    inst.lisMapping ||= { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' };
+                    inst.staffAssignmentId ??= null;
+                });
+                personnel.forEach(member => {
+                    if (member.assignedInstrumentId && !ownedInstruments.some(inst => inst.id === member.assignedInstrumentId && inst.staffAssignmentId === member.id)) member.assignedInstrumentId = null;
+                });
+                ownedInstruments.forEach(inst => {
+                    if (inst.staffAssignmentId && !personnel.some(member => member.id === inst.staffAssignmentId && member.assignedInstrumentId === inst.id)) inst.staffAssignmentId = null;
+                    if (!inst.staffAssignmentId) inst.status = 'Offline';
+                });
+                if (save.quizState && typeof save.quizState === 'object') Object.assign(quizState, save.quizState);
+                (save.quizAnswers || []).forEach((answer, index) => {
+                    const question = westgardQuizBank[index];
+                    if (question) Object.assign(question, answer);
+                });
+                if (Number.isFinite(save.precisionRunCounter)) precisionRunCounter = save.precisionRunCounter;
+                if (Number.isFinite(save.accuracyRunCounter)) accuracyRunCounter = save.accuracyRunCounter;
+                if (Number.isFinite(save.referenceRunCounter)) referenceRunCounter = save.referenceRunCounter;
+                analyzerResults = save.analyzerResults && typeof save.analyzerResults === 'object' ? save.analyzerResults : null;
+                analyzerFlags = Array.isArray(save.analyzerFlags) ? save.analyzerFlags : [];
+                const analyzerSex = document.getElementById('analyzer-sex');
+                if (analyzerSex && ['female', 'male'].includes(save.analyzerSex)) analyzerSex.value = save.analyzerSex;
+                return true;
+            } catch (error) {
+                console.error('Unable to restore simulator progress:', error);
+                return false;
+            }
+        }
+
+        function renderOwnedInstrumentSprites() {
+            labFloor.querySelectorAll('.instrument-sprite').forEach(sprite => sprite.remove());
+            ownedInstruments.forEach(inst => {
+                const catalogData = instrumentCatalog.find(item => item.id === inst.catalogId);
+                if (!catalogData) return;
+                const position = inst.position || { x: 0, y: 0 };
+                const sprite = document.createElement('div');
+                sprite.id = inst.id;
+                sprite.className = 'instrument-sprite';
+                sprite.style.backgroundColor = catalogData.color;
+                sprite.style.width = `${catalogData.w}px`;
+                sprite.style.height = `${catalogData.h}px`;
+                sprite.style.left = `${Number(position.x) || 0}px`;
+                sprite.style.top = `${Number(position.y) || 0}px`;
+                sprite.innerHTML = catalogData.icon || catalogData.abv;
+                sprite.title = inst.name;
+                sprite.onclick = event => handleInstrumentClick(event, inst.id);
+                labFloor.appendChild(sprite);
+                renderInstrumentAssignmentSlot(inst, sprite);
+            });
+            renderPersonnelFloorDock();
+        }
+        function renumberOwnedInstruments() {
+            const countsByCatalogId = new Map();
+            ownedInstruments.forEach(inst => {
+                const catalogData = instrumentCatalog.find(item => item.id === inst.catalogId);
+                if (!catalogData) return;
+                const number = (countsByCatalogId.get(inst.catalogId) || 0) + 1;
+                countsByCatalogId.set(inst.catalogId, number);
+                inst.name = `${catalogData.name} ${number}`;
+            });
+        }
+        function getDailyPersonnelPayroll() {
+            return Math.round(personnel.reduce((total, member) => total + Math.round((Number(member.salary) || 0) * 100) / 100, 0) * 100) / 100;
+        }
+        function openInstrumentDetail(instId) {
+            const inst = ownedInstruments.find(item => item.id === instId);
+            const catalogData = instrumentCatalog.find(item => item.id === inst?.catalogId);
+            if (!inst || !catalogData) return;
+            activeInstrumentDetailId = instId;
+            inst.maintenanceLog ||= [];
+            document.getElementById('instrument-detail-title').textContent = inst.name;
+            document.getElementById('instrument-detail-model').textContent = `${inst.name} · ${catalogData.abv}`;
+            document.getElementById('instrument-detail-graphic').innerHTML = catalogData.icon || `<strong>${catalogData.abv}</strong>`;
+            const status = document.getElementById('instrument-detail-status');
+            status.textContent = inst.status;
+            status.className = `status-badge ${getBadgeClass(inst.status)}`;
+            const assignedWorker = personnel.find(member => member.id === inst.staffAssignmentId);
+            const onlineToggle = document.getElementById('instrument-online-toggle');
+            onlineToggle.setAttribute('aria-checked', String(inst.status === 'Online'));
+            onlineToggle.disabled = inst.status !== 'Online' && !assignedWorker;
+            const readinessWarnings = [];
+            if (!inst.qcEnrolled) readinessWarnings.push('QC is not performing.');
+            if (!inst.ptEnrolled) readinessWarnings.push('PT enrollment is not active for this instrument.');
+            const warningBox = document.getElementById('instrument-readiness-warning');
+            warningBox.hidden = readinessWarnings.length === 0;
+            warningBox.textContent = readinessWarnings.length ? `Not recommended for routine testing: ${readinessWarnings.join(' ')}` : '';
+            document.getElementById('instrument-detail-actions').innerHTML = `
+                <button class="instrument-action-card ${inst.qcEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handleQcButtonClick('${inst.id}')"><span class="instrument-action-label">Quality Control</span><strong>${inst.qcEnrolled ? 'Performing' : 'Not Performing'}</strong></button>
+                <button class="instrument-action-card ${inst.ptEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handlePtButtonClick('${inst.id}')"><span class="instrument-action-label">Proficiency Testing</span><strong>${inst.ptEnrolled ? 'PT Enrolled' : 'PT Not Enrolled'}</strong></button>
+                ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied</strong></button>'}`;
+            const lastMaintenance = inst.maintenanceLog.length ? inst.maintenanceLog[inst.maintenanceLog.length - 1] : null;
+            document.getElementById('instrument-last-maintenance').textContent = lastMaintenance ? `Day ${lastMaintenance.day} · ${lastMaintenance.label}` : 'Not yet performed';
+            const monthlyMaintenance = inst.catalogId === 'hem_analyzer';
+            document.getElementById('instrument-maintenance-schedule').textContent = monthlyMaintenance ? 'Monthly · every 30 in-game days' : 'As required';
+            document.getElementById('instrument-maintenance-note').textContent = monthlyMaintenance
+                ? 'Preventive maintenance is recorded automatically every 30 in-game days.'
+                : 'No recurring maintenance schedule is configured for this instrument.';
+            document.getElementById('instrument-detail-modal').style.display = 'flex';
+        }
+        function closeInstrumentDetail() {
+            document.getElementById('instrument-detail-modal').style.display = 'none';
+            activeInstrumentDetailId = null;
+        }
+        function discardInstrument() {
+            const inst = ownedInstruments.find(item => item.id === activeInstrumentDetailId);
+            if (!inst || !window.confirm(`Discard ${inst.name}? This will permanently remove it from the lab.`)) return;
+            personnel.forEach(member => {
+                if (member.assignedInstrumentId === inst.id) member.assignedInstrumentId = null;
+            });
+            ownedInstruments = ownedInstruments.filter(item => item.id !== inst.id);
+            renumberOwnedInstruments();
+            complianceState.ptEnrollment = ownedInstruments.length > 0 && ownedInstruments.every(item => item.ptEnrolled);
+            closeInstrumentDetail();
+            renderOwnedInstrumentSprites();
+            if (rosterModal.style.display === 'flex') populateRoster();
+            updateUI();
+        }
+        function toggleInstrumentOnline() {
+            const inst = ownedInstruments.find(item => item.id === activeInstrumentDetailId);
+            if (!inst) return;
+            if (inst.status === 'Online') {
+                inst.status = 'Offline';
+            } else {
+                const assignedWorker = personnel.find(member => member.id === inst.staffAssignmentId);
+                if (!assignedWorker) {
+                    alert('Assign a staff member to this analyzer before switching it online.');
+                    return;
+                }
+                const missingSetup = [];
+                if (!inst.qcEnrolled) missingSetup.push('QC is not performing');
+                if (!inst.ptEnrolled) missingSetup.push('PT enrollment is not active');
+                if (missingSetup.length && !window.confirm(`${missingSetup.join(' and ')}. Running without these safeguards is not recommended. Switch the analyzer online anyway?`)) return;
+                inst.status = 'Online';
+            }
+            updateInstrumentFloorStatus(inst);
+            openInstrumentDetail(inst.id);
+            if (rosterModal.style.display === 'flex') populateRoster();
+            scheduleGameSave();
+        }
+        function recordScheduledInstrumentMaintenance() {
+            ownedInstruments.forEach(inst => {
+                if (inst.catalogId !== 'hem_analyzer' || !Number.isFinite(inst.nextMaintenanceDay) || currentDay < inst.nextMaintenanceDay) return;
+                inst.maintenanceLog ||= [];
+                inst.maintenanceLog.push({ day: currentDay, label: 'Monthly preventive maintenance' });
+                inst.lastMaintenanceDay = currentDay;
+                inst.nextMaintenanceDay += 30;
+            });
+        }
+
+        function getPersonnelShortLabel(member) {
+            const labels = { mla: 'MLA', mlt: 'MLT', mls: 'MLS', lead_tech: 'Lead Tech', lis_specialist: 'LIS', qa_officer: 'QA' };
+            return labels[member.roleId] || member.title;
+        }
+        function renderInstrumentAssignmentSlot(inst, sprite) {
+            if (!sprite) return;
+            sprite.querySelector('.instrument-assignment-slot')?.remove();
+            sprite.querySelector('.instrument-occupied-status')?.remove();
+            const slot = document.createElement('div');
+            slot.className = `instrument-assignment-slot${inst.staffAssignmentId ? ' occupied' : ''}`;
+            slot.dataset.instrumentId = inst.id;
+            slot.setAttribute('aria-label', inst.staffAssignmentId ? 'Occupied analyzer staff slot' : 'Drop a staff member here to assign');
+            const assignedMember = personnel.find(member => member.id === inst.staffAssignmentId);
+            if (assignedMember) {
+                const worker = document.createElement('span');
+                worker.className = 'assigned-worker-sprite';
+                worker.dataset.draggablePersonnelId = assignedMember.id;
+                worker.title = `${assignedMember.title} · Drag to another analyzer or back to the personnel dock`;
+                worker.innerHTML = personnelRoleSprite(assignedMember.roleId);
+                worker.onclick = event => event.stopPropagation();
+                slot.appendChild(worker);
+                const label = document.createElement('span');
+                label.textContent = getPersonnelShortLabel(assignedMember);
+                slot.appendChild(label);
+            } else {
+                slot.append('Drop staff here');
+            }
+            sprite.appendChild(slot);
+            const workstationState = document.createElement('span');
+            workstationState.className = `instrument-workstation-status ${inst.status === 'Online' ? 'online' : 'offline'}`;
+            workstationState.textContent = inst.status === 'Online' ? 'Online' : 'Offline';
+            sprite.appendChild(workstationState);
+        }
+        function updateInstrumentFloorStatus(inst) {
+            const badge = document.getElementById(inst.id)?.querySelector('.instrument-workstation-status');
+            if (!badge) return;
+            const isOnline = inst.status === 'Online';
+            badge.textContent = isOnline ? 'Online' : 'Offline';
+            badge.classList.toggle('online', isOnline);
+            badge.classList.toggle('offline', !isOnline);
+        }
+        function renderPersonnelFloorDock() {
+            const dock = document.getElementById('personnel-floor-dock');
+            const workerContainer = document.getElementById('personnel-floor-workers');
+            const count = document.getElementById('unassigned-personnel-count');
+            if (!dock || !workerContainer || !count) return;
+            const unassigned = personnel.filter(member => !member.assignedInstrumentId);
+            count.textContent = `${unassigned.length} available`;
+            workerContainer.replaceChildren();
+            if (!unassigned.length) {
+                workerContainer.innerHTML = `<span class="personnel-floor-empty">${personnel.length ? 'All hired staff are assigned to analyzers.' : 'No staff hired.'}</span>`;
+                return;
+            }
+            unassigned.forEach(member => {
+                const token = document.createElement('button');
+                token.type = 'button';
+                token.className = 'floor-personnel-token';
+                token.dataset.draggablePersonnelId = member.id;
+                token.innerHTML = `${personnelRoleSprite(member.roleId)}<span>${getPersonnelShortLabel(member)}</span>`;
+                token.title = `${member.title} · Drag to an analyzer staff slot`;
+                workerContainer.appendChild(token);
+            });
+        }
+        let draggedPersonnelId = null;
+        let personnelDragGhost = null;
+        function handlePersonnelPointerDown(event) {
+            const token = event.target.closest('[data-draggable-personnel-id]');
+            if (!token || event.button !== 0 || !token.closest('#personnel-floor-dock') && !token.closest('.instrument-assignment-slot')) return;
+            draggedPersonnelId = token.dataset.draggablePersonnelId;
+            token.classList.add('dragging');
+            personnelDragGhost = token.cloneNode(true);
+            personnelDragGhost.classList.add('personnel-drag-ghost');
+            document.body.appendChild(personnelDragGhost);
+            movePersonnelDragGhost(event);
+            event.preventDefault();
+        }
+        function movePersonnelDragGhost(event) {
+            if (personnelDragGhost) {
+                personnelDragGhost.style.left = `${event.clientX}px`;
+                personnelDragGhost.style.top = `${event.clientY}px`;
+            }
+            document.querySelectorAll('.instrument-assignment-slot').forEach(slot => slot.classList.remove('drop-ready'));
+            document.getElementById('personnel-floor-dock')?.classList.remove('drop-ready');
+            const dropTarget = document.elementFromPoint(event.clientX, event.clientY);
+            dropTarget?.closest('.instrument-assignment-slot')?.classList.add('drop-ready');
+            if (dropTarget?.closest('#personnel-floor-dock')) document.getElementById('personnel-floor-dock')?.classList.add('drop-ready');
+        }
+        function handlePersonnelPointerUp(event) {
+            if (!draggedPersonnelId) return;
+            const dropTarget = document.elementFromPoint(event.clientX, event.clientY);
+            const slot = dropTarget?.closest('.instrument-assignment-slot');
+            const dockDrop = dropTarget?.closest('#personnel-floor-dock');
+            if (slot) assignPersonnelToInstrument(draggedPersonnelId, slot.dataset.instrumentId);
+            else if (dockDrop) unassignPersonnel(draggedPersonnelId);
+            document.querySelectorAll('.floor-personnel-token.dragging').forEach(token => token.classList.remove('dragging'));
+            personnelDragGhost?.remove();
+            personnelDragGhost = null;
+            draggedPersonnelId = null;
+            document.querySelectorAll('.instrument-assignment-slot.drop-ready').forEach(drop => drop.classList.remove('drop-ready'));
+            document.getElementById('personnel-floor-dock')?.classList.remove('drop-ready');
+        }
+        function assignPersonnelToInstrument(personnelId, instrumentId) {
+            const member = personnel.find(item => item.id === personnelId);
+            const target = ownedInstruments.find(item => item.id === instrumentId);
+            if (!member || !target || target.staffAssignmentId && target.staffAssignmentId !== personnelId) return;
+            const previous = ownedInstruments.find(item => item.staffAssignmentId === personnelId);
+            if (previous) previous.staffAssignmentId = null;
+            target.staffAssignmentId = personnelId;
+            member.assignedInstrumentId = instrumentId;
+            renderOwnedInstrumentSprites();
+            if (rosterModal.style.display === 'flex') populateRoster();
+            scheduleGameSave();
+        }
+        function unassignPersonnel(personnelId) {
+            const member = personnel.find(item => item.id === personnelId);
+            if (!member?.assignedInstrumentId) return;
+            const inst = ownedInstruments.find(item => item.id === member.assignedInstrumentId);
+            if (inst) inst.staffAssignmentId = null;
+            member.assignedInstrumentId = null;
+            renderOwnedInstrumentSprites();
+            if (rosterModal.style.display === 'flex') populateRoster();
+            scheduleGameSave();
+        }
+
         function advanceShift() {
             currentDay++;
             const revenueBonus = complianceState.agency === 'CAP' ? 1.1 : 1;
             const dailyRevenue = complianceState.testingDisabled ? 0 : gameConfig.baseDailyVolume * gameConfig.revenuePerTest * revenueBonus;
-            const payroll = complianceState.complexity === 'high' ? 3500 : gameConfig.dailyOperatingCost;
+            const personnelPayroll = getDailyPersonnelPayroll();
+            const payroll = (complianceState.complexity === 'high' ? 3500 : gameConfig.dailyOperatingCost) + personnelPayroll;
             currentBudget += dailyRevenue - payroll;
-            if (complianceState.certificate && complianceState.pocTimer !== null) {
+            recordScheduledInstrumentMaintenance();
+            if (complianceState.capInspectionWindowDaysRemaining !== null) {
+                complianceState.capInspectionWindowDaysRemaining--;
+                if (currentDay >= complianceState.capInspectionScheduledDay || complianceState.capInspectionWindowDaysRemaining <= 0) runCapInspection();
+            } else if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'gold' && complianceState.capInspectionStatus === 'complete') {
+                if (currentDay >= complianceState.capReinspectionWindowStartDay) {
+                    beginCapReinspectionWindow();
+                    if (currentDay >= complianceState.capReinspectionScheduledDay) runCapInspection();
+                }
+            } else if (complianceState.capInspectionStatus === 'reinspection-window') {
+                complianceState.capReinspectionWindowDaysRemaining = Math.max(0, complianceState.capNextReinspectionDueDay - currentDay);
+                if (currentDay >= complianceState.capReinspectionScheduledDay || currentDay >= complianceState.capNextReinspectionDueDay) runCapInspection();
+            } else if (complianceState.certificate && complianceState.pocTimer !== null) {
                 complianceState.pocTimer--;
                 if (complianceState.pocTimer <= 0 && complianceState.deficiencies.length) {
                     complianceState.testingDisabled = true;
                     complianceState.pocTimer = 0;
                 }
+            } else if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'registration') {
+                // CAP registration uses its 11-month application deadline and scheduled CAP inspection, not the CMS survey timer.
             } else if (complianceState.certificate && complianceState.certificate.grade !== 'gold') {
                 complianceState.inspectionTimer--;
                 if (complianceState.inspectionTimer <= 0) runInspection();
             }
             updateQCDataOnDayAdvance(); updateUI();
+            if (activeInstrumentDetailId && document.getElementById('instrument-detail-modal').style.display === 'flex') openInstrumentDetail(activeInstrumentDetailId);
         }
         function advanceMultipleDays() {
             advanceDaysInput.value = '7';
@@ -101,11 +598,15 @@
         function updateUI() {
             dayDisplay.textContent = currentDay; budgetDisplay.textContent = "$" + currentBudget.toLocaleString();
             const revenueBonus = complianceState.agency === 'CAP' ? 1.1 : 1;
-            let dailyNet = (complianceState.testingDisabled ? 0 : gameConfig.baseDailyVolume * gameConfig.revenuePerTest * revenueBonus) - (complianceState.complexity === 'high' ? 3500 : gameConfig.dailyOperatingCost);
-            if (dailyNet >= 0) { netDisplay.textContent = "+$" + dailyNet.toLocaleString() + " / day"; netDisplay.className = "net-indicator net-positive"; budgetDisplay.style.color = "var(--positive-color)"; } 
-            else { netDisplay.textContent = "-$" + Math.abs(dailyNet).toLocaleString() + " / day"; netDisplay.className = "net-indicator net-negative"; budgetDisplay.style.color = "var(--negative-color)"; }
+            const personnelPayroll = getDailyPersonnelPayroll();
+            const dailyNet = Math.round(((complianceState.testingDisabled ? 0 : gameConfig.baseDailyVolume * gameConfig.revenuePerTest * revenueBonus) - (complianceState.complexity === 'high' ? 3500 : gameConfig.dailyOperatingCost) - personnelPayroll) * 100) / 100;
+            const dailyNetLabel = Math.abs(dailyNet).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (dailyNet >= 0) { netDisplay.textContent = `+$${dailyNetLabel} / day`; netDisplay.className = "net-indicator net-positive"; budgetDisplay.style.color = "var(--positive-color)"; }
+            else { netDisplay.textContent = `-$${dailyNetLabel} / day`; netDisplay.className = "net-indicator net-negative"; budgetDisplay.style.color = "var(--negative-color)"; }
             if (shopModal.style.display === "flex") { renderShopSegment(); }
+            if (complianceModal.style.display === 'flex') renderComplianceModal();
             updateCertificateFrame();
+            scheduleGameSave();
         }
 
         /** --- SHOP / PLACEMENT --- */
@@ -123,13 +624,27 @@
         }
         function populateComplianceShop() {
             catalogContainer.innerHTML = '';
-            const card = document.createElement('div'); card.className = 'catalog-item';
-            if (complianceState.ptEnrollment) {
-                card.innerHTML = `<div><div class="item-name">PT Enrollment</div><div class="item-price">Enrolled</div><p class="devtools-note">The laboratory is enrolled in an external proficiency testing program.</p></div><button class="buy-btn" disabled>Enrolled</button>`;
-            } else {
-                card.innerHTML = `<div><div class="item-name">PT Enrollment</div><div class="item-price">$2,500 annual enrollment</div><p class="devtools-note">Enroll the laboratory in an external proficiency testing program.</p></div><button class="buy-btn" ${currentBudget < 2500 ? 'disabled' : ''} onclick="purchasePtEnrollment()">${currentBudget >= 2500 ? 'Purchase' : 'Insufficient Funds'}</button>`;
+            if (!ownedInstruments.length) {
+                catalogContainer.innerHTML = '<p class="devtools-note">Purchase an instrument first to add its instrument-specific QC and PT services to the catalogue.</p>';
+                return;
             }
-            catalogContainer.appendChild(card);
+            ownedInstruments.forEach(inst => {
+                const qcCard = document.createElement('div'); qcCard.className = 'catalog-item';
+                if (inst.qcEnrolled) {
+                    qcCard.innerHTML = `<div><div class="item-name">QC for ${inst.name}</div><div class="item-price">Performing</div><p class="devtools-note">Quality control is active for this instrument.</p></div><button class="buy-btn" disabled>Performing</button>`;
+                } else {
+                    qcCard.innerHTML = `<div><div class="item-name">QC for ${inst.name}</div><div class="item-price">$1,500 annual service</div><p class="devtools-note">Start scheduled quality-control monitoring for this instrument.</p></div><button class="buy-btn" ${currentBudget < 1500 ? 'disabled' : ''} onclick="purchaseQcService('${inst.id}')">${currentBudget >= 1500 ? 'Purchase' : 'Insufficient Funds'}</button>`;
+                }
+                catalogContainer.appendChild(qcCard);
+
+                const card = document.createElement('div'); card.className = 'catalog-item';
+                if (inst.ptEnrolled) {
+                    card.innerHTML = `<div><div class="item-name">PT for ${inst.name}</div><div class="item-price">Enrolled</div><p class="devtools-note">This instrument is enrolled in its proficiency testing program.</p></div><button class="buy-btn" disabled>Enrolled</button>`;
+                } else {
+                    card.innerHTML = `<div><div class="item-name">PT for ${inst.name}</div><div class="item-price">$2,500 annual enrollment</div><p class="devtools-note">Enroll this instrument in an external proficiency testing program.</p></div><button class="buy-btn" ${currentBudget < 2500 ? 'disabled' : ''} onclick="purchasePtEnrollment('${inst.id}')">${currentBudget >= 2500 ? 'Purchase' : 'Insufficient Funds'}</button>`;
+                }
+                catalogContainer.appendChild(card);
+            });
         }
         function populateShop() {
             catalogContainer.innerHTML = ''; 
@@ -143,16 +658,33 @@
                         </div>
                         <div style="flex:1;">
                             <div class="item-name">${inst.name}</div>
-                            <div class="item-price">$${inst.price.toLocaleString()}</div>
+                            <div class="item-price">$${Number.isInteger(inst.price) ? inst.price.toLocaleString() : inst.price.toFixed(2)}</div>
                         </div>
                     </div>
                     <button class="buy-btn" ${!canAfford ? 'disabled' : ''} onclick="buyInstrument(${index})">${complexityLocked ? 'High Complexity Required' : canAfford ? 'Purchase' : 'Insufficient Funds'}</button>`;
                 catalogContainer.appendChild(card);
             });
         }
-        function purchasePtEnrollment() {
-            if (complianceState.ptEnrollment || currentBudget < 2500) return;
-            currentBudget -= 2500; complianceState.ptEnrollment = true; updateUI(); renderShopSegment(); renderComplianceModal();
+        function purchasePtEnrollment(instId) {
+            const inst = ownedInstruments.find(item => item.id === instId);
+            if (!inst || inst.ptEnrolled || currentBudget < 2500) return;
+            currentBudget -= 2500;
+            inst.ptEnrolled = true;
+            inst.ptEnrollmentDay = currentDay;
+            complianceState.ptEnrollment = ownedInstruments.every(item => item.ptEnrolled);
+            updateUI(); renderShopSegment(); renderComplianceModal();
+        }
+        function purchaseQcService(instId) {
+            const inst = ownedInstruments.find(item => item.id === instId);
+            if (!inst || inst.qcEnrolled || currentBudget < 1500) return;
+            currentBudget -= 1500;
+            inst.qcEnrolled = true;
+            inst.qcEnrollmentDay = currentDay;
+            updateUI();
+            renderShopSegment();
+            if (rosterModal.style.display === 'flex') populateRoster();
+            if (activeInstrumentDetailId === inst.id && document.getElementById('instrument-detail-modal').style.display === 'flex') openInstrumentDetail(inst.id);
+            scheduleGameSave();
         }
         function buyInstrument(index) {
             const inst = instrumentCatalog[index];
@@ -169,13 +701,18 @@
         function finalizePlacement(e) {
             if (!activeInstrument) return;
             const rect = labFloor.getBoundingClientRect(); const x = e.clientX - rect.left; const y = e.clientY - rect.top;
-            if (movingInstrumentId) { const perm = document.getElementById(movingInstrumentId); perm.style.left = x + 'px'; perm.style.top = y + 'px'; perm.style.display = 'flex'; } 
+            if (movingInstrumentId) { const perm = document.getElementById(movingInstrumentId); perm.style.left = x + 'px'; perm.style.top = y + 'px'; perm.style.display = 'flex'; const instData = ownedInstruments.find(inst => inst.id === movingInstrumentId); if (instData) instData.position = { x, y }; } 
             else {
-                const uniqueId = 'inst_' + instrumentIdCounter++; const perm = document.createElement('div'); perm.id = uniqueId; perm.className = 'instrument-sprite'; perm.style.backgroundColor = activeInstrument.color; perm.style.width = activeInstrument.w + 'px'; perm.style.height = activeInstrument.h + 'px'; perm.style.left = x + 'px'; perm.style.top = y + 'px'; perm.innerHTML = activeInstrument.icon ? activeInstrument.icon : activeInstrument.abv; perm.title = activeInstrument.name;
+                const uniqueId = 'inst_' + instrumentIdCounter++; const perm = document.createElement('div'); perm.id = uniqueId; perm.className = 'instrument-sprite'; perm.style.backgroundColor = activeInstrument.color; perm.style.width = activeInstrument.w + 'px'; perm.style.height = activeInstrument.h + 'px'; perm.style.left = x + 'px'; perm.style.top = y + 'px'; perm.innerHTML = activeInstrument.icon ? activeInstrument.icon : activeInstrument.abv;
                 perm.onclick = (event) => handleInstrumentClick(event, uniqueId); labFloor.appendChild(perm);
-                ownedInstruments.push({ id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, status: 'Offline', qc: 'Not Verified', pt: 'Not Verified', verification: 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, studies: { Background: 'Not Started', Carryover: 'Not Started', Precision: 'Not Started', Accuracy: 'Not Started', AMR: 'Not Started', Reference: 'Not Started' } });
+                const newInstrument = { id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, position: { x, y }, status: 'Offline', qc: 'Not Verified', qcEnrolled: false, pt: 'Not Verified', verification: 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, staffAssignmentId: null, sopSigned: false, sopSignedDay: null, maintenanceLog: [], nextMaintenanceDay: currentDay + 30, lisMapping: { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' }, studies: Object.fromEntries(requiredVerificationStudies.map(key => [key, 'Not Started'])) };
+                ownedInstruments.push(newInstrument);
+                renumberOwnedInstruments();
+                perm.title = newInstrument.name;
+                renderInstrumentAssignmentSlot(newInstrument, perm);
+                renderPersonnelFloorDock();
             }
-            document.removeEventListener('mousemove', moveGhost); if (ghostElement) { ghostElement.remove(); ghostElement = null; } activeInstrument = null; movingInstrumentId = null; labFloor.style.cursor = 'default'; if (isArrangeMode) toggleArrangeMode();
+            document.removeEventListener('mousemove', moveGhost); if (ghostElement) { ghostElement.remove(); ghostElement = null; } activeInstrument = null; movingInstrumentId = null; labFloor.style.cursor = 'default'; if (isArrangeMode) toggleArrangeMode(); scheduleGameSave();
         }
         function toggleArrangeMode() {
             if (activeInstrument) return; isArrangeMode = !isArrangeMode;
@@ -183,7 +720,12 @@
             else { arrangeBtn.classList.remove('active'); arrangeBtn.textContent = "Arrange Instruments"; labFloor.classList.remove('arrange-active'); }
         }
         function handleInstrumentClick(e, domId) {
-            if (!isArrangeMode || activeInstrument) return; e.stopPropagation(); 
+            if (activeInstrument) return;
+            e.stopPropagation();
+            if (!isArrangeMode) {
+                openInstrumentDetail(domId);
+                return;
+            }
             const instData = ownedInstruments.find(i => i.id === domId); const catalogData = instrumentCatalog.find(c => c.id === instData.catalogId);
             document.getElementById(domId).style.display = 'none'; startPlacementMode(catalogData, domId);
             if (ghostElement) { ghostElement.style.left = e.clientX + 'px'; ghostElement.style.top = e.clientY + 'px'; }
@@ -191,68 +733,149 @@
 
         function openComplianceModal() { if (activeInstrument) return; renderComplianceModal(); complianceModal.style.display = 'flex'; }
         function closeComplianceModal() { complianceModal.style.display = 'none'; }
+        function generateCliaId() {
+            return `${Math.floor(10 + Math.random() * 90)}D${Math.floor(100000 + Math.random() * 900000)}`;
+        }
+        function scheduleCapReinspectionDay() {
+            const lastWindowDay = complianceState.capNextReinspectionDueDay;
+            const daysLeftIncludingToday = Math.max(1, lastWindowDay - currentDay + 1);
+            complianceState.capReinspectionScheduledDay = currentDay + Math.floor(Math.random() * daysLeftIncludingToday);
+            complianceState.capReinspectionWindowDaysRemaining = Math.max(0, lastWindowDay - currentDay);
+        }
+        function beginCapReinspectionWindow() {
+            complianceState.capInspectionStatus = 'reinspection-window';
+            complianceState.capInspectionCycle = 'reaccreditation';
+            scheduleCapReinspectionDay();
+        }
+        function getCapReinspectionTimeline() {
+            if (complianceState.certificationPath !== 'cap' || !Number.isFinite(complianceState.capNextReinspectionDueDay)) return null;
+            const daysToWindow = Math.max(0, complianceState.capReinspectionWindowStartDay - currentDay);
+            const daysToDue = Math.max(0, complianceState.capNextReinspectionDueDay - currentDay);
+            if (complianceState.capInspectionStatus === 'reinspection-window' || (complianceState.capInspectionStatus === 'complete' && currentDay >= complianceState.capReinspectionWindowStartDay)) {
+                return { windowOpen: true, text: `Reaccreditation window open · ${complianceState.capReinspectionWindowDaysRemaining ?? daysToDue} days until due date`, shortText: `Window open · ${complianceState.capReinspectionWindowDaysRemaining ?? daysToDue} days left` };
+            }
+            if (complianceState.capInspectionStatus === 'results-ready' && complianceState.capInspectionCycle === 'reaccreditation') {
+                return { windowOpen: false, resultsReady: true, text: 'CAP reaccreditation inspection has arrived · results ready to review', shortText: 'Reinspection results ready' };
+            }
+            if (complianceState.capInspectionStatus === 'poc' && complianceState.capInspectionCycle === 'reaccreditation') {
+                return { windowOpen: false, text: `CAP reaccreditation Plan of Correction · ${complianceState.pocTimer ?? 0} days remaining`, shortText: `Reinspection POC · ${complianceState.pocTimer ?? 0} days` };
+            }
+            return { windowOpen: false, text: `Reaccreditation window opens in ${daysToWindow} days · inspection due in ${daysToDue} days`, shortText: `Window in ${daysToWindow} days` };
+        }
         function updateCertificateFrame() {
-            if (!certificateFrame) return;
+            const floorCertificate = document.getElementById('floor-certificate-type');
+            const floorCertificateSeal = document.getElementById('floor-certificate-seal');
+            const floorCliaId = document.getElementById('floor-clia-id');
+            const floorValidity = document.getElementById('floor-certificate-validity');
+            const floorInspection = document.getElementById('floor-inspection-window');
+            const floorInspectionLabel = document.getElementById('floor-inspection-label');
+            const floorCapNumberRow = document.getElementById('floor-cap-number-row');
+            const floorCapNumber = document.getElementById('floor-cap-number');
             const hasCertificate = Boolean(complianceState.certificate);
-            certificateFrame.classList.toggle('registered', hasCertificate && complianceState.certificate.grade !== 'gold');
-            certificateFrame.classList.toggle('gold', hasCertificate && complianceState.certificate.grade === 'gold');
-            certificateTitle.textContent = hasCertificate ? complianceState.certificate.title : 'No Certificate';
-            if (!hasCertificate) { certificateTitle.textContent = 'Apply for certification'; certificateCountdown.textContent = 'No certificate issued'; }
-            else if (complianceState.pocTimer !== null) certificateCountdown.textContent = `POC: ${complianceState.pocTimer} days remaining`;
-            else if (complianceState.certificate.grade === 'gold') certificateCountdown.textContent = `Inspection in ${complianceState.inspectionTimer} days`;
-            else certificateCountdown.textContent = `Inspection in ${complianceState.inspectionTimer} days`;
+            if (floorCertificateSeal) {
+                const certificateLabel = !hasCertificate ? 'NONE' : complianceState.certificate.grade === 'registration' ? 'REG' : complianceState.certificate.title.includes('Accreditation') ? 'CAP' : 'CMS';
+                const certificateText = floorCertificateSeal.querySelector('.floor-certificate-label');
+                if (certificateText) certificateText.textContent = certificateLabel;
+                else floorCertificateSeal.textContent = certificateLabel;
+                floorCertificateSeal.classList.toggle('cap-seal', hasCertificate && complianceState.certificate.title.includes('Accreditation'));
+            }
+            if (floorCertificate) {
+                const capOutcome = complianceState.capLastInspectionCycle === 'reaccreditation' ? ' · Renewed' : complianceState.capLastInspectionCycle === 'initial' ? ' · Awarded' : '';
+                floorCertificate.textContent = hasCertificate ? `${complianceState.certificate.title}${complianceState.agency === 'CAP' && complianceState.certificate.grade === 'gold' ? capOutcome : ''}` : '';
+            }
+            if (floorCliaId) floorCliaId.textContent = hasCertificate ? (complianceState.cliaId || '') : '';
+            if (floorValidity) {
+                const daysValid = hasCertificate && Number.isFinite(complianceState.certificate.expiresDay)
+                    ? Math.max(0, complianceState.certificate.expiresDay - currentDay)
+                    : null;
+                floorValidity.textContent = daysValid === null ? '' : daysValid > 0 ? `${daysValid} days` : 'Expired';
+            }
+            if (floorInspection) {
+                const capApplicationPending = hasCertificate && complianceState.certificationPath === 'cap' && complianceState.certificate.grade === 'registration' && complianceState.capApplicationSubmittedDay === null;
+                if (floorInspectionLabel) floorInspectionLabel.textContent = capApplicationPending ? 'Time to apply to CAP' : complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open' ? 'CAP inspection' : 'Inspection window';
+                if (!hasCertificate) floorInspection.textContent = '';
+                else if (capApplicationPending) {
+                    const daysToApply = Math.max(0, (complianceState.capApplicationDeadlineDay ?? currentDay) - currentDay);
+                    floorInspection.textContent = daysToApply === 330 ? '11 months (330 days)' : `${daysToApply} day${daysToApply === 1 ? '' : 's'}`;
+                }
+                else if (complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open' && Number.isFinite(complianceState.capInspectionScheduledDay)) {
+                    const daysToInspection = Math.max(0, complianceState.capInspectionScheduledDay - currentDay);
+                    floorInspection.textContent = `Day ${complianceState.capInspectionScheduledDay} · ${daysToInspection}d`;
+                }
+                else if (complianceState.capInspectionWindowDaysRemaining !== null) floorInspection.textContent = `NOW · ${complianceState.capInspectionWindowDaysRemaining} days left`;
+                else if (complianceState.agency === 'CAP' && getCapReinspectionTimeline()) floorInspection.textContent = getCapReinspectionTimeline().shortText;
+                else if (complianceState.capInspectionStatus === 'results-ready') floorInspection.textContent = 'CAP inspection results ready';
+                else if (complianceState.capInspectionStatus === 'complete') floorInspection.textContent = 'CAP inspection complete';
+                else if (complianceState.capInspectionStatus === 'poc') floorInspection.textContent = `Plan of Correction · ${complianceState.pocTimer ?? 0} days`;
+                else if (complianceState.certificate.grade === 'gold') floorInspection.textContent = 'Inspection complete';
+                else floorInspection.textContent = complianceState.inspectionTimer > 0 ? `In ${complianceState.inspectionTimer} days` : 'Due now';
+            }
+            if (floorCapNumberRow && floorCapNumber) {
+                const hasCapNumber = Boolean(complianceState.capNumber);
+                floorCapNumberRow.hidden = !hasCapNumber;
+                floorCapNumber.textContent = hasCapNumber ? complianceState.capNumber : '';
+                document.querySelector('.floor-compliance-card')?.classList.toggle('has-cap-number', hasCapNumber);
+            }
         }
         function allInstrumentsVerified() {
-            return ownedInstruments.length > 0 && ownedInstruments.every(inst => Object.values(inst.studies || {}).every(status => status === 'Pass') && isInstrumentVerified(inst));
+            return ownedInstruments.length > 0 && ownedInstruments.every(inst => requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass') && isInstrumentVerified(inst));
         }
         function toggleComplianceRequirement(key) {
             complianceState[key] = !complianceState[key];
             renderComplianceModal(); updateUI();
         }
-        function selectCertification(path) {
-            complianceState.certificationPath = path;
-            if (path === 'cms') complianceState.agency = 'CMS';
-            if (path === 'cap') complianceState.agency = 'CAP';
-            renderComplianceModal();
-        }
-        function resetCertificationChoice() {
-            complianceState.certificationPath = null;
-            complianceState.agency = null;
-            renderComplianceModal();
-        }
         function submitRegistration() {
             const complexity = document.querySelector('input[name="lab-complexity"]:checked')?.value;
-            const agency = document.querySelector('input[name="inspecting-agency"]:checked')?.value || complianceState.agency;
-            if (!complexity || !agency) { alert('Select a laboratory complexity and inspecting agency before submitting.'); return; }
+            const certificationPath = document.querySelector('input[name="certificate-path"]:checked')?.value;
+            if (!complexity || !certificationPath) { alert('Select a laboratory complexity and certificate pathway before submitting.'); return; }
             if (currentBudget < 1500) { alert('The $1,500 application fee cannot be paid.'); return; }
             currentBudget -= 1500;
-            complianceState.complexity = complexity; complianceState.agency = agency;
-            complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay };
-            renderComplianceModal(); updateUI();
+            complianceState.complexity = complexity; complianceState.certificationPath = certificationPath; complianceState.agency = 'CMS';
+            complianceState.cliaId = generateCliaId();
+            complianceState.inspectionTimer = 90;
+            complianceState.capApplicationDeadlineDay = certificationPath === 'cap' ? currentDay + 330 : null;
+            complianceState.capApplicationSubmittedDay = null;
+            complianceState.capNumber = null;
+            complianceState.capInspectionWindowDaysRemaining = null;
+            complianceState.capInspectionScheduledDay = null;
+            complianceState.capInspectionStatus = null;
+            complianceState.capInspectionCycle = null;
+            complianceState.capLastInspectionCycle = null;
+            complianceState.capAccreditationDay = null;
+            complianceState.capNextReinspectionDueDay = null;
+            complianceState.capReinspectionWindowStartDay = null;
+            complianceState.capReinspectionScheduledDay = null;
+            complianceState.capReinspectionWindowDaysRemaining = null;
+            complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
+            closeComplianceModal(); updateUI();
         }
         function getInspectionDeficiencies() {
             const findings = [];
+            const activeAnalyzers = ownedInstruments.filter(inst => inst.status === 'Online');
+            if (!activeAnalyzers.length) return findings;
             if (complianceState.complexity === 'high' && !complianceState.staffQualified) {
                 findings.push({ id: 'staff', text: 'High Complexity laboratory is using under-qualified staff.', fine: 10000, action: 'Staff training completed and competency records added.' });
             }
-            if (!allInstrumentsVerified()) {
+            const activeAnalyzersVerified = activeAnalyzers.every(inst => requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass') && isInstrumentVerified(inst));
+            if (!activeAnalyzersVerified) {
                 findings.push({ id: 'checklist-verification', text: 'The pre-inspection checklist is incomplete: instrument verification records are not 100% complete.', fine: 10000, action: 'All instruments must complete their verification studies before release.' });
             }
-            if (!complianceState.directorLogsSigned) {
-                findings.push({ id: 'director-logs', text: 'Director logs have not been signed before inspection.', fine: 5000, action: 'Director log sign-off is required at every inspection.' });
-            }
-            ownedInstruments.forEach(inst => {
-                const studiesComplete = Object.values(inst.studies || {}).every(status => status === 'Pass');
-                if (inst.status === 'Online' && !studiesComplete) {
+            activeAnalyzers.forEach(inst => {
+                const studiesComplete = requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass');
+                if (!studiesComplete) {
                     findings.push({ id: `verification-${inst.id}`, text: `${inst.name} was placed Online before all verification studies were completed.`, fine: 15000, action: `${inst.name} release workflow requires completed verification.` });
                 }
             });
-            ownedInstruments.forEach(inst => {
+            activeAnalyzers.forEach(inst => {
                 if (getQcMonthStatus(inst, getCurrentQcMonthKey()) === 'Out of Control' && inst.qc !== 'Verified' && inst.qc !== 'Pass') {
                     findings.push({ id: `qc-${inst.id}`, text: `${inst.name} has an out-of-control QC period without documented corrective action.`, fine: 7500, action: 'QC review and corrective-action documentation required.' });
                 }
             });
-            if (!complianceState.ptEnrollment) findings.push({ id: 'pt', text: 'The laboratory has no PT enrollment on file.', fine: 7500, action: 'Annual proficiency testing enrollment is now required.' });
+            activeAnalyzers.forEach(inst => {
+                if (!inst.ptEnrolled) {
+                    findings.push({ id: `pt-${inst.id}`, text: `${inst.name} has no proficiency testing enrollment on file.`, fine: 7500, action: `Purchase annual PT enrollment for ${inst.name}.` });
+                }
+            });
             return findings;
         }
         function runInspection() {
@@ -267,9 +890,126 @@
             }
             renderComplianceModal(); updateUI();
         }
+        function openCapApplicationForm() {
+            if (!complianceState.certificate || complianceState.certificationPath !== 'cap' || currentDay > complianceState.capApplicationDeadlineDay || complianceState.capApplicationSubmittedDay !== null) return;
+            complianceContent.innerHTML = `
+                <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">College of American Pathologists</span><h3>Laboratory Accreditation Application</h3><p class="devtools-note">Complete the application profile to schedule the initial accreditation inspection 90–180 days from submission.</p></div>
+                <div class="cap-application-form">
+                    <label>Laboratory name<input id="cap-lab-name" type="text" autocomplete="organization" placeholder="e.g. Northstar Community Laboratory" required></label>
+                    <label>Laboratory director<input id="cap-director-name" type="text" autocomplete="name" placeholder="Director name" required></label>
+                    <label class="cap-program-field">Accreditation program<select id="cap-program" onchange="updateCapProgramDescription()" required><option value="">Select a program</option><option value="LAP">LAP — Laboratory Accreditation (clinical patient testing; CLIA)</option><option value="BAP">BAP — Biorepository Accreditation (research biospecimens)</option><option value="RLAP">RLAP — Reproductive Laboratory Accreditation (ART, embryology, andrology)</option><option value="FDT">FDT — Forensic Drug Testing (workplace and forensic testing)</option></select><small id="cap-program-description" class="cap-program-description">Choose the program that matches your laboratory's activities.</small></label>
+                    <label class="cap-attestation"><input id="cap-attestation" type="checkbox"><span>I attest that the laboratory is prepared for an accreditation inspection.</span></label>
+                </div>
+                <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back to Compliance</button><button class="compliance-action" onclick="submitCapApplication()">Submit CAP Application</button></div>`;
+        }
+        function submitCapApplication() {
+            const labName = document.getElementById('cap-lab-name')?.value.trim();
+            const directorName = document.getElementById('cap-director-name')?.value.trim();
+            const program = document.getElementById('cap-program')?.value;
+            const attested = document.getElementById('cap-attestation')?.checked;
+            if (!labName || !directorName || !program || !attested) {
+                alert('Complete all application fields and confirm the readiness attestation.');
+                return;
+            }
+            complianceState.capApplication = { labName, directorName, program, submittedDay: currentDay };
+            complianceState.capApplicationSubmittedDay = currentDay;
+            complianceState.capNumber ||= `CAP-${Math.floor(100000 + Math.random() * 900000)}`;
+            complianceState.capInspectionWindowDaysRemaining = 180;
+            complianceState.capInspectionScheduledDay = currentDay + Math.floor(Math.random() * 91) + 90;
+            complianceState.capInspectionStatus = 'window-open';
+            complianceState.capInspectionCycle = 'initial';
+            complianceState.capLastInspectionCycle = null;
+            complianceState.capAccreditationDay = null;
+            complianceState.capNextReinspectionDueDay = null;
+            complianceState.capReinspectionWindowStartDay = null;
+            complianceState.capReinspectionScheduledDay = null;
+            complianceState.capReinspectionWindowDaysRemaining = null;
+            renderComplianceModal();
+            updateUI();
+        }
+        function updateCapProgramDescription() {
+            const descriptions = {
+                LAP: 'Clinical and diagnostic patient testing; this program has CMS deemed status for CLIA.',
+                BAP: 'Facilities that collect, process, store, and distribute human biospecimens for research.',
+                RLAP: 'Assisted reproductive technology (ART), embryology, and andrology laboratories.',
+                FDT: 'Workplace and forensic urine or oral-fluid drug testing.'
+            };
+            const program = document.getElementById('cap-program')?.value;
+            const description = document.getElementById('cap-program-description');
+            if (description) description.textContent = descriptions[program] || 'Choose the program that matches your laboratory\'s activities.';
+        }
+        function runCapInspection() {
+            const initialInspection = complianceState.capInspectionStatus === 'window-open' && complianceState.capApplicationSubmittedDay !== null;
+            const reaccreditationInspection = complianceState.capInspectionStatus === 'reinspection-window' && complianceState.certificationPath === 'cap';
+            if (!initialInspection && !reaccreditationInspection) return;
+            complianceState.capInspectionWindowDaysRemaining = null;
+            complianceState.capInspectionScheduledDay = null;
+            complianceState.capReinspectionWindowDaysRemaining = null;
+            complianceState.capReinspectionScheduledDay = null;
+            complianceState.deficiencies = getInspectionDeficiencies();
+            complianceState.capInspectionCycle = complianceState.capInspectionStatus === 'reinspection-window' ? 'reaccreditation' : 'initial';
+            complianceState.capInspectionStatus = 'results-ready';
+            openCapInspectionAlert();
+            renderComplianceModal();
+            updateUI();
+        }
+        function openCapInspectionAlert() {
+            if (capInspectionAlertModal) capInspectionAlertModal.style.display = 'flex';
+        }
+        function showCapInspectionResults() {
+            if (capInspectionAlertModal) capInspectionAlertModal.style.display = 'none';
+            if (complianceState.capInspectionStatus === 'results-ready') {
+                if (!complianceState.deficiencies.length) {
+                    complianceState.agency = 'CAP';
+                    awardGoldCertificate();
+                } else {
+                    complianceState.capInspectionStatus = 'poc';
+                    complianceState.pocTimer = 30;
+                }
+            }
+            renderCapInspectionResults();
+            if (capInspectionResultsModal) capInspectionResultsModal.style.display = 'flex';
+            renderComplianceModal();
+            updateUI();
+        }
+        function renderCapInspectionResults() {
+            if (!capInspectionResultsContent) return;
+            const passed = complianceState.capInspectionStatus === 'complete';
+            const inspectionCycle = passed ? complianceState.capLastInspectionCycle : complianceState.capInspectionCycle;
+            const wasReaccreditation = inspectionCycle === 'reaccreditation';
+            const findings = complianceState.deficiencies || [];
+            const resultRows = findings.length
+                ? `<div class="cap-results-list">${findings.map((item, index) => `<article class="cap-results-finding"><strong>Finding ${index + 1} · ${item.id.startsWith('verification-') ? 'Instrument verification' : item.id.startsWith('qc-') ? 'Quality control' : item.id}</strong><p>${item.text}</p><small>Corrective action: ${item.action} · Fine: $${item.fine.toLocaleString()}</small></article>`).join('')}</div>`
+                : '<p class="devtools-note">No deficiencies were identified during the CAP inspection.</p>';
+            capInspectionResultsContent.innerHTML = `
+                <section class="cap-results-banner ${passed ? '' : 'fail'}"><div class="cap-results-status-mark" aria-hidden="true">${passed ? '✓' : '!'}</div><div><h3>${passed ? wasReaccreditation ? 'Accreditation renewed' : 'Accreditation awarded' : 'Plan of Correction required'}</h3><p>${passed ? wasReaccreditation ? 'The laboratory passed its CAP reaccreditation inspection and its accreditation has been renewed for another two-year cycle.' : 'The laboratory passed its initial CAP inspection and has been awarded a Certificate of Accreditation.' : `The ${wasReaccreditation ? 'CAP reaccreditation' : 'initial CAP'} inspection identified ${findings.length} finding(s). Resolve them within ${complianceState.pocTimer} days.`}</p></div></section>
+                <div class="compliance-section"><h3>Inspection findings</h3>${resultRows}</div>
+                <div class="cap-results-actions">${passed ? '' : '<button class="compliance-action" onclick="closeCapInspectionResults(); openComplianceModal()">Open Plan of Correction</button>'}<button class="quiz-back-btn" onclick="closeCapInspectionResults()">Return to Lab</button></div>`;
+        }
+        function closeCapInspectionResults() {
+            if (capInspectionResultsModal) capInspectionResultsModal.style.display = 'none';
+        }
         function awardGoldCertificate() {
             complianceState.certificate = { ...complianceState.certificate, title: complianceState.agency === 'CAP' ? 'Certificate of Accreditation' : 'Certificate of Compliance', grade: 'gold' };
+            complianceState.certificate.expiresDay = currentDay + 730;
             complianceState.inspectionTimer = 730; complianceState.pocTimer = null; complianceState.deficiencies = []; complianceState.testingDisabled = false;
+            if (complianceState.agency === 'CAP') {
+                complianceState.capLastInspectionCycle = complianceState.capInspectionCycle || complianceState.capLastInspectionCycle || 'initial';
+                if (complianceState.capInspectionCycle === 'reaccreditation' && Number.isFinite(complianceState.capNextReinspectionDueDay)) {
+                    complianceState.capNextReinspectionDueDay += 730;
+                } else {
+                    complianceState.capAccreditationDay = currentDay;
+                    complianceState.capNextReinspectionDueDay = currentDay + 730;
+                }
+                complianceState.capReinspectionWindowStartDay = complianceState.capNextReinspectionDueDay - 90;
+                complianceState.certificate.expiresDay = complianceState.capNextReinspectionDueDay;
+                complianceState.capReinspectionWindowDaysRemaining = null;
+                complianceState.capReinspectionScheduledDay = null;
+                complianceState.capInspectionStatus = 'complete';
+                complianceState.capInspectionCycle = null;
+            } else if (complianceState.capApplicationSubmittedDay !== null) {
+                complianceState.capInspectionStatus = 'complete';
+            }
         }
         function resolveDeficiency(deficiencyId) {
             const deficiency = complianceState.deficiencies.find(item => item.id === deficiencyId);
@@ -277,57 +1017,278 @@
             currentBudget -= deficiency.fine;
             complianceState.permanentActions.push(deficiency.action);
             complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== deficiencyId);
-            if (!complianceState.deficiencies.length) awardGoldCertificate();
+            if (!complianceState.deficiencies.length) {
+                if (complianceState.capInspectionStatus === 'poc') complianceState.agency = 'CAP';
+                awardGoldCertificate();
+            }
             renderComplianceModal(); updateUI();
         }
         function renderComplianceModal() {
             if (!complianceContent) return;
             if (!complianceState.certificate) {
-                if (!complianceState.certificationPath) {
-                    complianceContent.innerHTML = `
-                        <div class="compliance-section"><h3>Apply for certification</h3><p class="devtools-note">Choose the certification path for this laboratory.</p>
-                            <div class="compliance-grid">
-                                <button class="compliance-choice certification-option" onclick="selectCertification('registration')"><strong>Certificate of Registration</strong><span>Begin the CMS-116 registration process and start the 90-day inspection clock.</span></button>
-                                <button class="compliance-choice certification-option" onclick="selectCertification('cms')"><strong>Certificate of Compliance via CMS</strong><span>Apply through CMS for the standard certificate of compliance.</span></button>
-                                <button class="compliance-choice certification-option" onclick="selectCertification('cap')"><strong>Certificate of Accreditation via CAP</strong><span>Apply through CAP for accreditation and a revenue bonus.</span></button>
-                            </div>
-                        </div>`;
-                    updateCertificateFrame();
-                    return;
-                }
                 complianceContent.innerHTML = `
-                    <div class="compliance-section"><h3>${complianceState.certificationPath === 'registration' ? 'CMS-116 Registration Form' : complianceState.certificationPath === 'cms' ? 'CMS Certificate of Compliance Application' : 'CAP Certificate of Accreditation Application'}</h3><p class="devtools-note">Application fee: $1,500. Select laboratory complexity before submitting.</p>
+                    <div class="compliance-section registration-intro"><span class="cap-form-kicker">Step 1 · CMS-116</span><h3>Certificate of Registration</h3><p class="devtools-note">Every new laboratory starts with registration. After it is issued, the lab receives a CLIA ID, a two-year certificate term, and an inspection countdown. Application fee: $1,500.</p></div>
+                    <div class="compliance-section"><h3>Laboratory Complexity</h3><p class="devtools-note">Choose the complexity level for testing performed by this laboratory.</p>
                         <div class="compliance-grid">
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="waived"><strong>Waived</strong><span>Lowest cost. Heavy analyzers remain locked.</span></label>
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="moderate"><strong>Moderate</strong><span>Standard complexity and operating costs.</span></label>
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high"><strong>High</strong><span>Higher payroll. Unlocks the full analyzer catalog.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="waived"><strong>Waived</strong><span>Simple, low-risk tests with minimal steps and a low likelihood of an incorrect result when performed as directed.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="moderate"><strong>Moderate</strong><span>Tests that require more technical steps, skill, and judgment than waived testing, with established procedures for quality control.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high"><strong>High</strong><span>Complex tests requiring advanced technical skill, detailed quality systems, and careful interpretation of results.</span></label>
                         </div>
                     </div>
-                    <div class="compliance-section"><h3>Inspecting Agency</h3><div class="compliance-grid">
-                        <label class="compliance-choice"><input type="radio" name="inspecting-agency" value="CMS" ${complianceState.agency === 'CMS' ? 'checked' : ''}><strong>CMS</strong><span>Standard Certificate of Compliance.</span></label>
-                        <label class="compliance-choice"><input type="radio" name="inspecting-agency" value="CAP" ${complianceState.agency === 'CAP' ? 'checked' : ''}><strong>CAP</strong><span>Premium accreditation with a revenue bonus.</span></label>
-                    </div></div>
-                    ${complianceState.certificationPath === 'registration' ? '<div class="compliance-section"><h3>Registration Readiness Checklist</h3><div class="compliance-checklist"><div class="compliance-check"><span>1. Purchase PT Enrollment from the shop</span></div><div class="compliance-check"><span>2. Complete instrument verifications</span></div><div class="compliance-check"><span>3. Sign director logs</span></div></div></div>' : ''}
-                    <div style="display:flex; gap:10px; flex-wrap:wrap;"><button class="compliance-action" onclick="submitRegistration()">Submit Application and Pay $1,500</button><button class="quiz-back-btn" onclick="resetCertificationChoice()">Back to Certification Options</button></div>`;
+                    <div class="compliance-section"><h3>Certificate Pathway</h3><p class="devtools-note">Registration is the first step for every laboratory. Choose the certificate pathway you plan to pursue afterward.</p>
+                        <div class="compliance-grid certificate-path-grid">
+                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>Continue through a CMS state survey and pursue a Certificate of Compliance. The inspection window opens 90 days after form submission and remains open through month 12.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cap"><strong>CAP Laboratory Accreditation</strong><span>Apply at any time during the first 11 months after registration. The initial accreditation inspection will be scheduled 90–180 days after submission.</span></label>
+                        </div>
+                    </div>
+                    <div class="cap-form-actions"><button class="compliance-action" onclick="submitRegistration()">Submit Registration · $1,500</button></div>`;
                 return;
             }
-            const verified = allInstrumentsVerified();
-            const checklist = [
-                { key: 'ptEnrollment', label: 'Purchase PT Enrollment from the shop', complete: complianceState.ptEnrollment },
-                { key: 'verified', label: 'Complete instrument verifications', complete: verified },
-                { key: 'directorLogsSigned', label: 'Sign director logs', complete: complianceState.directorLogsSigned },
-                { key: 'staffQualified', label: 'Confirm staff competency for the selected complexity', complete: complianceState.staffQualified }
-            ];
             const findings = complianceState.deficiencies.length ? `<div class="compliance-section"><h3>Plan of Correction <strong>${complianceState.pocTimer} days</strong></h3>${complianceState.deficiencies.map(item => `<div class="compliance-finding"><div><p>${item.text}</p><span class="compliance-fine">Corrective action fine: $${item.fine.toLocaleString()} | Preventive action: ${item.action}</span></div><button class="compliance-action danger" onclick="resolveDeficiency('${item.id}')">Resolve</button></div>`).join('')}</div>` : '';
+            let capApplicationSection = '';
+            if (complianceState.certificationPath === 'cap') {
+                const capDaysRemaining = Math.max(0, (complianceState.capApplicationDeadlineDay ?? currentDay) - currentDay);
+                if (complianceState.capInspectionStatus === 'window-open') {
+                    const daysToInitialInspection = Math.max(0, (complianceState.capInspectionScheduledDay ?? currentDay) - currentDay);
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application submitted · ${complianceState.capNumber || 'Number pending'}</span><h3>Initial inspection scheduled · Day ${complianceState.capInspectionScheduledDay}</h3><p class="devtools-note">The initial accreditation inspection is scheduled in ${daysToInitialInspection} days, within the 90–180-day period after application.</p></div>`;
+                } else if (complianceState.capInspectionStatus === 'reinspection-window') {
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP reaccreditation</span><h3>Inspection window: NOW</h3><p class="devtools-note">${complianceState.capReinspectionWindowDaysRemaining} days remain before the two-year reaccreditation due date. Inspection may occur on any day in this 90-day window.</p></div>`;
+                } else if (complianceState.capInspectionStatus === 'results-ready' && complianceState.capInspectionCycle === 'reaccreditation') {
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP reaccreditation</span><h3>Inspection results are ready</h3><p class="devtools-note">Review the reaccreditation inspection results to continue.</p></div>`;
+                } else if (complianceState.capInspectionStatus === 'poc') {
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP inspection</span><h3>Plan of Correction in progress</h3><p class="devtools-note">Resolve findings within ${complianceState.pocTimer} days.</p></div>`;
+                } else if (complianceState.capInspectionStatus === 'complete') {
+                    const timeline = getCapReinspectionTimeline();
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP accreditation</span><h3>Accreditation active</h3><p class="devtools-note">${timeline?.text || 'The CAP inspection was completed successfully.'}. CAP reaccreditation repeats every two years; the inspection window opens 90 days before its due date.</p></div>`;
+                } else if (capDaysRemaining > 0) {
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Next pathway</span><h3>Apply for CAP accreditation</h3><p class="devtools-note">Application is available now. Submit within ${capDaysRemaining} days of registration (11 months) to open the six-month inspection window.</p><button class="compliance-action" onclick="openCapApplicationForm()">Open CAP Application</button></div>`;
+                } else {
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application period ended</span><h3>Application deadline passed</h3><p class="devtools-note">The CAP application must be submitted within 11 months after registration.</p></div>`;
+                }
+            }
+                const complianceTimerMarkup = complianceState.certificate.grade === 'registration'
+                    ? ''
+                    : complianceState.pocTimer !== null
+                        ? `<div><strong>${complianceState.pocTimer} days</strong><p class="devtools-note">POC timer</p></div>`
+                        : complianceState.agency === 'CAP' && complianceState.certificate.grade === 'gold'
+                            ? `<div><strong>${getCapReinspectionTimeline()?.shortText || 'CAP accredited'}</strong><p class="devtools-note">Reaccreditation</p></div>`
+                            : `<div><strong>${complianceState.inspectionTimer} days</strong><p class="devtools-note">until inspection</p></div>`;
             complianceContent.innerHTML = `
-                <div class="compliance-section"><div class="compliance-status"><div><h3>Certificate Status</h3><strong>${complianceState.certificate.title}</strong><p class="devtools-note">${complianceState.agency} | ${complianceState.complexity} complexity</p></div><div><strong>${complianceState.pocTimer !== null ? `${complianceState.pocTimer} days` : `${complianceState.inspectionTimer} days`}</strong><p class="devtools-note">${complianceState.pocTimer !== null ? 'POC timer' : 'until inspection'}</p></div></div></div>
-                <div class="compliance-section"><h3>Pre-Inspection Checklist</h3><div class="compliance-checklist">${checklist.map(item => `<label class="compliance-check ${item.complete ? 'complete' : ''}"><input type="checkbox" ${item.complete ? 'checked' : ''} ${item.key === 'verified' ? 'disabled' : `onchange="toggleComplianceRequirement('${item.key}')"`}><span>${item.complete ? 'Complete: ' : 'Pending: '}${item.label}</span>${item.key === 'ptEnrollment' && !item.complete ? '<button type="button" class="compliance-action" onclick="closeComplianceModal(); openShop()">Open Shop</button>' : ''}</label>`).join('')}</div></div>
+                    <div class="compliance-section"><div class="compliance-status"><div><h3>Certificate Status</h3><strong>${complianceState.certificate.title}</strong><p class="devtools-note">${complianceState.agency} | ${complianceState.complexity} complexity</p></div>${complianceTimerMarkup}</div></div>
+                ${capApplicationSection}
                 ${findings}
                 <div class="compliance-section"><h3>Audit Record</h3><p class="devtools-note">Permanent preventive actions: ${complianceState.permanentActions.length ? complianceState.permanentActions.join(' | ') : 'None recorded'}</p><p class="devtools-note">Patient testing: ${complianceState.testingDisabled ? 'DISABLED until compliance is restored' : 'Enabled'}</p></div>`;
         }
 
         /** --- ROSTER & VERIFICATION SCREEN --- */
-        function openRoster() { if (activeInstrument) return; populateRoster(); rosterModal.style.display = 'flex'; } function closeRoster() { rosterModal.style.display = 'none'; }
+        function openRoster() { if (activeInstrument) return; populateRoster(); rosterModal.style.display = 'flex'; }
+        function closeRoster() { rosterModal.style.display = 'none'; }
+        function openPersonnelModal() {
+            if (activeInstrument) return;
+            activePersonnelFolder = 'existing';
+            renderPersonnelModal();
+            document.getElementById('personnel-modal').style.display = 'flex';
+        }
+        function closePersonnelModal() { document.getElementById('personnel-modal').style.display = 'none'; }
+        function openPersonnelFolder(folder) {
+            activePersonnelFolder = folder;
+            renderPersonnelModal();
+        }
+        function hirePersonnel(roleId) {
+            const role = personnelRoles.find(item => item.id === roleId);
+            if (!role || role.playerRole || currentDay < role.unlockDay) return;
+            personnel.push({ id: `staff_${personnelIdCounter++}`, roleId: role.id, title: role.title, salary: role.salary, annualSalary: role.annualSalary, hiredDay: currentDay });
+            renderPersonnelFloorDock();
+            renderPersonnelModal();
+            updateUI();
+            scheduleGameSave();
+        }
+        function firePersonnel(personnelId) {
+            const memberIndex = personnel.findIndex(member => member.id === personnelId);
+            if (memberIndex < 0) return;
+            const member = personnel[memberIndex];
+            if (!window.confirm(`Fire ${member.title}? This will remove them from the roster and free their assigned analyzer.`)) return;
+            const assignedInstrument = ownedInstruments.find(inst => inst.staffAssignmentId === member.id);
+            if (assignedInstrument) {
+                assignedInstrument.staffAssignmentId = null;
+                assignedInstrument.status = 'Offline';
+            }
+            personnel.splice(memberIndex, 1);
+            renderOwnedInstrumentSprites();
+            if (rosterModal.style.display === 'flex') populateRoster();
+            renderPersonnelModal();
+            updateUI();
+            scheduleGameSave();
+        }
+        function renderPersonnelModal() {
+            const content = document.getElementById('personnel-content');
+            const existingTab = document.getElementById('personnel-existing-tab');
+            const hireTab = document.getElementById('personnel-hire-tab');
+            const count = document.getElementById('personnel-existing-count');
+            const summary = document.getElementById('personnel-summary');
+            if (!content || !existingTab || !hireTab || !count || !summary) return;
+            existingTab.classList.toggle('active', activePersonnelFolder === 'existing');
+            hireTab.classList.toggle('active', activePersonnelFolder === 'hire');
+            const directorRole = personnelRoles.find(role => role.playerRole);
+            const existingPersonnel = [{ id: 'player-medical-director', roleId: directorRole.id, title: directorRole.title, salary: 0, hiredDay: 1, playerRole: true }, ...personnel];
+            count.textContent = existingPersonnel.length;
+            const dailyPayroll = getDailyPersonnelPayroll();
+            const annualPayroll = personnel.reduce((total, member) => total + (Number(member.annualSalary) || (Number(member.salary) || 0) * 365), 0);
+            summary.textContent = `${personnel.length} staff hires · Medical Director: You · $${dailyPayroll.toLocaleString(undefined, { maximumFractionDigits: 2 })}/day · ~$${Math.round(annualPayroll).toLocaleString()}/year`;
+            if (activePersonnelFolder === 'existing') {
+                content.innerHTML = `<div class="personnel-list">${existingPersonnel.map(member => {
+                    const role = personnelRoles.find(item => item.id === member.roleId);
+                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3>${member.title}</h3><p>${role?.description || 'Laboratory team member.'}</p><div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${member.playerRole ? '' : `<button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>`}</article>`;
+                }).join('')}</div>`;
+                return;
+            }
+            content.innerHTML = `<div class="personnel-list">${personnelRoles.filter(role => !role.playerRole).map(role => {
+                const unavailable = currentDay < role.unlockDay;
+                const roleCount = personnel.filter(member => member.roleId === role.id).length;
+                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Estimated pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : `Hire ${role.title}`}</button>${personnelRoleSprite(role.id)}</article>`;
+            }).join('')}</div>`;
+        }
+        function openSopModal(instId) {
+            if (activeInstrument) return;
+            const inst = ownedInstruments.find(item => item.id === instId);
+            const catalogData = instrumentCatalog.find(item => item.id === inst?.catalogId);
+            if (!inst || !catalogData) return;
+            activeSopInstrumentId = instId;
+            const sopPolicies = {
+                hem_analyzer: { title: 'Hematology Analyzer Operations', purpose: 'Provide a consistent general workflow for preparing, operating, and reviewing results from the hematology analyzer.', steps: ['Confirm the analyzer is clean, maintained, and ready before use.', 'Run and review required quality controls before patient testing.', 'Check specimen identification, collection quality, and analyzer flags.', 'Review results and resolve unexpected flags before releasing reports.', 'Document maintenance, control review, and corrective actions.'] },
+                slide_maker: { title: 'Automatic Slide Maker Operations', purpose: 'Describe a consistent process for preparing blood films with the automatic slide maker.', steps: ['Check that the instrument is clean and the correct consumables are loaded.', 'Confirm slide and specimen identifiers match before starting a run.', 'Inspect completed slides for acceptable labeling and film appearance.', 'Set aside slides with visible preparation problems for review or repeat.', 'Record cleaning, maintenance, and any preparation issues.'] },
+                vis_analyzer: { title: 'Visual Slide Analyzer Operations', purpose: 'Provide a general workflow for scanning and reviewing slides with the visual slide analyzer.', steps: ['Confirm the analyzer is clean, ready, and configured for the correct slide type.', 'Check slide identity and condition before loading it for analysis.', 'Review scan quality and any analyzer prompts or classification flags.', 'Refer uncertain or flagged findings for qualified manual review.', 'Document instrument checks, review, and corrective actions.'] },
+                spun_hct: { title: 'Spun Hematocrit Operations', purpose: 'Outline safe, consistent preparation and reading of spun hematocrit specimens.', steps: ['Verify patient and specimen identification and mix the sample as required.', 'Fill and seal the capillary tube using the approved safe handling procedure.', 'Balance the centrifuge and operate it using the established settings.', 'Read the packed cell volume using the reader and record the result.', 'Dispose of used capillaries safely and document equipment issues.'] },
+                plasma_free_hgb: { title: 'Plasma Free Hemoglobin Operations', purpose: 'Describe a general workflow for preparing and measuring plasma free hemoglobin specimens.', steps: ['Verify specimen identity and acceptability; prepare plasma according to the test procedure.', 'Confirm the analyzer is ready and required blanks, controls, or calibrators are available.', 'Run the specimen using the approved method and record the result with units.', 'Review quality-control status and investigate results that are unexpected or flagged.', 'Document the run, maintenance, and any corrective action.'] }
+            };
+            const policy = sopPolicies[inst.catalogId] || { title: `${inst.name} Operations`, purpose: `Provide a consistent, safe workflow for preparing, operating, and reviewing results from ${inst.name}.`, steps: ['Confirm the instrument is clean, maintained, and ready for use.', 'Verify specimen identity and suitability before testing.', 'Follow the approved instrument procedure and review quality controls.', 'Review results and address unexpected findings before reporting.', 'Document maintenance, review, and corrective actions.'] };
+            document.getElementById('sop-modal-title').textContent = `SOP · ${inst.name}`;
+            document.getElementById('sop-instrument-name').textContent = policy.title;
+            document.getElementById('sop-document-number').innerHTML = `SOP-${String(ownedInstruments.indexOf(inst) + 1).padStart(3, '0')}<br>Rev. 1.0`;
+            document.getElementById('sop-purpose').textContent = policy.purpose;
+            const procedureList = document.getElementById('sop-procedure-list');
+            procedureList.replaceChildren(...policy.steps.map(step => { const item = document.createElement('li'); item.textContent = step; return item; }));
+            updateSopSignOffUI(inst);
+            document.getElementById('sop-modal').style.display = 'flex';
+        }
+        function closeSopModal() { document.getElementById('sop-modal').style.display = 'none'; }
+        function signOffSop() {
+            const inst = ownedInstruments.find(item => item.id === activeSopInstrumentId);
+            if (!inst || inst.sopSigned) return;
+            inst.sopSigned = true;
+            inst.sopSignedDay = currentDay;
+            updateSopSignOffUI(inst);
+            if (rosterModal.style.display === 'flex') populateRoster();
+            scheduleGameSave();
+        }
+        function updateSopSignOffUI(inst) {
+            if (!inst || !sopSignButton) return;
+            const isSigned = Boolean(inst.sopSigned);
+            sopSignButton.disabled = isSigned;
+            sopSignButton.textContent = isSigned ? 'Signed' : 'Medical Director Sign-Off';
+            const signature = document.getElementById('sop-document-signature');
+            const documentFooter = signature?.closest('.sop-document-footer');
+            if (signature) signature.textContent = isSigned ? `Signed by Medical Director · Day ${inst.sopSignedDay ?? currentDay}` : 'Awaiting Medical Director signature';
+            documentFooter?.classList.toggle('signed', isSigned);
+        }
+        function openLisModal(instId) {
+            const inst = ownedInstruments.find(item => item.id === instId);
+            if (!inst) return;
+            inst.lisMapping ||= { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' };
+            activeLisInstrumentId = instId;
+            lisInstrumentLabel.textContent = inst.name;
+            renderLisModal(inst);
+            lisModal.style.display = 'flex';
+        }
+        function closeLisModal() { lisModal.style.display = 'none'; }
+        function getLisMappingRows() {
+            return [
+                { code: 'WBC', name: 'White Blood Cells', value: '7.80', units: '10³/µL', referenceRange: '4.00–10.00', flag: '—', criticalAlert: 'None' },
+                { code: 'RBC', name: 'Red Blood Cells', value: '4.62', units: '10⁶/µL', referenceRange: '4.50–5.90', flag: '—', criticalAlert: 'None' },
+                { code: 'HGB', name: 'Hemoglobin', value: '14.1', units: 'g/dL', referenceRange: '13.0–17.0', flag: '—', criticalAlert: 'None' },
+                { code: 'HCT', name: 'Hematocrit', value: '42.4', units: '%', referenceRange: '39.0–50.0', flag: '—', criticalAlert: 'None' },
+                { code: 'PLT', name: 'Platelets', value: '8', units: '10³/µL', referenceRange: '150–450', flag: 'LL', criticalAlert: 'Critical low · CALL' }
+            ];
+        }
+        function runLisMappingTest() {
+            const inst = ownedInstruments.find(item => item.id === activeLisInstrumentId);
+            if (!inst || inst.lisMapping.signed) return;
+            const state = inst.lisMapping;
+            const rows = getLisMappingRows();
+            state.attemptCount = (state.attemptCount || 0) + 1;
+            state.errors = [];
+            const shouldInjectError = !state.itFixed && Math.random() < 0.5;
+            if (shouldInjectError) {
+                const field = ['units', 'referenceRange', 'flag', 'criticalAlert'][Math.floor(Math.random() * 4)];
+                const rowIndex = field === 'flag' || field === 'criticalAlert' ? rows.length - 1 : Math.floor(Math.random() * rows.length);
+                const row = rows[rowIndex];
+                const receivedValues = {
+                    units: row.code === 'HGB' ? 'mmol/L' : 'cells/µL',
+                    referenceRange: '0.0–999.0',
+                    flag: '—',
+                    criticalAlert: 'Not transmitted'
+                };
+                state.errors.push({ rowIndex, field, expected: row[field], received: receivedValues[field] });
+                rows[rowIndex].ehr = { ...row, [field]: receivedValues[field] };
+            }
+            state.rows = rows.map(row => ({ ...row, ehr: row.ehr || { ...row } }));
+            state.lastTestDay = currentDay;
+            renderLisModal(inst);
+            if (rosterModal.style.display === 'flex') populateRoster();
+            scheduleGameSave();
+        }
+        function callLisIT() {
+            const inst = ownedInstruments.find(item => item.id === activeLisInstrumentId);
+            if (!inst || !inst.lisMapping.errors.length) return;
+            inst.lisMapping.itFixed = true;
+            inst.lisMapping.itFixDay = currentDay;
+            inst.lisMapping.errors = [];
+            inst.lisMapping.rows = [];
+            renderLisModal(inst);
+            if (rosterModal.style.display === 'flex') populateRoster();
+            scheduleGameSave();
+        }
+        function signLisMapping() {
+            const inst = ownedInstruments.find(item => item.id === activeLisInstrumentId);
+            if (!inst || !inst.lisMapping.rows.length || inst.lisMapping.errors.length) return;
+            inst.lisMapping.signed = true;
+            inst.lisMapping.signedDay = currentDay;
+            renderLisModal(inst);
+            populateRoster();
+            scheduleGameSave();
+        }
+        function renderLisModal(inst) {
+            const state = inst.lisMapping;
+            const rows = state.rows || [];
+            const errorsByRow = new Map((state.errors || []).map(error => [error.rowIndex, error]));
+            if (!rows.length) {
+                lisComparisonBody.innerHTML = '<tr><td colspan="4" class="lis-empty-state">No transmission test run yet.</td></tr>';
+                lisTestStatus.className = 'lis-test-status';
+                lisTestStatus.textContent = 'Run a mapping test to send five result values from the instrument to the EHR/LIS.';
+            } else {
+                lisComparisonBody.innerHTML = rows.map((row, index) => {
+                    const ehr = row.ehr || row;
+                    const error = errorsByRow.get(index);
+                    const renderSide = values => `<strong>${values.name}</strong><span class="lis-result-value">${values.value} <b>${values.units}</b></span><small>Ref: ${values.referenceRange}</small><small>Flag: ${values.flag}</small><small class="${values.criticalAlert === 'None' ? '' : 'lis-critical-alert'}">Alert: ${values.criticalAlert}</small>`;
+                    return `<tr class="${error ? 'lis-row-error' : ''}"><th scope="row"><strong>${row.code}</strong><small>${row.name}</small></th><td>${renderSide(row)}</td><td>${renderSide(ehr)}</td><td><span class="lis-match-badge ${error ? 'mismatch' : 'match'}">${error ? 'Mismatch' : 'Matched'}</span>${error ? `<small class="lis-mismatch-detail">${error.field} differs</small>` : ''}</td></tr>`;
+                }).join('');
+                lisTestStatus.className = state.errors.length ? 'lis-test-status lis-test-failed' : 'lis-test-status lis-test-passed';
+                lisTestStatus.textContent = state.errors.length
+                    ? `Mapping mismatch detected on attempt ${state.attemptCount}. Call IT to correct the interface, then retest before signing.`
+                    : `All five results, units, reference ranges, flags, and critical alerts match. Test completed on Day ${state.lastTestDay}.`;
+            }
+            lisItNote.hidden = !state.itFixed || state.signed;
+            lisItNote.textContent = state.itFixed ? `IT corrected the LIS mapping on Day ${state.itFixDay}. Retest to confirm the correction.` : '';
+            if (state.signed) {
+                lisModalActions.innerHTML = `<span class="lis-signed-note">✓ Signed by Medical Director · Day ${state.signedDay}</span><button class="quiz-back-btn" onclick="closeLisModal()">Close</button>`;
+            } else if (state.errors.length) {
+                lisModalActions.innerHTML = '<button class="quiz-back-btn" onclick="closeLisModal()">Close</button><button class="compliance-action lis-it-button" onclick="callLisIT()">Call IT</button>';
+            } else if (rows.length) {
+                lisModalActions.innerHTML = `<button class="quiz-back-btn" onclick="closeLisModal()">Close</button>${state.itFixed ? '<button class="compliance-action" onclick="runLisMappingTest()">Retest Mapping</button>' : '<button class="compliance-action" onclick="runLisMappingTest()">Test Again</button>'}<button class="compliance-action lis-sign-button" onclick="signLisMapping()">Sign LIS Verification</button>`;
+            } else {
+                lisModalActions.innerHTML = `<button class="quiz-back-btn" onclick="closeLisModal()">Close</button><button class="compliance-action" onclick="runLisMappingTest()">${state.itFixed ? 'Retest Mapping' : 'Test LIS Mapping'}</button>`;
+            }
+        }
         function openDevTools() { if (activeInstrument) return; populateDevTools(); devToolsModal.style.display = 'flex'; }
         function closeDevTools() { devToolsModal.style.display = 'none'; }
 
@@ -899,11 +1860,21 @@
         function handlePtButtonClick(instId) {
             const instData = ownedInstruments.find(i => i.id === instId);
             if (!instData) return;
-            if (instData.verification !== 'Verified') {
-                openVerificationScreen(instId);
-                return;
+            document.getElementById('pt-status-instrument').textContent = instData.name;
+            const card = document.getElementById('pt-enrollment-card');
+            if (instData.ptEnrolled) {
+                card.innerHTML = `<span class="pt-enrollment-state enrolled">✓ ${instData.name} enrolled in PT</span><p>This instrument has an active proficiency testing enrollment.</p>`;
+            } else {
+                card.innerHTML = `<span class="pt-enrollment-state not-enrolled">${instData.name} not enrolled in PT</span><p>Purchase PT for ${instData.name} from the Procedure Catalogue to enroll this instrument.</p><button class="compliance-action" onclick="closePtStatusModal(); openPtEnrollmentCatalogue()">Open Procedure Catalogue</button>`;
             }
-            openPtModal(instId);
+            document.getElementById('pt-status-modal').style.display = 'flex';
+        }
+        function closePtStatusModal() {
+            document.getElementById('pt-status-modal').style.display = 'none';
+        }
+        function openPtEnrollmentCatalogue() {
+            openShop();
+            openShopSegment('compliance');
         }
 
         function openPtModal(instId) {
@@ -1205,9 +2176,31 @@
             qcModalContent.innerHTML = `${archiveNav}<div class="qc-chart-container">${cards}</div>`;
         }
 
+        function handleQcButtonClick(instId) {
+            const inst = ownedInstruments.find(item => item.id === instId);
+            if (!inst) return;
+            if (!inst.qcEnrolled) {
+                document.getElementById('qc-status-instrument').textContent = inst.name;
+                document.getElementById('qc-enrollment-card').innerHTML = `<span class="pt-enrollment-state not-enrolled">QC Not Performing</span><p>Purchase QC for ${inst.name} from the Purchase Catalogue to start quality-control monitoring.</p><button class="compliance-action" onclick="closeQcStatusModal(); openQcServiceCatalogue()">Open Purchase Catalogue</button>`;
+                document.getElementById('qc-status-modal').style.display = 'flex';
+                return;
+            }
+            openQcModal(instId);
+        }
+        function closeQcStatusModal() { document.getElementById('qc-status-modal').style.display = 'none'; }
+        function openQcServiceCatalogue() {
+            closeQcStatusModal();
+            closeRoster();
+            openShop();
+            openShopSegment('compliance');
+        }
         function openQcModal(instId) {
             const instData = ownedInstruments.find(i => i.id === instId);
             if (!instData) return;
+            if (!instData.qcEnrolled) {
+                handleQcButtonClick(instId);
+                return;
+            }
             if (!isInstrumentVerified(instData)) {
                 alert(`${instData.name} must be marked as verified before QC can run.`);
                 return;
@@ -1241,7 +2234,7 @@
                 const ptWarning = ptState.showWarning ? '<span class="pt-warning-mark">⚠</span>' : '';
                 row.innerHTML = `
                     <td><strong>${inst.name}</strong></td>
-                    <td><button class="secondary" onclick="toggleInstrumentFlag('${inst.id}', 'qc')">${inst.qc === 'Verified' ? 'QC Verified' : 'QC Not Verified'}</button></td>
+                    <td><button class="status-badge ${inst.qcEnrolled ? 'green-action badge-pass' : 'clickable badge-fail'}" onclick="handleQcButtonClick('${inst.id}')">${inst.qcEnrolled ? 'Performing' : 'Not Performing'}</button></td>
                     <td><button class="status-badge ${ptState.actionClass} ${ptState.className}" onclick="handlePtButtonClick('${inst.id}')">${ptState.label}${ptWarning}</button></td>
                     <td><button onclick="toggleInstrumentFlag('${inst.id}', 'verification')">${inst.verification === 'Verified' ? 'Verification Verified' : 'Verification Not Verified'}</button></td>
                 `;
@@ -1273,14 +2266,15 @@
             const instData = ownedInstruments.find(i => i.id === instId);
             if (!instData) return;
 
-            Object.keys(instData.studies).forEach(key => {
+            requiredVerificationStudies.forEach(key => {
                 instData.studies[key] = 'Pass';
             });
 
             instData.verification = instData.verification === 'Verified' ? 'Not Verified' : 'Verified';
-            instData.status = instData.verification === 'Verified' ? 'Online' : 'Offline';
+            instData.status = 'Offline';
             instData.verificationDate = instData.verification === 'Verified' ? currentDay : null;
             instData.ptDueDay = instData.verification === 'Verified' ? currentDay + 120 : null;
+            renderOwnedInstrumentSprites();
 
             if (verificationView.style.display === 'flex' && verifyingInstrumentId === instId) {
                 closeVerificationScreen();
@@ -1301,31 +2295,26 @@
             instData[field] = currentValue === 'Verified' ? 'Not Verified' : 'Verified';
             if (field === 'verification') {
                 if (instData.verification === 'Verified') {
-                    Object.keys(instData.studies || {}).forEach(key => {
+                    requiredVerificationStudies.forEach(key => {
                         instData.studies[key] = 'Pass';
                     });
                 }
-                instData.status = instData.verification === 'Verified' ? 'Online' : 'Offline';
+                instData.status = 'Offline';
                 instData.verificationDate = instData.verification === 'Verified' ? currentDay : null;
                 instData.ptDueDay = instData.verification === 'Verified' ? currentDay + 120 : null;
+                renderOwnedInstrumentSprites();
             }
             populateRoster();
             populateDevTools();
         }
         function getBadgeClass(statusStr) { if (['pass', 'online', 'verified', 'complete'].includes(statusStr.toLowerCase())) return 'badge-pass'; if (['fail', 'not verified'].includes(statusStr.toLowerCase())) return 'badge-fail'; return 'badge-offline'; }
         function getPtButtonState(inst) {
-            if (inst.verification !== 'Verified') {
-                return { label: 'None', className: 'badge-fail', actionClass: 'clickable', showWarning: false };
-            }
-            const dueDay = inst.ptDueDay ?? ((inst.verificationDate || currentDay) + 120);
-            if (currentDay >= dueDay) {
-                return { label: 'Available', className: 'badge-warning', actionClass: 'warning-action', showWarning: true };
-            }
-            return { label: 'None', className: 'badge-pass', actionClass: 'green-action', showWarning: false };
+            if (!inst.ptEnrolled) return { label: 'Not Enrolled', className: 'badge-fail', actionClass: 'clickable', showWarning: false };
+            return { label: 'Enrolled', className: 'badge-pass', actionClass: 'green-action', showWarning: false };
         }
         function populateRoster() {
             rosterBody.innerHTML = '';
-            if (ownedInstruments.length === 0) { rosterBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">No instruments currently in lab.</td></tr>`; return; }
+            if (ownedInstruments.length === 0) { rosterBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No instruments currently in lab.</td></tr>`; return; }
             ownedInstruments.forEach(inst => {
                 const tr = document.createElement('tr');
                 const verificationIsActive = inst.verification === 'Verified';
@@ -1334,15 +2323,17 @@
                 if (inst.verification === 'Not Verified') {
                     verifHTML = `<button class="status-badge clickable ${getBadgeClass(inst.verification)}" onclick="openVerificationScreen('${inst.id}')">${inst.verification}</button>`;
                 }
-                const qcIsActive = inst.verification === 'Verified';
-                const qcLabel = qcIsActive ? 'Active' : (inst.qc === 'Verified' ? 'QC Verified' : 'QC Not Verified');
-                const qcClass = qcIsActive ? 'badge-pass' : getBadgeClass(inst.qc);
-                const qcActionClass = qcIsActive ? 'clickable green-action' : 'clickable';
-                const qcCell = `<button class="status-badge ${qcActionClass} ${qcClass}" onclick="openQcModal('${inst.id}')">${qcLabel}</button>`;
+                const qcCell = `<button class="status-badge clickable ${inst.qcEnrolled ? 'green-action badge-pass' : 'badge-fail'}" onclick="handleQcButtonClick('${inst.id}')">${inst.qcEnrolled ? 'Performing' : 'Not Performing'}</button>`;
                 const ptState = getPtButtonState(inst);
                 const ptWarning = ptState.showWarning ? '<span class="pt-warning-mark">⚠</span>' : '';
                 const ptCell = `<button class="status-badge clickable ${ptState.actionClass} ${ptState.className}" onclick="handlePtButtonClick('${inst.id}')">${ptState.label}${ptWarning}</button>`;
-                tr.innerHTML = `<td><strong>${inst.name}</strong></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td>${qcCell}</td><td>${ptCell}</td><td>${verifHTML}</td>`;
+                const sopLabel = inst.sopSigned ? 'Signed' : 'Review SOP';
+                const sopClass = inst.sopSigned ? 'sop-status-badge sop-signed' : 'sop-row-button';
+                const sopCell = `<button class="${sopClass}" onclick="openSopModal('${inst.id}')">${sopLabel}</button>`;
+                const lisState = inst.lisMapping || { signed: false, errors: [] };
+                const lisLabel = lisState.signed ? 'Signed' : lisState.errors?.length ? 'Needs IT' : 'Test Mapping';
+                const lisCell = `<button class="${lisState.signed ? 'sop-status-badge sop-signed' : 'lis-row-button'}" onclick="openLisModal('${inst.id}')">${lisLabel}</button>`;
+                tr.innerHTML = `<td><span class="instrument-name-label">${inst.name}</span></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td>${qcCell}</td><td>${ptCell}</td><td>${verifHTML}</td><td>${sopCell}</td><td>${lisCell}</td>`;
                 rosterBody.appendChild(tr);
             });
         }
@@ -1358,7 +2349,7 @@
             document.getElementById('ifu-content').innerHTML = catalogData.ifu || '<p>No IFU available for this instrument.</p>'; document.getElementById('ifu-modal').style.display = 'flex';
         }
         function renderStudyButtons(instData) {
-            studyButtonsContainer.innerHTML = ''; const studiesList = ['Background', 'Carryover', 'Precision', 'Accuracy', 'AMR', 'Reference'];
+            studyButtonsContainer.innerHTML = ''; const studiesList = requiredVerificationStudies;
             studiesList.forEach(key => {
                 const status = instData.studies[key]; const def = studyDefs[key];
                 let statusClass = 'status-not-started'; if (status === 'Pass') statusClass = 'status-pass'; if (status === 'Fail') statusClass = 'status-fail';
@@ -1418,6 +2409,13 @@
         const calcSD = (arr, mean) => Math.sqrt(arr.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / (arr.length - 1));
         const calcCV = (sd, mean) => (sd / mean) * 100;
         const calcRI = (arr) => { const m = calcMean(arr); const s = calcSD(arr, m); return `${Math.max(0, (m - 2*s)).toFixed(1)} - ${(m + 2*s).toFixed(1)}`; };
+        const referenceStudyZScores = [-1.5, -1.25, -1.1, -0.95, -0.8, -0.65, -0.5, -0.35, -0.2, -0.05, 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1.1, 1.25, 1.5];
+        function generateReferenceStudySamples([lower, upper]) {
+            const targetMean = (lower + upper) / 2;
+            const targetSd = (upper - lower) / 4;
+            const zScoreSd = calcSD(referenceStudyZScores, 0);
+            return referenceStudyZScores.map(zScore => targetMean + (zScore * targetSd / zScoreSd));
+        }
         const pearsonR = (x, y) => {
             const xM = calcMean(x), yM = calcMean(y);
             let num = 0, den1 = 0, den2 = 0;
@@ -1568,43 +2566,48 @@
 
             let currentSample = 0; let mockDataCache = { wbc: [], rbc: [], hgb: [], plt: [] };
             let extraData = { refWbc: [], refRbc: [], refHgb: [], refPlt: [], expectedAmr: [] };
-            let prevHigh = null;
-
+            let accuracyFailureKey = null;
+            if (studyKey === 'Accuracy') {
+                accuracyFailureKey = accuracyRunCounter % 2 === 0 ? 'wbc' : null;
+                accuracyRunCounter++;
+                scheduleGameSave();
+            }
+            let referenceRunProfile = null;
+            let referenceStudySamples = null;
+            if (studyKey === 'Reference') {
+                referenceRunProfile = referenceRunCounter % 2 === 0 ? 'discordant' : 'male';
+                referenceRunCounter++;
+                referenceStudySamples = Object.fromEntries(Object.entries(referenceIntervalProfiles[referenceRunProfile]).map(([key, range]) => [key, generateReferenceStudySamples(range)]));
+                scheduleGameSave();
+            }
+            const measureAccuracy = (reference, min, max, shouldFail) => {
+                const center = (min + max) / 2;
+                const jitter = (Math.random() - 0.5) * (max - min) * 0.02;
+                return shouldFail ? center * 2 - reference + jitter : reference * 1.01 + jitter;
+            };
             const interval = setInterval(() => {
                 currentSample++; runnerProgress.textContent = `Processing ${currentSample} / ${def.samples}`;
                 let wbc, rbc, hgb, plt; let sampleLabel = currentSample;
                  
-                if (studyKey === 'Background') {
-                    // 95% pass rate (<=0.02), 5% fail rate for RBC background
-                    wbc = (Math.random() < 0.95 ? Math.random() * 0.1 : 0.12 + Math.random() * 0.05).toFixed(2); 
-                    rbc = (Math.random() < 0.95 ? Math.random() * 0.02 : 0.025 + Math.random() * 0.02).toFixed(2);
-                    hgb = (Math.random() * 0.1).toFixed(1); 
-                    plt = Math.floor(Math.random() * 5);
-                    sampleLabel = `${currentSample} (Blank)`;
-                } 
-                else if (studyKey === 'Carryover') {
-                    if (currentSample % 2 !== 0) {
-                        wbc = (15.0 + Math.random() * 5.0).toFixed(2); rbc = (6.0 + Math.random() * 0.8).toFixed(2);
-                        hgb = (18.0 + Math.random() * 2.0).toFixed(1); plt = Math.floor(450 + Math.random() * 150);
-                        prevHigh = { wbc, rbc, hgb, plt }; sampleLabel = `${currentSample} (High)`;
-                    } else {
-                        wbc = (Math.random() * 0.1).toFixed(2); rbc = (Math.random() * 0.02).toFixed(2);
-                        hgb = (Math.random() * 0.1).toFixed(1); plt = Math.floor(Math.random() * 5);
-                        let coWbc = ((wbc / prevHigh.wbc) * 100).toFixed(2);
-                        sampleLabel = `${currentSample} (Blank - CO: ${coWbc}%)`;
-                    }
-                } 
-                else if (studyKey === 'Accuracy') {
+                if (studyKey === 'Accuracy') {
                     let refWbc = (Math.random() * 20 + 2); let refRbc = (4.8 + (Math.random() - 0.5) * 0.4); let refHgb = (14.0 + (Math.random() - 0.5) * 1.0); let refPlt = 250 + (Math.random() - 0.5) * 50;
                     extraData.refWbc.push(refWbc); extraData.refRbc.push(refRbc); extraData.refHgb.push(refHgb); extraData.refPlt.push(refPlt);
-                    wbc = (refWbc * (0.95 + Math.random() * 0.1)).toFixed(2);
-                    rbc = (refRbc * (0.95 + Math.random() * 0.1)).toFixed(2); hgb = (refHgb * (0.95 + Math.random() * 0.1)).toFixed(1); plt = Math.floor(refPlt * (0.95 + Math.random() * 0.1));
+                    wbc = measureAccuracy(refWbc, 2, 22, accuracyFailureKey === 'wbc').toFixed(2);
+                    rbc = measureAccuracy(refRbc, 4.6, 5.0, accuracyFailureKey === 'rbc').toFixed(2);
+                    hgb = measureAccuracy(refHgb, 13.5, 14.5, accuracyFailureKey === 'hgb').toFixed(1);
+                    plt = measureAccuracy(refPlt, 225, 275, accuracyFailureKey === 'plt').toFixed(0);
                 }
                 else if (studyKey === 'AMR') {
                     let level = (currentSample - 1) * 20; // 0, 20, 40, 60, 80
                     extraData.expectedAmr.push(level);
                     wbc = currentSample === 1 ? (Math.random() * 0.1).toFixed(2) : (level * (0.95 + Math.random() * 0.1)).toFixed(2);
                     rbc = (4.8).toFixed(2); hgb = (14.0).toFixed(1); plt = 250; // Keep others static to show focus on WBC
+                }
+                else if (studyKey === 'Reference') {
+                    wbc = referenceStudySamples.wbc[currentSample - 1].toFixed(2);
+                    rbc = referenceStudySamples.rbc[currentSample - 1].toFixed(2);
+                    hgb = referenceStudySamples.hgb[currentSample - 1].toFixed(1);
+                    plt = referenceStudySamples.plt[currentSample - 1].toFixed(0);
                 }
                 else {
                     wbc = (7.5 + (Math.random() - 0.5) * 1.5).toFixed(2); rbc = (4.8 + (Math.random() - 0.5) * 0.4).toFixed(2);
@@ -1681,7 +2684,7 @@
                 tr.style.backgroundColor = 'rgba(56, 189, 248, 0.15)'; tr.style.color = 'var(--accent-color)'; tr.style.fontWeight = 'bold';
                 tr.innerHTML = `<td>Calc. Ref. Int.</td><td>${calcRI(data.wbc)}</td><td>${calcRI(data.rbc)}</td><td>${calcRI(data.hgb)}</td><td>${calcRI(data.plt)}</td>`;
                 runnerTableBody.insertBefore(tr, runnerTableBody.firstChild);
-                runnerStats.innerHTML = `Run Complete. <br><span style="color: var(--warning-color);">The calculated 95% Confidence Intervals have been generated in the blue row above. Verify they align with expected demographics before accepting.</span>`;
+                runnerStats.innerHTML = 'Run Complete.';
             }
             else {
                 runnerStats.innerHTML = `Run Complete. <br><span style="color: var(--warning-color);">Please review the data in the table above and compare it to the IFU limits before accepting.</span>`;
@@ -1691,8 +2694,8 @@
         function finalizeStudy(didAccept) {
             const instData = ownedInstruments.find(i => i.id === verifyingInstrumentId);
             instData.studies[activeStudyKey] = didAccept ? 'Pass' : 'Fail';
-            let allPassed = true; for (const key in instData.studies) { if (instData.studies[key] !== 'Pass') { allPassed = false; break; } }
-            if (allPassed) { instData.verification = 'Complete'; instData.status = 'Online'; alert(`${instData.name} has passed all verification studies and is now ONLINE.`); }
+            const allPassed = requiredVerificationStudies.every(key => instData.studies[key] === 'Pass');
+            if (allPassed) { instData.verification = 'Complete'; instData.status = 'Offline'; renderOwnedInstrumentSprites(); alert(`${instData.name} has passed all verification studies. It remains OFFLINE until you switch it online from the workstation page.`); }
             studyRunnerView.style.display = 'none';
             if (allPassed) { verifyingInstrumentId = null; } else { renderStudyButtons(instData); verificationView.style.display = 'flex'; }
             populateRoster();
@@ -1715,7 +2718,205 @@
                         value: Number(value.toFixed(analyte.key === 'Platelets' || analyte.key === 'Hemoglobin' ? 1 : 2))
                     });
                 });
+                complianceState.ptEnrollment = ownedInstruments.length > 0 && ownedInstruments.every(inst => inst.ptEnrolled);
             });
         }
+        /** --- TOOLBOX / HEMATOLOGY ANALYZER SIMULATOR --- */
+        const analyzerParameters = [
+            { key: 'wbc', label: 'WBC', unit: '10³ cells/µL', digits: 2, technical: '0.05–400', reference: { female: [4, 10], male: [4, 10] }, group: 'CBC' },
+            { key: 'rbc', label: 'RBC', unit: '10⁶ cells/µL', digits: 2, technical: '0.005–8.5', reference: { female: [4, 5.2], male: [4.5, 5.9] }, group: 'CBC' },
+            { key: 'hgb', label: 'Hemoglobin (HGB)', unit: 'g/dL', digits: 1, technical: '0.10–25.50', reference: { female: [12, 16], male: [13, 16.5] }, group: 'CBC' },
+            { key: 'hct', label: 'Hematocrit (HCT)', unit: '%', digits: 1, critical: { operator: '<', value: 18 }, reference: { female: [35, 45], male: [39, 49] }, group: 'CBC' },
+            { key: 'mcv', label: 'MCV', unit: 'fL', digits: 1, technical: '50–150', reference: { female: [78, 100], male: [78, 100] }, group: 'CBC' },
+            { key: 'mch', label: 'MCH', unit: 'pg', digits: 1, reference: { female: [26, 34], male: [26, 34] }, group: 'CBC' },
+            { key: 'mchc', label: 'MCHC', unit: 'g/dL', digits: 1, reference: { female: [31, 37], male: [31, 37] }, group: 'CBC' },
+            { key: 'rdw', label: 'RDW-CV', unit: '%', digits: 1, technical: '10–40', reference: { female: [11, 14], male: [11, 14] }, group: 'CBC' },
+            { key: 'platelets', label: 'Platelets (PLT)', unit: '10³ cells/µL', digits: 0, technical: '3–3000', critical: { operator: '<=', value: 10 }, reference: { female: [150, 450], male: [150, 450] }, group: 'CBC' },
+            { key: 'mpv', label: 'MPV', unit: 'fL', digits: 1, technical: '5–25', reference: { female: [6, 10], male: [6, 10] }, group: 'CBC' },
+            { key: 'neutrophils', label: 'Neutrophils %', unit: '%', digits: 1, reference: { female: [40, 80], male: [40, 80] }, group: 'Differential (%)' },
+            { key: 'lymphocytes', label: 'Lymphocytes %', unit: '%', digits: 1, reference: { female: [20, 45], male: [20, 45] }, group: 'Differential (%)' },
+            { key: 'monocytes', label: 'Monocytes %', unit: '%', digits: 1, reference: { female: [2, 10], male: [2, 10] }, group: 'Differential (%)' },
+            { key: 'eosinophils', label: 'Eosinophils %', unit: '%', digits: 1, group: 'Differential (%)' },
+            { key: 'basophils', label: 'Basophils %', unit: '%', digits: 1, group: 'Differential (%)' },
+            { key: 'neutrophilsAbs', label: 'Neutrophils absolute', unit: '10³ cells/µL', digits: 2, reference: { female: [1.7, 7], male: [1.7, 7] }, group: 'Differential (absolute)' },
+            { key: 'lymphocytesAbs', label: 'Lymphocytes absolute', unit: '10³ cells/µL', digits: 2, reference: { female: [1, 3.2], male: [1, 3.2] }, group: 'Differential (absolute)' },
+            { key: 'monocytesAbs', label: 'Monocytes absolute', unit: '10³ cells/µL', digits: 2, reference: { female: [0.2, 0.7], male: [0.2, 0.7] }, group: 'Differential (absolute)' },
+            { key: 'eosinophilsAbs', label: 'Eosinophils absolute', unit: '10³ cells/µL', digits: 2, reference: { female: [0.03, 0.46], male: [0.03, 0.46] }, group: 'Differential (absolute)' },
+            { key: 'basophilsAbs', label: 'Basophils absolute', unit: '10³ cells/µL', digits: 2, reference: { female: [0.02, 0.09], male: [0.02, 0.09] }, group: 'Differential (absolute)' },
+            { key: 'nrbc', label: 'NRBC', unit: '/100 WBC', digits: 1, technical: '0–600', reference: { female: [0, 0], male: [0, 0] }, group: 'Other' }
+        ];
+        const analyzerFlagOptions = ['Imm Grans', 'NE Blast', 'Ly Blast', 'Variant LY', 'MO Blast'];
+        let analyzerResults = null;
+        let analyzerFlags = [];
+
+        function openToolbox() {
+            if (activeInstrument) return;
+            document.getElementById('toolbox-modal').style.display = 'flex';
+        }
+        function closeToolbox() {
+            document.getElementById('toolbox-modal').style.display = 'none';
+        }
+        function openHematologyAnalyzer() {
+            closeToolbox();
+            document.getElementById('analyzer-view').style.display = 'block';
+            if (!analyzerResults) generateRandomCBC();
+        }
+        function closeHematologyAnalyzer() {
+            document.getElementById('analyzer-view').style.display = 'none';
+        }
+        function renderAnalyzerResults() {
+            const body = document.getElementById('analyzer-results-body');
+            if (!analyzerResults) {
+                body.innerHTML = '';
+                return;
+            }
+            let previousGroup = '';
+            body.innerHTML = analyzerParameters.map(parameter => {
+                const value = analyzerResults[parameter.key];
+                const manualReview = getManualReviewReasons().some(reason => reason.key === parameter.key);
+                const designation = getReferenceDesignation(parameter, value);
+                const groupHeading = parameter.group !== previousGroup ? `<tr class="analyzer-group-heading"><th colspan="7">${parameter.group}</th></tr>` : '';
+                previousGroup = parameter.group;
+                const displayValue = Number.isFinite(value) ? Number(value).toFixed(parameter.digits) : '';
+                const resultCell = Number.isFinite(value) ? `<input type="number" step="any" aria-label="${parameter.label} result" value="${displayValue}" onchange="updateAnalyzerResult('${parameter.key}', this.value)">` : '<span class="analyzer-result-pending">—</span>';
+                const reviewText = manualReview ? '<span class="manual-review-tag">REVIEW</span>' : '';
+                const designationClass = designation === '!' ? 'critical' : designation.toLowerCase();
+                const designationText = designation ? `<strong class="range-designation ${designationClass}">${designation}</strong>` : '—';
+                const range = getAnalyzerReferenceRange(parameter);
+                const referenceText = range ? `${formatAnalyzerRangeValue(range[0])}–${formatAnalyzerRangeValue(range[1])}` : '—';
+                const criticalOperator = parameter.critical?.operator === '<=' ? '≤' : parameter.critical?.operator;
+                const criticalText = parameter.critical ? `${criticalOperator} ${formatAnalyzerRangeValue(parameter.critical.value)}` : '—';
+                return `${groupHeading}<tr><td>${parameter.label}</td><td class="${manualReview || designation ? 'out-of-range' : ''}">${resultCell}</td><td>${parameter.unit}</td><td>${parameter.technical || '—'}</td><td>${criticalText}</td><td>${referenceText}</td><td><span class="designation-cell">${designationText}${reviewText}</span></td></tr>`;
+            }).join('');
+            renderAnalyzerFlags();
+        }
+        function getAnalyzerReferenceRange(parameter) {
+            if (!parameter.reference) return null;
+            return parameter.reference[document.getElementById('analyzer-sex').value] || null;
+        }
+        function formatAnalyzerRangeValue(value) {
+            return Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        }
+        function getReferenceDesignation(parameter, value) {
+            if (!Number.isFinite(value)) return '';
+            const reportedValue = Number(value.toFixed(parameter.digits));
+            if (parameter.critical && (parameter.critical.operator === '<' ? reportedValue < parameter.critical.value : reportedValue <= parameter.critical.value)) return '!';
+            const range = getAnalyzerReferenceRange(parameter);
+            if (!range) return '';
+            if (reportedValue < range[0]) return 'L';
+            if (reportedValue > range[1]) return 'H';
+            return '';
+        }
+        function updateAnalyzerResult(key, rawValue) {
+            const value = Number(rawValue);
+            if (!analyzerResults || !Number.isFinite(value)) return;
+            analyzerResults[key] = value;
+            if (key === 'wbc') updateAbsoluteDifferential();
+            else {
+                const differential = analyzerParameters.find(parameter => parameter.key === key);
+                if (differential && differential.group === 'Differential (%)') updateAbsoluteDifferential(key);
+            }
+            renderAnalyzerResults();
+        }
+        function updateAbsoluteDifferential(changedPercentKey = null) {
+            const percentKeys = ['neutrophils', 'lymphocytes', 'monocytes', 'eosinophils', 'basophils'];
+            percentKeys.forEach(key => {
+                if (changedPercentKey && key !== changedPercentKey) return;
+                const percentage = analyzerResults[key];
+                analyzerResults[`${key}Abs`] = Number.isFinite(analyzerResults.wbc) && Number.isFinite(percentage)
+                    ? analyzerResults.wbc * percentage / 100
+                    : undefined;
+            });
+        }
+        function renderAnalyzerFlags() {
+            const list = document.getElementById('analyzer-flags-list');
+            list.innerHTML = analyzerFlags.map(flag => `<li>${flag}</li>`).join('');
+            document.querySelector('.analyzer-flags-card').classList.toggle('has-flags', analyzerFlags.length > 0);
+        }
+        function generateRandomCBC() {
+            const sex = document.getElementById('analyzer-sex').value;
+            const femaleProfile = sex === 'female';
+            const rbc = femaleProfile ? randomBetween(4.05, 5.15) : randomBetween(4.55, 5.8);
+            const hgb = femaleProfile ? randomBetween(12.1, 15.8) : randomBetween(13.1, 16.3);
+            const hct = Math.min(femaleProfile ? 45 : 49, Math.max(femaleProfile ? 35 : 39, (hgb * 3) + randomBetween(-1.4, 1.4)));
+            const mcv = randomBetween(80, 98);
+            const diffParts = [randomBetween(52, 69), randomBetween(22, 37), randomBetween(4, 9), randomBetween(1, 4), randomBetween(0.2, 1.1)];
+            const diffTotal = diffParts.reduce((sum, value) => sum + value, 0);
+            analyzerResults = {
+                wbc: randomBetween(4.2, 9.8), rbc, hgb, hct, mcv,
+                mch: hgb * 10 / rbc, mchc: hgb * 100 / hct, rdw: randomBetween(11.2, 13.9),
+                platelets: randomBetween(155, 390),
+                mpv: randomBetween(6.2, 9.8),
+                neutrophils: diffParts[0] / diffTotal * 100,
+                lymphocytes: diffParts[1] / diffTotal * 100,
+                monocytes: diffParts[2] / diffTotal * 100,
+                eosinophils: diffParts[3] / diffTotal * 100,
+                basophils: diffParts[4] / diffTotal * 100,
+                nrbc: 0
+            };
+            updateAbsoluteDifferential();
+            analyzerFlags = Math.random() < 0.14
+                ? [analyzerFlagOptions[Math.floor(Math.random() * analyzerFlagOptions.length)]]
+                : [];
+            renderAnalyzerResults();
+        }
+        function randomBetween(min, max) {
+            return min + (Math.random() * (max - min));
+        }
+        function getManualReviewReasons() {
+            if (!analyzerResults) return [];
+            const results = analyzerResults;
+            const reasons = [];
+            const addIf = (condition, key, message) => { if (condition) reasons.push({ key, message }); };
+            addIf(Number.isFinite(results.wbc) && results.wbc < 1.5, 'wbc', 'WBC is below 1.5 × 10³/µL.');
+            addIf(Number.isFinite(results.wbc) && results.wbc > 25, 'wbc', 'WBC is above 25 × 10³/µL.');
+            addIf(Number.isFinite(results.platelets) && results.platelets < 100, 'platelets', 'Platelets are below 100 × 10³/µL.');
+            addIf(Number.isFinite(results.hct) && results.hct < 18, 'hct', 'HCT is below the critical value of 18%.');
+            addIf(Number.isFinite(results.hgb) && Number.isFinite(results.hct) && Math.abs((results.hgb * 3) - results.hct) > 3, 'hgb', 'HGB × 3 does not agree with HCT within ±3.');
+            addIf(Number.isFinite(results.mchc) && results.mchc > 38, 'mchc', 'MCHC is above 38 g/dL.');
+            addIf(Number.isFinite(results.mcv) && results.mcv < 60, 'mcv', 'MCV is below 60 fL.');
+            addIf(Number.isFinite(results.mcv) && results.mcv > 110, 'mcv', 'MCV is above 110 fL.');
+            addIf(Number.isFinite(results.rdw) && results.rdw > 23, 'rdw', 'RDW is above 23.0%.');
+            addIf(Number.isFinite(results.neutrophils) && (results.neutrophils < 5 || results.neutrophils > 95), 'neutrophils', 'Neutrophils are outside 5.0–95.0%.');
+            addIf(Number.isFinite(results.lymphocytes) && (results.lymphocytes < 5 || results.lymphocytes > 55), 'lymphocytes', 'Lymphocytes are outside 5.0–55.0%.');
+            addIf(Number.isFinite(results.monocytes) && results.monocytes > 20, 'monocytes', 'Monocytes are above 20.0%.');
+            addIf(Number.isFinite(results.eosinophils) && results.eosinophils > 20, 'eosinophils', 'Eosinophils are above 20.0%.');
+            addIf(Number.isFinite(results.basophils) && results.basophils > 3, 'basophils', 'Basophils are above 3.0%.');
+            addIf(Number.isFinite(results.nrbc) && results.nrbc > 5, 'nrbc', 'NRBC is above 5.0 per 100 WBC.');
+            if (analyzerFlags.length) reasons.push({ key: 'flags', message: `Analyzer flag(s) present: ${analyzerFlags.join(', ')}.` });
+            return reasons;
+        }
+        function checkManualReview() {
+            const reasons = getManualReviewReasons();
+            if (reasons.length) showManualReview(reasons);
+            else {
+                document.getElementById('manual-review-title').textContent = 'No manual review required';
+                document.getElementById('manual-review-message').textContent = 'No entered CBC results meet the simulator criteria.';
+                document.getElementById('manual-review-reasons').innerHTML = '';
+                document.getElementById('manual-review-modal').classList.add('no-review');
+                document.getElementById('manual-review-modal').style.display = 'flex';
+            }
+        }
+        function showManualReview(reasons) {
+            document.getElementById('manual-review-title').textContent = 'Manual review required';
+            document.getElementById('manual-review-message').textContent = 'One or more results meet the manual review criteria. Route this CBC for manual review.';
+            document.getElementById('manual-review-reasons').innerHTML = `<ul>${reasons.map(reason => `<li>${reason.message}</li>`).join('')}</ul>`;
+            document.getElementById('manual-review-modal').classList.remove('no-review');
+            document.getElementById('manual-review-modal').style.display = 'flex';
+        }
+        function closeManualReview() {
+            document.getElementById('manual-review-modal').style.display = 'none';
+            document.getElementById('manual-review-modal').classList.remove('no-review');
+        }
+        function openManualCriteria() {
+            document.getElementById('manual-criteria-modal').style.display = 'flex';
+        }
+        function closeManualCriteria() {
+            document.getElementById('manual-criteria-modal').style.display = 'none';
+        }
+
         initGame();
+        window.addEventListener('pagehide', saveGame);
+        window.addEventListener('beforeunload', saveGame);
+        setInterval(saveGame, 3000);
     

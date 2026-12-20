@@ -208,6 +208,38 @@
         </div>
     </div>
 
+    <div class="modal-overlay board-modal-overlay" id="avatar-modal" role="dialog" aria-modal="true" aria-labelledby="avatar-modal-title">
+        <div class="modal-content wide-modal avatar-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 id="avatar-modal-title">16-Bit Director Avatar</h2>
+                    <p class="devtools-note" id="avatar-modal-subtitle">Customize your pixel-art laboratory director portrait for the header and scoreboard.</p>
+                </div>
+                <button class="close-btn" id="avatar-modal-close" onclick="window.labCloud.closeAvatarModal()">&times;</button>
+            </div>
+            <div class="avatar-studio-layout">
+                <aside class="avatar-preview-column">
+                    <div class="avatar-preview-frame" id="avatar-preview-stage"></div>
+                    <div class="avatar-preview-name" id="avatar-preview-name">Director</div>
+                    <button type="button" class="avatar-random-btn" onclick="window.labCloud.randomizeAvatar()">🎲 Surprise Me!</button>
+                    <div class="avatar-save-actions">
+                        <button type="button" class="compliance-action avatar-save-btn" id="avatar-save-btn" onclick="window.labCloud.saveAvatarSelection()">Save Avatar</button>
+                        <button type="button" class="quiz-back-btn" id="avatar-cancel-btn" onclick="window.labCloud.closeAvatarModal()">Cancel</button>
+                    </div>
+                </aside>
+                <div class="avatar-controls-column">
+                    <div class="shop-segment-tabs avatar-category-tabs">
+                        <button type="button" class="shop-segment-btn active" id="avatar-tab-base" onclick="window.labCloud.switchAvatarTab('base')">Face &amp; Style</button>
+                        <button type="button" class="shop-segment-btn" id="avatar-tab-hair" onclick="window.labCloud.switchAvatarTab('hair')">Hair</button>
+                        <button type="button" class="shop-segment-btn" id="avatar-tab-accessories" onclick="window.labCloud.switchAvatarTab('accessories')">Accessories</button>
+                        <button type="button" class="shop-segment-btn" id="avatar-tab-hats" onclick="window.labCloud.switchAvatarTab('hats')">Hats ★</button>
+                    </div>
+                    <div id="avatar-controls-body" class="avatar-controls-body"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="achievement-toast-stack" class="achievement-toast-stack" aria-live="polite"></div>
 
     <script src="app.js"></script>

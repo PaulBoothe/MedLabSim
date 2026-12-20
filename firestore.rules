@@ -10,7 +10,7 @@ rules_version = '2';
 // Document ID: {uid} (Firebase Auth UID)
 // Access: Publicly readable (Scoreboard & Achievements Board; contains NO PII).
 //         Writable/deletable only by the authenticated owner (request.auth.uid == uid).
-// Fields (all 19 required; no extraneous fields allowed):
+// Fields (19 required + 1 optional; no extraneous fields allowed):
 //   - uid: string (required, immutable, == request.auth.uid) - Owner Firebase Auth UID
 //   - username: string (required, immutable, 3..24 chars, ^[A-Za-z0-9_-]{3,24}$) - Public display handle
 //   - usernameLower: string (required, immutable, == username.lower()) - Lowercase handle for lookup/uniqueness
@@ -30,6 +30,17 @@ rules_version = '2';
 //   - achievements: map (required, size <= 100) - Map of unlocked achievements
 //   - createdAt: timestamp (required, immutable, == request.time on create) - Profile creation time
 //   - updatedAt: timestamp (required, == request.time on create/update) - Last profile update time
+//   - avatar: map (optional, mutable; when present must have exact 10 allow-listed string keys):
+//       - gender: string ('male' | 'female' | 'neutral')
+//       - skin: string ('porcelain' | 'fair' | 'warm' | 'tan' | 'olive' | 'brown' | 'deep')
+//       - headShape: string ('oval' | 'round' | 'square' | 'heart' | 'long')
+//       - hairStyle: string ('short' | 'spiky' | 'side_part' | 'curly' | 'bob' | 'long' | 'ponytail' | 'bun' | 'mohawk' | 'bald')
+//       - hairColor: string ('black' | 'dark_brown' | 'brown' | 'auburn' | 'blonde' | 'platinum' | 'ginger' | 'silver' | 'teal' | 'magenta')
+//       - glasses: string ('none' | 'round' | 'square' | 'safety' | 'shades' | 'monocle')
+//       - beard: string ('none' | 'stubble' | 'mustache' | 'goatee' | 'full_beard' | 'wizard_beard')
+//       - earrings: string ('none' | 'studs' | 'hoops' | 'silver_drops' | 'gem_studs')
+//       - hat: string ('none' | 'cap' | 'beanie' | 'scrub_cap' | 'fedora' | 'crown' | 'wizard' | 'top_hat' | 'cowboy' | 'viking' | 'chef' | 'dino' | 'propeller' | 'ufo')
+//       - shirtColor: string ('sky' | 'navy' | 'emerald' | 'crimson' | 'purple' | 'gold')
 //
 // Collection: saves
 // Document ID: {uid} (Firebase Auth UID)
@@ -103,8 +114,46 @@ service cloud.firestore {
     // Domain Validators (Used in BOTH create and update rules)
     // ===============================================================
 
+    function isValidAvatar(avatar) {
+      let avatarKeys = [
+        'gender',
+        'skin',
+        'headShape',
+        'hairStyle',
+        'hairColor',
+        'glasses',
+        'beard',
+        'earrings',
+        'hat',
+        'shirtColor'
+      ];
+
+      return avatar is map &&
+             hasExactFields(avatar, avatarKeys) &&
+             avatar.gender is string &&
+             avatar.gender in ['male', 'female', 'neutral'] &&
+             avatar.skin is string &&
+             avatar.skin in ['porcelain', 'fair', 'warm', 'tan', 'olive', 'brown', 'deep'] &&
+             avatar.headShape is string &&
+             avatar.headShape in ['oval', 'round', 'square', 'heart', 'long'] &&
+             avatar.hairStyle is string &&
+             avatar.hairStyle in ['short', 'spiky', 'side_part', 'curly', 'bob', 'long', 'ponytail', 'bun', 'mohawk', 'bald'] &&
+             avatar.hairColor is string &&
+             avatar.hairColor in ['black', 'dark_brown', 'brown', 'auburn', 'blonde', 'platinum', 'ginger', 'silver', 'teal', 'magenta'] &&
+             avatar.glasses is string &&
+             avatar.glasses in ['none', 'round', 'square', 'safety', 'shades', 'monocle'] &&
+             avatar.beard is string &&
+             avatar.beard in ['none', 'stubble', 'mustache', 'goatee', 'full_beard', 'wizard_beard'] &&
+             avatar.earrings is string &&
+             avatar.earrings in ['none', 'studs', 'hoops', 'silver_drops', 'gem_studs'] &&
+             avatar.hat is string &&
+             avatar.hat in ['none', 'cap', 'beanie', 'scrub_cap', 'fedora', 'crown', 'wizard', 'top_hat', 'cowboy', 'viking', 'chef', 'dino', 'propeller', 'ufo'] &&
+             avatar.shirtColor is string &&
+             avatar.shirtColor in ['sky', 'navy', 'emerald', 'crimson', 'purple', 'gold'];
+    }
+
     function isValidPlayer(data) {
-      let allowedKeys = [
+      let requiredKeys = [
         'uid',
         'username',
         'usernameLower',
@@ -125,8 +174,10 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ];
+      let allowedKeys = requiredKeys.concat(['avatar']);
 
-      return hasExactFields(data, allowedKeys) &&
+      return data.keys().hasAll(requiredKeys) &&
+             data.keys().hasOnly(allowedKeys) &&
              data.uid is string &&
              data.uid == request.auth.uid &&
              isStringWithLength(data.username, 3, 24) &&
@@ -152,7 +203,8 @@ service cloud.firestore {
              data.achievementsCount == data.achievements.size() &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp &&
-             data.updatedAt == request.time;
+             data.updatedAt == request.time &&
+             (!('avatar' in data) || isValidAvatar(data.avatar));
     }
 
     function isValidSave(data) {

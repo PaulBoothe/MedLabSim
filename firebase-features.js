@@ -21,6 +21,13 @@ import {
     getDocs,
     serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+import {
+    AVATAR_OPTIONS,
+    DEFAULT_AVATAR,
+    sanitizeAvatar,
+    randomAvatar,
+    renderAvatarSvg
+} from './avatar-studio.js';
 
 const firebaseConfig = {
     projectId: 'medical-laboratory-simulator',
@@ -34,6 +41,7 @@ const firebaseConfig = {
 const USERNAME_EMAIL_DOMAIN = 'users.medlabsim.app';
 const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,24}$/;
 const LOCAL_ACHIEVEMENTS_KEY = 'medical-laboratory-simulator-achievements-v1';
+const LOCAL_AVATAR_KEY = 'medical-laboratory-simulator-avatar-v1';
 
 /**
  * Editable Achievements Catalog.
@@ -230,6 +238,10 @@ const db = getFirestore(app);
 
 let currentUser = null;
 let currentProfile = null;
+let currentAvatar = loadLocalAvatar();
+let draftAvatar = sanitizeAvatar(currentAvatar);
+let activeAvatarTab = 'base';
+let avatarModalFirstSetup = false;
 let unlockedAchievements = loadLocalAchievements();
 let cloudSyncTimer = null;
 let isApplyingCloudSave = false;
@@ -266,6 +278,24 @@ function saveLocalAchievements() {
         localStorage.setItem(LOCAL_ACHIEVEMENTS_KEY, JSON.stringify(unlockedAchievements));
     } catch (error) {
         console.warn('Could not save local achievements cache:', error);
+    }
+}
+
+function loadLocalAvatar() {
+    try {
+        const raw = localStorage.getItem(LOCAL_AVATAR_KEY);
+        if (!raw) return sanitizeAvatar(DEFAULT_AVATAR);
+        return sanitizeAvatar(JSON.parse(raw));
+    } catch {
+        return sanitizeAvatar(DEFAULT_AVATAR);
+    }
+}
+
+function saveLocalAvatar(avatar) {
+    try {
+        localStorage.setItem(LOCAL_AVATAR_KEY, JSON.stringify(sanitizeAvatar(avatar)));
+    } catch (error) {
+        console.warn('Could not save local avatar cache:', error);
     }
 }
 
@@ -430,10 +460,18 @@ function renderAccountPanel() {
 
     if (currentUser) {
         const username = currentProfile?.username || deriveUsernameFromUser(currentUser);
+        const avatarMarkup = renderAvatarSvg(currentAvatar, {
+            size: 50,
+            className: 'pixel-avatar-svg',
+            label: `${username} avatar`
+        });
         panel.innerHTML = `
             <div class="account-card signed-in">
                 <div class="account-card-top">
-                    <div class="account-avatar">${escapeHtml(username.slice(0, 2).toUpperCase())}</div>
+                    <button type="button" class="account-avatar-btn" title="Customize 16-bit Avatar" onclick="window.labCloud.openAvatarModal(false)">
+                        ${avatarMarkup}
+                        <span class="account-avatar-edit-badge">✎</span>
+                    </button>
                     <div class="account-meta">
                         <span class="account-eyebrow">Signed In · Cloud Sync</span>
                         <strong class="account-username">${escapeHtml(username)}</strong>
@@ -444,22 +482,31 @@ function renderAccountPanel() {
                     <span>Badges <strong>${metrics.achievementsCount}/${ACHIEVEMENT_CATALOG.length}</strong></span>
                 </div>
                 <div class="account-actions">
+                    <button type="button" class="account-btn-secondary" onclick="window.labCloud.openAvatarModal(false)">Avatar</button>
                     <button type="button" class="account-btn-secondary" onclick="window.labCloud.syncNow()">Sync</button>
                     <button type="button" class="account-btn-danger" onclick="window.labCloud.signOutUser()">Log Out</button>
                 </div>
             </div>
         `;
     } else {
+        const guestAvatarMarkup = renderAvatarSvg(currentAvatar, {
+            size: 50,
+            className: 'pixel-avatar-svg',
+            label: 'Guest director avatar'
+        });
         panel.innerHTML = `
             <div class="account-card guest">
                 <div class="account-card-top">
-                    <div class="account-avatar guest-avatar">?</div>
+                    <button type="button" class="account-avatar-btn" title="Preview 16-bit Avatar" onclick="window.labCloud.openAvatarModal(false)">
+                        ${guestAvatarMarkup}
+                        <span class="account-avatar-edit-badge">✎</span>
+                    </button>
                     <div class="account-meta">
                         <span class="account-eyebrow">Guest Mode</span>
                         <strong class="account-username">Not signed in</strong>
                     </div>
                 </div>
-                <p class="account-guest-note">Sign in or create an account to save across devices and join the scoreboard.</p>
+                <p class="account-guest-note">Sign up to customize your 16-bit director avatar, save across devices, and join the scoreboard.</p>
                 <div class="account-actions">
                     <button type="button" class="account-btn-primary" onclick="window.labCloud.openAuthModal('login')">Log In</button>
                     <button type="button" class="account-btn-secondary" onclick="window.labCloud.openAuthModal('register')">Sign Up</button>
@@ -491,9 +538,11 @@ async function syncToCloud(snapshot) {
         });
 
         const playerRef = doc(db, 'players', uid);
+        const avatarPayload = sanitizeAvatar(currentAvatar);
         if (currentProfile && currentProfile._existsInCloud) {
             await updateDoc(playerRef, {
                 ...metrics,
+                avatar: avatarPayload,
                 updatedAt: serverTimestamp()
             });
         } else {
@@ -502,6 +551,7 @@ async function syncToCloud(snapshot) {
                 username,
                 usernameLower: username.toLowerCase(),
                 ...metrics,
+                avatar: avatarPayload,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp()
             });
@@ -510,11 +560,12 @@ async function syncToCloud(snapshot) {
                 username,
                 usernameLower: username.toLowerCase(),
                 ...metrics,
+                avatar: avatarPayload,
                 _existsInCloud: true
             };
         }
 
-        currentProfile = { ...currentProfile, ...metrics, _existsInCloud: true };
+        currentProfile = { ...currentProfile, ...metrics, avatar: avatarPayload, _existsInCloud: true };
         renderAccountPanel();
         updateSaveStatusText(`Synced to cloud (${username}) • ${new Date().toLocaleTimeString()}`);
         return true;
@@ -560,11 +611,16 @@ async function hydrateUserFromCloud(user, { preferLocalSnapshot = false } = {}) 
     }
 
     const username = cloudPlayer?.username || fallbackUsername;
+    if (cloudPlayer?.avatar) {
+        currentAvatar = sanitizeAvatar(cloudPlayer.avatar);
+        saveLocalAvatar(currentAvatar);
+    }
     currentProfile = {
         ...(cloudPlayer || {}),
         uid,
         username,
         usernameLower: username.toLowerCase(),
+        avatar: sanitizeAvatar(currentAvatar),
         _existsInCloud: Boolean(cloudPlayer)
     };
 
@@ -724,9 +780,13 @@ async function handleAuthSubmit(event) {
                 uid: cred.user.uid,
                 username: usernameRaw,
                 usernameLower: usernameRaw.toLowerCase(),
+                avatar: sanitizeAvatar(currentAvatar),
                 _existsInCloud: false
             };
             await hydrateUserFromCloud(cred.user, { preferLocalSnapshot: true });
+            closeAuthModal();
+            openAvatarModal(true);
+            return;
         } else {
             const cred = await signInWithEmailAndPassword(auth, syntheticEmail, password);
             currentUser = cred.user;
@@ -838,13 +898,19 @@ function renderScoreboardContent() {
         const certClass = player.capAccredited ? 'cert-cap' : player.goldCertificate ? 'cert-cms' : player.certificateLabel && player.certificateLabel !== 'None' ? 'cert-reg' : 'cert-none';
         const quizText = player.quizPossible > 0 ? `${player.quizScore}/${player.quizPossible}` : '—';
         const budgetText = `$${Math.round(Number(player.currentBudget) || 0).toLocaleString()}`;
+        const avatarSvg = renderAvatarSvg(player.avatar, {
+            size: 34,
+            className: 'pixel-avatar-svg scoreboard-avatar-svg',
+            label: `${player.username || 'Director'} avatar`
+        });
 
         return `
             <tr class="${isMe ? 'scoreboard-row-me' : ''}">
                 <td class="rank-cell">${rankBadge}</td>
                 <td>
                     <button type="button" class="player-link-btn" onclick="window.labCloud.inspectPlayerAchievements('${escapeHtml(player.uid)}')">
-                        ${escapeHtml(player.username || 'Director')}${isMe ? ' <span class="you-pill">You</span>' : ''}
+                        <span class="scoreboard-avatar-frame">${avatarSvg}</span>
+                        <span>${escapeHtml(player.username || 'Director')}${isMe ? ' <span class="you-pill">You</span>' : ''}</span>
                     </button>
                 </td>
                 <td class="score-cell"><strong>${Number(player.totalScore || 0).toLocaleString()}</strong></td>
@@ -940,12 +1006,20 @@ function renderAchievementsModal() {
                     ${sorted.map(player => {
                         const isSelected = player.uid === selected.uid;
                         const isMe = currentUser && player.uid === currentUser.uid;
+                        const thumb = renderAvatarSvg(player.avatar, {
+                            size: 34,
+                            className: 'pixel-avatar-svg',
+                            label: `${player.username || 'Director'} avatar`
+                        });
                         return `
                             <button type="button" class="community-player-item ${isSelected ? 'active' : ''}" onclick="window.labCloud.selectCommunityPlayer('${escapeHtml(player.uid)}')">
-                                <div>
-                                    <strong>${escapeHtml(player.username || 'Director')}${isMe ? ' (You)' : ''}</strong>
-                                    <small>${Number(player.totalScore || 0).toLocaleString()} pts · ${escapeHtml(player.certificateLabel || 'None')}</small>
-                                </div>
+                                <span class="community-player-identity">
+                                    <span class="scoreboard-avatar-frame">${thumb}</span>
+                                    <span>
+                                        <strong>${escapeHtml(player.username || 'Director')}${isMe ? ' (You)' : ''}</strong>
+                                        <small>${Number(player.totalScore || 0).toLocaleString()} pts · ${escapeHtml(player.certificateLabel || 'None')}</small>
+                                    </span>
+                                </span>
                                 <span class="community-badge-count">${Number(player.achievementsCount || 0)}/${ACHIEVEMENT_CATALOG.length}</span>
                             </button>
                         `;
@@ -953,10 +1027,13 @@ function renderAchievementsModal() {
                 </aside>
                 <div class="community-player-detail">
                     <div class="community-detail-banner">
-                        <div>
-                            <span class="account-eyebrow">Player Achievements Showcase</span>
-                            <h3>${escapeHtml(selected.username || 'Director')}</h3>
-                            <p>Day ${Number(selected.currentDay || 1)} · ${escapeHtml(selected.certificateLabel || 'None')} · Total Score: <strong>${Number(selected.totalScore || 0).toLocaleString()}</strong></p>
+                        <div class="community-detail-hero">
+                            <span class="community-showcase-avatar">${renderAvatarSvg(selected.avatar, { size: 64, className: 'pixel-avatar-svg', label: `${selected.username || 'Director'} avatar` })}</span>
+                            <div>
+                                <span class="account-eyebrow">Player Achievements Showcase</span>
+                                <h3>${escapeHtml(selected.username || 'Director')}</h3>
+                                <p>Day ${Number(selected.currentDay || 1)} · ${escapeHtml(selected.certificateLabel || 'None')} · Total Score: <strong>${Number(selected.totalScore || 0).toLocaleString()}</strong></p>
+                            </div>
                         </div>
                         <div class="community-detail-progress">
                             <strong>${earnedCards.length} / ${ACHIEVEMENT_CATALOG.length}</strong>
@@ -1090,6 +1167,158 @@ function closeAchievementsModal() {
     if (modal) modal.style.display = 'none';
 }
 
+/* --- 16-BIT AVATAR CREATOR MODAL --- */
+function renderAvatarSwatches(field, label) {
+    const items = AVATAR_OPTIONS[field];
+    return `
+        <section class="avatar-control-group">
+            <h4>${label}</h4>
+            <div class="avatar-swatch-grid">
+                ${items.map(opt => {
+                    const active = draftAvatar[field] === opt.id;
+                    return `
+                        <button type="button" class="avatar-swatch-btn ${active ? 'active' : ''}" title="${escapeHtml(opt.label)}" onclick="window.labCloud.setAvatarOption('${field}', '${opt.id}')">
+                            <span class="avatar-swatch-chip" style="background:${opt.base}; border-color:${opt.highlight};"></span>
+                            <span>${escapeHtml(opt.label)}</span>
+                        </button>
+                    `;
+                }).join('')}
+            </div>
+        </section>
+    `;
+}
+
+function renderAvatarPills(field, label) {
+    const items = AVATAR_OPTIONS[field];
+    return `
+        <section class="avatar-control-group">
+            <h4>${label}</h4>
+            <div class="avatar-pill-grid">
+                ${items.map(opt => {
+                    const active = draftAvatar[field] === opt.id;
+                    const isOutrageous = field === 'hat' && opt.label.includes('★');
+                    return `
+                        <button type="button" class="avatar-pill-btn ${active ? 'active' : ''} ${isOutrageous ? 'outrageous' : ''}" onclick="window.labCloud.setAvatarOption('${field}', '${opt.id}')">
+                            ${escapeHtml(opt.label)}
+                        </button>
+                    `;
+                }).join('')}
+            </div>
+        </section>
+    `;
+}
+
+function renderAvatarCreator() {
+    const stage = document.getElementById('avatar-preview-stage');
+    const nameEl = document.getElementById('avatar-preview-name');
+    const body = document.getElementById('avatar-controls-body');
+    if (!stage || !body) return;
+
+    const username = currentUser ? (currentProfile?.username || deriveUsernameFromUser(currentUser)) : 'Guest Director';
+    if (nameEl) nameEl.textContent = username;
+    stage.innerHTML = renderAvatarSvg(draftAvatar, {
+        size: 192,
+        className: 'pixel-avatar-svg avatar-preview-svg',
+        label: '16-bit director avatar preview'
+    });
+
+    ['base', 'hair', 'accessories', 'hats'].forEach(tab => {
+        document.getElementById(`avatar-tab-${tab}`)?.classList.toggle('active', activeAvatarTab === tab);
+    });
+
+    if (activeAvatarTab === 'base') {
+        body.innerHTML = [
+            renderAvatarPills('gender', 'Gender Presentation'),
+            renderAvatarSwatches('skin', 'Skin Color'),
+            renderAvatarPills('headShape', 'Head Shape'),
+            renderAvatarSwatches('shirtColor', 'Scrub / Accent Color')
+        ].join('');
+    } else if (activeAvatarTab === 'hair') {
+        body.innerHTML = [
+            renderAvatarPills('hairStyle', 'Hair Style'),
+            renderAvatarSwatches('hairColor', 'Hair Color')
+        ].join('');
+    } else if (activeAvatarTab === 'accessories') {
+        body.innerHTML = [
+            renderAvatarPills('glasses', 'Glasses & Eyewear'),
+            renderAvatarPills('beard', 'Beards & Facial Hair'),
+            renderAvatarPills('earrings', 'Earrings')
+        ].join('');
+    } else {
+        body.innerHTML = `
+            <p class="devtools-note" style="margin-bottom:10px;">Mix classic lab headwear with outrageous hats (marked ★)!</p>
+            ${renderAvatarPills('hat', 'Hats & Headgear')}
+        `;
+    }
+}
+
+function openAvatarModal(isFirstSetup = false) {
+    const modal = document.getElementById('avatar-modal');
+    if (!modal) return;
+    avatarModalFirstSetup = Boolean(isFirstSetup);
+    draftAvatar = sanitizeAvatar(currentAvatar);
+    activeAvatarTab = 'base';
+
+    const titleEl = document.getElementById('avatar-modal-title');
+    const subEl = document.getElementById('avatar-modal-subtitle');
+    const cancelBtn = document.getElementById('avatar-cancel-btn');
+    const saveBtn = document.getElementById('avatar-save-btn');
+    if (titleEl) titleEl.textContent = avatarModalFirstSetup ? 'Welcome! Customize Your 16-Bit Avatar' : '16-Bit Director Avatar';
+    if (subEl) {
+        subEl.textContent = avatarModalFirstSetup
+            ? 'Design your pixel-art lab director portrait! Your avatar appears in the top-right corner and on the public scoreboard.'
+            : 'Customize your pixel-art laboratory director portrait for the header and scoreboard.';
+    }
+    if (cancelBtn) cancelBtn.textContent = avatarModalFirstSetup ? 'Skip for Now' : 'Cancel';
+    if (saveBtn) saveBtn.textContent = avatarModalFirstSetup ? 'Save & Enter Lab' : 'Save Avatar';
+
+    renderAvatarCreator();
+    modal.style.display = 'flex';
+}
+
+function closeAvatarModal() {
+    const modal = document.getElementById('avatar-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+function switchAvatarTab(tab) {
+    activeAvatarTab = ['base', 'hair', 'accessories', 'hats'].includes(tab) ? tab : 'base';
+    renderAvatarCreator();
+}
+
+function setAvatarOption(field, value) {
+    draftAvatar = sanitizeAvatar({ ...draftAvatar, [field]: value });
+    renderAvatarCreator();
+}
+
+function randomizeAvatarDraft() {
+    draftAvatar = randomAvatar();
+    renderAvatarCreator();
+}
+
+async function saveAvatarSelection() {
+    const saveBtn = document.getElementById('avatar-save-btn');
+    currentAvatar = sanitizeAvatar(draftAvatar);
+    saveLocalAvatar(currentAvatar);
+    renderAccountPanel();
+
+    if (currentUser && typeof window.getGameSaveSnapshot === 'function') {
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+        }
+        try {
+            await syncToCloud(window.getGameSaveSnapshot());
+        } finally {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = avatarModalFirstSetup ? 'Save & Enter Lab' : 'Save Avatar';
+            }
+        }
+    }
+    closeAvatarModal();
+}
+
 /* --- PUBLIC BRIDGE FOR app.js --- */
 window.labCloud = {
     ACHIEVEMENT_CATALOG,
@@ -1098,6 +1327,12 @@ window.labCloud = {
     setAuthMode,
     handleAuthSubmit,
     signOutUser,
+    openAvatarModal,
+    closeAvatarModal,
+    switchAvatarTab,
+    setAvatarOption,
+    randomizeAvatar: randomizeAvatarDraft,
+    saveAvatarSelection,
     openScoreboardModal,
     closeScoreboardModal,
     sortScoreboardBy,

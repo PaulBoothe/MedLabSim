@@ -2410,19 +2410,21 @@
                     const savedTrainings = !member.playerRole
                         ? Object.entries(member.training || {}).map(([catId, info]) => {
                             const c = getCatalogItem(catId);
-                            return c ? `${c.name} (Day ${info.trainedDay})` : null;
+                            return c ? `<span class="personnel-train-chip">✓ ${c.abv || c.name} (D${info.trainedDay})</span>` : null;
                         }).filter(Boolean)
                         : [];
-                    const savedTrainingNote = savedTrainings.length
-                        ? `<div class="personnel-saved-trainings">Trained on: ${savedTrainings.join(' · ')}</div>`
+                    const compPill = compStatus
+                        ? `<span class="status-badge personnel-mini-badge ${compStatus.status === 'current' ? 'badge-pass' : compStatus.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${assignedInst.name}: ${compStatus.label}</span>`
                         : '';
-                    const badgeHtml = compStatus
-                        ? `<div class="personnel-comp-row"><span class="status-badge ${compStatus.status === 'current' ? 'badge-pass' : compStatus.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${assignedInst.name}: ${compStatus.label}</span>${savedTrainingNote}</div>`
-                        : (savedTrainingNote ? `<div class="personnel-comp-row">${savedTrainingNote}</div>` : '');
+                    const workstationLink = assignedInst
+                        ? `<button type="button" class="personnel-inline-link" onclick="closePersonnelModal(); openInstrumentDetail('${assignedInst.id}')">Workstation ▸</button>`
+                        : '';
+                    const badgeHtml = (compPill || savedTrainings.length)
+                        ? `<div class="personnel-comp-row">${compPill}${savedTrainings.join('')}${workstationLink}</div>`
+                        : '';
                     const actionButtons = member.playerRole ? '' : `
                         <div class="personnel-card-actions">
-                            ${assignedInst ? `<button class="quiz-back-btn" onclick="closePersonnelModal(); openInstrumentDetail('${assignedInst.id}')">Open ${assignedInst.name}</button>` : ''}
-                            ${canDelegate ? `<button class="quiz-back-btn ${member.delegatedSupervisor ? 'delegated-active' : ''}" onclick="toggleSupervisorDelegation('${member.id}')">${member.delegatedSupervisor ? '✓ Delegated Sign-Off' : 'Delegate Sign-Off'}</button>` : ''}
+                            ${canDelegate ? `<button class="personnel-delegate-btn ${member.delegatedSupervisor ? 'delegated-active' : ''}" onclick="toggleSupervisorDelegation('${member.id}')" title="Delegate competency sign-off authority">${member.delegatedSupervisor ? '✓ Delegated' : 'Delegate'}</button>` : ''}
                             <button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>
                         </div>`;
                     return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3>${member.title}</h3><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;

@@ -754,11 +754,70 @@
                 ? `
                     <button class="instrument-action-card action-active" disabled><span class="instrument-action-label">CLIA Classification</span><strong>Waived (IFU Checks)</strong></button>
                     <button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openSendOutsModal()"><span class="instrument-action-label">Daily Throughput</span><strong>${effectiveThroughput} / ${catalogData.machineCapacity} CBCs/day</strong></button>
-                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openCompetencyModal('${assignedWorker.id}', '${inst.catalogId}')"><span class="instrument-action-label">Assigned Staff</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLA+)</strong></button>'}`
+                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Staff</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLA+)</strong></button>'}`
                 : `
                     <button class="instrument-action-card ${qcCardClass}" onclick="closeInstrumentDetail(); handleQcButtonClick('${inst.id}')"><span class="instrument-action-label">Quality Control</span><strong>${qcCardTitle}</strong></button>
                     <button class="instrument-action-card ${inst.ptEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handlePtButtonClick('${inst.id}')"><span class="instrument-action-label">Proficiency Testing</span><strong>${inst.ptEnrolled ? 'PT Enrolled' : 'PT Not Enrolled'}</strong></button>
-                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openCompetencyModal('${assignedWorker.id}', '${inst.catalogId}')"><span class="instrument-action-label">Assigned (${effectiveThroughput}/day)</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLT+)</strong></button>'}`;
+                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned (${effectiveThroughput}/day)</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLT+)</strong></button>'}`;
+
+            const trainingPanel = document.getElementById('instrument-training-panel');
+            if (trainingPanel) {
+                if (!assignedWorker) {
+                    trainingPanel.innerHTML = `
+                        <div class="instrument-training-header">
+                            <div>
+                                <span class="instrument-detail-kicker">Workstation Staff Training</span>
+                                <h3>No Personnel Assigned</h3>
+                            </div>
+                            <span class="status-badge badge-offline">Unassigned</span>
+                        </div>
+                        <p class="devtools-note">Drag a qualified staff member onto this analyzer on the lab floor, then return to this workstation to train them and manage their competency for <strong>${inst.name}</strong>.</p>`;
+                } else {
+                    const comp = getStaffCompetencyStatus(assignedWorker, inst.catalogId);
+                    const trained = assignedWorker.training?.[catalogData.id] || null;
+                    const signers = getAuthorizedCompetencySigners();
+                    const history = Array.isArray(assignedWorker.competencies?.[catalogData.id]) ? assignedWorker.competencies[catalogData.id] : [];
+                    const badgeClass = comp.status === 'current' ? 'badge-pass' : comp.status === 'due-soon' ? 'badge-offline' : 'badge-fail';
+                    const trainingActionHtml = !trained
+                        ? `
+                            <div class="workstation-train-controls">
+                                <label class="workstation-signer-label">
+                                    <span>Authorizing Supervisor</span>
+                                    <select id="workstation-train-signer" class="competency-select">
+                                        ${signers.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                                    </select>
+                                </label>
+                                <button type="button" class="compliance-action workstation-train-btn" onclick="trainAssignedStaffOnWorkstation('${inst.id}')">Train ${getPersonnelShortLabel(assignedWorker)} on ${catalogData.name} (Day ${currentDay})</button>
+                            </div>`
+                        : !waived
+                            ? `
+                                <div class="workstation-trained-meta">
+                                    <span>Initial training saved Day ${trained.trainedDay} · Signed by ${trained.signedBy}</span>
+                                    <span>${history.length ? `${history.length} competency assessment${history.length === 1 ? '' : 's'} on file` : 'No 6-element competency signed yet'}</span>
+                                </div>
+                                <div class="workstation-train-controls">
+                                    <button type="button" class="compliance-action workstation-train-btn" onclick="openCompetencyModal('${assignedWorker.id}', '${catalogData.id}', '${inst.id}')">Complete ${comp.nextLabel} 6-Element Competency</button>
+                                </div>`
+                            : `
+                                <div class="workstation-trained-meta">
+                                    <span>✓ Initial training saved Day ${trained.trainedDay} · Signed by ${trained.signedBy}</span>
+                                    <span>CLIA-waived instrument: initial IFU training is complete.</span>
+                                </div>`;
+
+                    trainingPanel.innerHTML = `
+                        <div class="instrument-training-header">
+                            <div class="workstation-staff-summary">
+                                <span class="workstation-staff-avatar">${personnelRoleSprite(assignedWorker.roleId)}</span>
+                                <div>
+                                    <span class="instrument-detail-kicker">Workstation Staff Training</span>
+                                    <h3>${assignedWorker.title}</h3>
+                                </div>
+                            </div>
+                            <span class="status-badge ${badgeClass}">${comp.label}</span>
+                        </div>
+                        ${trainingActionHtml}`;
+                }
+            }
             const lastMaintenance = inst.maintenanceLog.length ? inst.maintenanceLog[inst.maintenanceLog.length - 1] : null;
             document.getElementById('instrument-last-maintenance').textContent = lastMaintenance ? `Day ${lastMaintenance.day} · ${lastMaintenance.label}` : 'Not yet performed';
             document.getElementById('instrument-maintenance-schedule').textContent = waived ? 'Per IFU · Electronic checks' : 'Monthly · every 30 in-game days';
@@ -1998,14 +2057,35 @@
             return { status: 'current', label: `Current · Next ${nextLabel} Day ${dueDay}`, nextType, nextLabel, dueDay };
         }
         let activeCompetencyTarget = null;
-        function openCompetencyModal(personnelId, catalogId = null) {
+        function openCompetencyModal(personnelId, catalogId = null, instrumentId = null) {
             const member = personnel.find(item => item.id === personnelId);
             if (!member) return;
-            const assignedInst = ownedInstruments.find(inst => inst.id === member.assignedInstrumentId);
+            const assignedInst = ownedInstruments.find(inst => inst.id === (instrumentId || member.assignedInstrumentId));
             const targetCatalogId = catalogId || assignedInst?.catalogId || ownedInstruments[0]?.catalogId || 'benchtop_poc_analyzer';
-            activeCompetencyTarget = { personnelId, catalogId: targetCatalogId };
+            activeCompetencyTarget = { personnelId, catalogId: targetCatalogId, instrumentId: assignedInst?.id || null, lockedToInstrument: Boolean(assignedInst) };
             renderCompetencyModal();
             document.getElementById('competency-modal').style.display = 'flex';
+        }
+        function trainAssignedStaffOnWorkstation(instId) {
+            const inst = ownedInstruments.find(item => item.id === instId);
+            const cat = getCatalogItem(inst?.catalogId);
+            const member = personnel.find(item => item.id === inst?.staffAssignmentId);
+            if (!inst || !cat || !member) return;
+            const signerSelect = document.getElementById('workstation-train-signer');
+            const signerLabel = signerSelect?.options[signerSelect.selectedIndex]?.text || 'Medical Director (You)';
+            member.training ||= {};
+            member.training[cat.id] = { trainedDay: currentDay, signedBy: signerLabel, instrumentName: inst.name };
+            recordTurnEvent({
+                category: 'event',
+                severity: 'info',
+                title: `Workstation Training Saved: ${member.title}`,
+                detail: `${member.title} completed initial training on ${inst.name} (${cat.name}), signed off by ${signerLabel}.`
+            });
+            updatePersonnelAlertBadge();
+            renderOwnedInstrumentSprites();
+            openInstrumentDetail(inst.id);
+            if (document.getElementById('personnel-modal')?.style.display === 'flex') renderPersonnelModal();
+            scheduleGameSave();
         }
         function closeCompetencyModal() {
             document.getElementById('competency-modal').style.display = 'none';
@@ -2070,13 +2150,15 @@
             const trained = member.training?.[cat.id] || null;
             const canSignComp = Boolean(trained && !cat.waived);
 
+            const instForTarget = activeCompetencyTarget.instrumentId
+                ? ownedInstruments.find(i => i.id === activeCompetencyTarget.instrumentId)
+                : ownedInstruments.find(i => i.id === member.assignedInstrumentId);
+            const analyzerSelectorHtml = activeCompetencyTarget.lockedToInstrument
+                ? `<div class="compliance-section"><h3>Assigned Workstation</h3><strong>${instForTarget ? `${instForTarget.name} (${cat.name})` : cat.name}</strong></div>`
+                : `<div class="compliance-section"><h3>Analyzer Model</h3><div class="avatar-pill-grid">${eligibleCatalogs.map(c => `<button type="button" class="avatar-pill-btn ${c.id === cat.id ? 'active' : ''}" onclick="selectCompetencyAnalyzer('${c.id}')">${c.name}</button>`).join('')}</div></div>`;
+
             content.innerHTML = `
-                <div class="compliance-section">
-                    <h3>Analyzer Model</h3>
-                    <div class="avatar-pill-grid">
-                        ${eligibleCatalogs.map(c => `<button type="button" class="avatar-pill-btn ${c.id === cat.id ? 'active' : ''}" onclick="selectCompetencyAnalyzer('${c.id}')">${c.name}</button>`).join('')}
-                    </div>
-                </div>
+                ${analyzerSelectorHtml}
                 <div class="compliance-section">
                     <div class="compliance-status">
                         <div>
@@ -2160,12 +2242,23 @@
                     const assignedInst = ownedInstruments.find(inst => inst.id === member.assignedInstrumentId);
                     const compStatus = !member.playerRole && assignedInst ? getStaffCompetencyStatus(member, assignedInst.catalogId) : null;
                     const canDelegate = !member.playerRole && ['lead_tech', 'mls'].includes(member.roleId);
+                    const savedTrainings = !member.playerRole
+                        ? Object.entries(member.training || {}).map(([catId, info]) => {
+                            const c = getCatalogItem(catId);
+                            return c ? `${c.name} (Day ${info.trainedDay})` : null;
+                        }).filter(Boolean)
+                        : [];
+                    const savedTrainingNote = savedTrainings.length
+                        ? `<div class="personnel-saved-trainings">Trained on: ${savedTrainings.join(' · ')}</div>`
+                        : '';
                     const badgeHtml = compStatus
-                        ? `<div class="personnel-comp-row"><span class="status-badge ${compStatus.status === 'current' ? 'badge-pass' : compStatus.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${compStatus.label}</span></div>`
-                        : (!member.playerRole && ['mla', 'mlt', 'mls', 'lead_tech'].includes(member.roleId) ? '<div class="personnel-comp-row"><span class="devtools-note">Assign to an analyzer to track competency</span></div>' : '');
+                        ? `<div class="personnel-comp-row"><span class="status-badge ${compStatus.status === 'current' ? 'badge-pass' : compStatus.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${assignedInst.name}: ${compStatus.label}</span>${savedTrainingNote}</div>`
+                        : (!member.playerRole && ['mla', 'mlt', 'mls', 'lead_tech'].includes(member.roleId)
+                            ? `<div class="personnel-comp-row"><span class="devtools-note">Drag onto an analyzer on the lab floor, then click the machine to train.</span>${savedTrainingNote}</div>`
+                            : '');
                     const actionButtons = member.playerRole ? '' : `
                         <div class="personnel-card-actions">
-                            ${['mla', 'mlt', 'mls', 'lead_tech'].includes(member.roleId) ? `<button class="quiz-back-btn" onclick="openCompetencyModal('${member.id}')">Training &amp; Competency</button>` : ''}
+                            ${assignedInst ? `<button class="quiz-back-btn" onclick="closePersonnelModal(); openInstrumentDetail('${assignedInst.id}')">Open ${assignedInst.name}</button>` : ''}
                             ${canDelegate ? `<button class="quiz-back-btn ${member.delegatedSupervisor ? 'delegated-active' : ''}" onclick="toggleSupervisorDelegation('${member.id}')">${member.delegatedSupervisor ? '✓ Delegated Sign-Off' : 'Delegate Sign-Off'}</button>` : ''}
                             <button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>
                         </div>`;

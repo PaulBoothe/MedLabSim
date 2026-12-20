@@ -90,6 +90,8 @@
                 id: 'benchtop_poc_analyzer',
                 tierLabel: 'Tier 1 · Hematology · CLIA-Waived',
                 name: 'Benchtop POC Hematology Analyzer',
+                testLabel: 'CBC',
+                revenuePerTest: 10,
                 price: 15000,
                 color: '#0f172a',
                 w: 72,
@@ -98,21 +100,50 @@
                 waived: true,
                 requiredComplexity: 'waived',
                 machineCapacity: 20,
+                shiftLoad: 0.55,
                 staffThroughput: { mla: 20, mlt: 20, mls: 20, lead_tech: 20 },
                 allowedRoles: ['mla', 'mlt', 'mls', 'lead_tech'],
                 reagentCostPerTest: 0.90,
                 abnormalSendOutRate: 0.25,
                 manualDiffSendOutRate: 0.25,
                 dailyServiceContract: 0,
-                summary: 'CLIA-waived benchtop hematology analyzer for starter CBC testing (20 samples/day, MLA-staffed). High 25% abnormal send-out rate; no method verification or PT required.',
+                summary: 'CLIA-waived benchtop hematology analyzer for starter CBC testing (20 samples/day, 55% staff shift load). High 25% abnormal send-out rate; snap waived benches next to it to share 1 MLA.',
                 ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Point-of-Care Hematology</h3>
                     <ul><li>Follow manufacturer instructions for use (IFU) and run built-in electronic checks.</li><li>Flagged abnormal specimens (25%) require referral send-out to a moderate/high-complexity laboratory.</li></ul>`,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="18" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="66" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="14" y="20" width="68" height="62" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.8"/><path d="M14 27a7 7 0 0 1 7-7h54a7 7 0 0 1 7 7v5H14v-5Z" fill="#0d9488"/><rect x="20" y="24.5" width="22" height="3" rx="1.2" fill="#ccfbf1"/><circle cx="71" cy="26" r="2" fill="#4ade80"/><rect x="20" y="37" width="32" height="22" rx="3" fill="#061626" stroke="#475569" stroke-width="1.5"/><rect x="24" y="41" width="14" height="2.4" rx="1" fill="#2dd4bf"/><rect x="24" y="46" width="11" height="2.4" rx="1" fill="#38bdf8"/><rect x="24" y="51" width="16" height="2.4" rx="1" fill="#f87171"/><path d="M40 53c1.5-5 3.5-5 5-1 1-2.5 2-2.5 3.5 1" fill="none" stroke="#4ade80" stroke-width="1.5" stroke-linecap="round"/><rect x="57" y="37" width="19" height="32" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="66.5" y1="39" x2="66.5" y2="48" stroke="#cbd5e1" stroke-width="2"/><rect x="62" y="48" width="9" height="3.8" rx="1.2" fill="#a855f7"/><rect x="63" y="51.8" width="7" height="12" rx="1.2" fill="#dc2626"/><rect x="63.8" y="54" width="5.4" height="4.5" fill="#f8fafc" opacity="0.92"/><rect x="20" y="64" width="32" height="12" rx="2.5" fill="#cbd5e1"/><circle cx="28" cy="70" r="3.4" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="36" y="68" width="12" height="4" rx="1.5" fill="#0f172a"/></svg>`
             },
             {
+                id: 'urine_hcg_station',
+                tierLabel: 'Tier 1 · Waived Rapid Test · CLIA-Waived',
+                name: 'Waived Urine Pregnancy Test Bench',
+                testLabel: 'Urine hCG',
+                revenuePerTest: 8.61,
+                price: 500,
+                color: '#0f172a',
+                w: 66,
+                h: 66,
+                abv: 'hCG',
+                waived: true,
+                requiredComplexity: 'waived',
+                machineCapacity: 10,
+                shiftLoad: 0.25,
+                staffThroughput: { mla: 10, mlt: 10, mls: 10, lead_tech: 10 },
+                allowedRoles: ['mla', 'mlt', 'mls', 'lead_tech'],
+                reagentCostPerTest: 0.60,
+                abnormalSendOutRate: 0.03,
+                manualDiffSendOutRate: 0.03,
+                dailyServiceContract: 0,
+                summary: 'CLIA-waived qualitative urine hCG cassette station (CPT 81025 · $8.61/test · 10/day · 25% shift load). Snap next to your starter analyzer to share 1 MLA’s shift for high-margin add-on revenue.',
+                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Qualitative Urine hCG (CPT 81025)</h3>
+                    <ul><li>Dispense 3 drops of urine into the cassette sample well, start the 3-minute timer, and confirm the internal procedural Control (C) line appears.</li><li>Run external positive &amp; negative controls with each new lot/shipment. Rare equivocal/quantitative requests (3%) reflex to serum β-hCG send-out.</li></ul>`,
+                icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="16" width="76" height="66" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/><path d="M10 24a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v5H10v-5Z" fill="#db2777"/><rect x="16" y="21" width="24" height="3" rx="1.2" fill="#fce7f3"/><circle cx="75" cy="22.5" r="2" fill="#4ade80"/><rect x="16" y="34" width="22" height="40" rx="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.4"/><circle cx="27" cy="43" r="4" fill="#fde047" stroke="#ca8a04" stroke-width="1.2"/><rect x="21" y="51" width="12" height="17" rx="2" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/><line x1="23" y1="56" x2="31" y2="56" stroke="#ec4899" stroke-width="2.2"/><line x1="23" y1="62" x2="31" y2="62" stroke="#ec4899" stroke-width="2.2"/><rect x="43" y="34" width="37" height="19" rx="3.5" fill="#0f172a" stroke="#475569" stroke-width="1.4"/><text x="61.5" y="47" text-anchor="middle" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#4ade80">03:00</text><rect x="45" y="58" width="16" height="17" rx="2.5" fill="#fef08a" stroke="#ca8a04" stroke-width="1.4"/><rect x="44" y="55" width="18" height="4" rx="1.5" fill="#f97316"/><path d="M67 73l9-14 3 2-9 14-3-2Z" fill="#cbd5e1" stroke="#475569" stroke-width="1"/><circle cx="77" cy="59" r="3.2" fill="#38bdf8"/></svg>`
+            },
+            {
                 id: 'mid_range_analyzer',
                 tierLabel: 'Tier 2 · Hematology · Moderate Complexity',
                 name: 'Mid-Range Hematology Analyzer',
+                testLabel: 'CBC',
+                revenuePerTest: 10,
                 price: 38000,
                 color: '#1e293b',
                 w: 82,
@@ -121,13 +152,14 @@
                 waived: false,
                 requiredComplexity: 'moderate',
                 machineCapacity: 120,
+                shiftLoad: 0.80,
                 staffThroughput: { mlt: 85, mls: 110, lead_tech: 120 },
                 allowedRoles: ['mlt', 'mls', 'lead_tech'],
                 reagentCostPerTest: 1.45,
                 abnormalSendOutRate: 0.10,
                 manualDiffSendOutRate: 0.02,
                 dailyServiceContract: 18,
-                summary: '5-part differential benchtop hematology analyzer (85–120 CBCs/day per tech, MLT/MLS/Lead Tech). Cuts abnormal send-outs to 10% (2% w/ manual diff).',
+                summary: '5-part differential benchtop hematology analyzer (85–120 CBCs/day per tech, 80% shift load). Cuts abnormal send-outs to 10% (2% w/ manual diff).',
                 ifu: hematologyIfuHtml,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="73" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="8" y="10" width="50" height="47" rx="5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><path d="M8 15a5 5 0 0 1 5-5h40a5 5 0 0 1 5 5v4H8v-4Z" fill="#0284c7"/><rect x="12" y="13" width="16" height="2.5" rx="1" fill="#e0f2fe"/><circle cx="48" cy="14.2" r="1.6" fill="#4ade80"/><circle cx="53" cy="14.2" r="1.6" fill="#38bdf8"/><rect x="12" y="22" width="30" height="29" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/><path d="M14 24h9l-9 11V24Z" fill="#ffffff" opacity="0.06"/><path d="M16 25c4 0 5 3 8 3" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><path d="M38 25c-4 0-5 3-8 3" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-linecap="round"/><rect x="24" y="23" width="6" height="9" rx="1.5" fill="#94a3b8"/><rect x="25.5" y="25" width="3" height="5" fill="#e2e8f0"/><line x1="27" y1="32" x2="27" y2="39" stroke="#cbd5e1" stroke-width="1.6"/><rect x="23" y="38" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="24" y="41.2" width="6" height="8" rx="1" fill="#dc2626"/><rect x="24.5" y="42.5" width="5" height="3.2" fill="#f8fafc" opacity="0.9"/><rect x="22" y="48.5" width="10" height="2" rx="1" fill="#475569"/><rect x="45" y="22" width="9" height="29" rx="2" fill="#cbd5e1"/><circle cx="49.5" cy="27.5" r="3" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="47" y="33" width="5" height="2" rx="1" fill="#38bdf8"/><rect x="46.5" y="38" width="6" height="10" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="1"/><rect x="57" y="37" width="6" height="8" rx="1" fill="#475569"/><rect x="60" y="13" width="31" height="32" rx="3.5" fill="#0f172a" stroke="#64748b" stroke-width="1.8"/><rect x="62.5" y="15.5" width="26" height="24" rx="2" fill="#061626"/><line x1="65" y1="32" x2="77" y2="32" stroke="#334155" stroke-width="1"/><line x1="65" y1="18" x2="65" y2="32" stroke="#334155" stroke-width="1"/><circle cx="67.5" cy="29.5" r="1.2" fill="#38bdf8"/><circle cx="69.5" cy="28.5" r="1.1" fill="#38bdf8"/><circle cx="68.5" cy="27" r="1" fill="#38bdf8"/><circle cx="71" cy="25.5" r="1.2" fill="#4ade80"/><circle cx="72.5" cy="26.5" r="1" fill="#4ade80"/><circle cx="73" cy="22" r="1.4" fill="#a855f7"/><circle cx="74.8" cy="23.2" r="1.2" fill="#a855f7"/><circle cx="71.5" cy="21" r="1.1" fill="#a855f7"/><circle cx="75.2" cy="20" r="1" fill="#fbbf24"/><rect x="79" y="18.5" width="8" height="1.8" rx="0.8" fill="#38bdf8"/><rect x="79" y="21.8" width="6.5" height="1.8" rx="0.8" fill="#4ade80"/><rect x="79" y="25.1" width="7.5" height="1.8" rx="0.8" fill="#f87171"/><path d="M78.5 32c1.5-5 3.5-5 5-1.5 1.2-2.5 2.5-2.5 3.8 1.5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/><rect x="64" y="35.5" width="16" height="2" rx="1" fill="#1e3a5f"/><circle cx="85" cy="36.5" r="1.5" fill="#4ade80"/><rect x="6" y="54" width="84" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="6" y="54" width="84" height="4" rx="2" fill="#cbd5e1"/><rect x="11" y="59" width="74" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="13" y="76" width="70" height="3.5" rx="1" fill="#1e293b"/><rect x="17" y="67.5" width="58" height="11" rx="2" fill="#0284c7" stroke="#38bdf8" stroke-width="1"/><rect x="19" y="73.5" width="54" height="3.5" rx="1" fill="#0369a1"/><g><rect x="21" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="21.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="21.8" y="62.5" width="4.9" height="8.5" rx="0.8" fill="#dc2626"/><rect x="22.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="32" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="32.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="32.8" y="62" width="4.9" height="9" rx="0.8" fill="#dc2626"/><rect x="33.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="43" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="43.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="43.8" y="63" width="4.9" height="8" rx="0.8" fill="#dc2626"/><rect x="44.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="54" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="54.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="54.8" y="62.2" width="4.9" height="8.8" rx="0.8" fill="#dc2626"/><rect x="55.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="65" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="65.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="65.8" y="62.8" width="4.9" height="8.2" rx="0.8" fill="#dc2626"/><rect x="66.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/></g><rect x="78" y="63" width="4.5" height="13" rx="1.5" fill="#1e293b" stroke="#475569" stroke-width="1"/><circle cx="80.2" cy="66.5" r="1.2" fill="#4ade80"/><rect x="79.2" y="70" width="2" height="4" rx="0.8" fill="#38bdf8"/></svg>`
             },
@@ -135,6 +167,8 @@
                 id: 'top_tier_analyzer',
                 tierLabel: 'Tier 3 · Hematology · High-Throughput',
                 name: 'Top-Tier Hematology Analyzer',
+                testLabel: 'CBC',
+                revenuePerTest: 10,
                 price: 125000,
                 color: '#1e1b4b',
                 w: 92,
@@ -145,6 +179,7 @@
                 supportsReagentRental: true,
                 reagentRentalMinDay: 30,
                 machineCapacity: 350,
+                shiftLoad: 0.75,
                 staffThroughput: { mlt: 250, mls: 310, lead_tech: 350 },
                 allowedRoles: ['mlt', 'mls', 'lead_tech'],
                 reagentCostPerTest: 1.15,
@@ -153,7 +188,7 @@
                 reagentRentalDailyFee: 55,
                 abnormalSendOutRate: 0.06,
                 manualDiffSendOutRate: 0.01,
-                summary: 'Autoloader-boosted flagship hematology analyzer (250–350 CBCs/day per tech). Available via capital purchase or $0-upfront Reagent Rental (Day 30+).',
+                summary: 'Autoloader-boosted flagship hematology analyzer (250–350 CBCs/day per tech, 75% shift load). Available via capital purchase or $0-upfront Reagent Rental (Day 30+).',
                 ifu: hematologyIfuHtml,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="86" width="12" height="5" rx="2" fill="#334155"/><rect x="76" y="86" width="12" height="5" rx="2" fill="#334155"/><rect x="5" y="8" width="54" height="48" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/><path d="M5 13a5 5 0 0 1 5-5h44a5 5 0 0 1 5 5v5H5v-5Z" fill="#4f46e5"/><rect x="9" y="11.5" width="20" height="2.8" rx="1" fill="#e0e7ff"/><rect x="33" y="11.5" width="10" height="2.8" rx="1" fill="#fbbf24"/><circle cx="50" cy="13" r="1.7" fill="#4ade80"/><circle cx="55" cy="13" r="1.7" fill="#38bdf8"/><rect x="9" y="21" width="22" height="30" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="20" y1="23" x2="20" y2="36" stroke="#cbd5e1" stroke-width="1.8"/><rect x="16" y="36" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="17" y="39.2" width="6" height="9" rx="1" fill="#dc2626"/><rect x="34" y="21" width="21" height="30" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="44.5" y1="23" x2="44.5" y2="36" stroke="#cbd5e1" stroke-width="1.8"/><rect x="40.5" y="36" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="41.5" y="39.2" width="6" height="9" rx="1" fill="#dc2626"/><rect x="61" y="10" width="31" height="36" rx="3.5" fill="#0f172a" stroke="#a78bfa" stroke-width="1.8"/><rect x="63.5" y="12.5" width="26" height="27" rx="2" fill="#061626"/><circle cx="67.5" cy="27" r="1.4" fill="#38bdf8"/><circle cx="70" cy="25" r="1.4" fill="#4ade80"/><circle cx="73" cy="21" r="1.6" fill="#a855f7"/><circle cx="75.5" cy="18.5" r="1.3" fill="#fbbf24"/><rect x="79" y="16" width="8" height="2" rx="0.8" fill="#38bdf8"/><rect x="79" y="20" width="7" height="2" rx="0.8" fill="#4ade80"/><rect x="79" y="24" width="8" height="2" rx="0.8" fill="#f43f5e"/><path d="M66 34c3-5 6-5 9-1 2-3 5-3 9 1" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round"/><rect x="4" y="54" width="88" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="4" y="54" width="88" height="4" rx="2" fill="#c7d2fe"/><rect x="8" y="59" width="80" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="11" y="67.5" width="74" height="11" rx="2" fill="#4338ca" stroke="#818cf8" stroke-width="1"/><g><rect x="14" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="14.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="24" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="24.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="34" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="34.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="44" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="44.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="54" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="54.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="64" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="64.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="74" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="74.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/></g></svg>`
             }
@@ -628,12 +663,13 @@
                 inst.staffAssignmentId ??= null;
             });
             personnel.forEach(member => {
-                if (member.assignedInstrumentId && !ownedInstruments.some(inst => inst.id === member.assignedInstrumentId && inst.staffAssignmentId === member.id)) member.assignedInstrumentId = null;
+                if (member.assignedInstrumentId && !ownedInstruments.some(inst => inst.staffAssignmentId === member.id)) member.assignedInstrumentId = null;
             });
             ownedInstruments.forEach(inst => {
-                if (inst.staffAssignmentId && !personnel.some(member => member.id === inst.staffAssignmentId && member.assignedInstrumentId === inst.id)) inst.staffAssignmentId = null;
+                if (inst.staffAssignmentId && !personnel.some(member => member.id === inst.staffAssignmentId)) inst.staffAssignmentId = null;
                 if (!inst.staffAssignmentId) inst.status = 'Offline';
             });
+            syncWorkcellClusterStaffing();
             if (save.quizState && typeof save.quizState === 'object') {
                 Object.assign(quizState, save.quizState);
                 quizState.completedModules = Array.isArray(save.quizState.completedModules) ? save.quizState.completedModules : [];
@@ -682,14 +718,22 @@
         window.resetSimulatorStateInMemory = resetSimulatorStateInMemory;
 
         function renderOwnedInstrumentSprites() {
+            syncWorkcellClusterStaffing();
             labFloor.querySelectorAll('.instrument-sprite').forEach(sprite => sprite.remove());
+            labFloor.querySelectorAll('.cluster-worker-dock').forEach(dock => dock.remove());
+            const clusters = getWorkcellClusters();
+            const multiIds = new Set();
+            clusters.forEach(c => {
+                if (c.members.length > 1) c.members.forEach(m => multiIds.add(m.id));
+            });
+
             ownedInstruments.forEach(inst => {
                 const catalogData = getCatalogItem(inst.catalogId);
                 if (!catalogData) return;
                 const position = inst.position || { x: 0, y: 0 };
                 const sprite = document.createElement('div');
                 sprite.id = inst.id;
-                sprite.className = 'instrument-sprite';
+                sprite.className = `instrument-sprite${multiIds.has(inst.id) ? ' in-cluster' : ''}`;
                 sprite.style.backgroundColor = catalogData.color;
                 sprite.style.width = `${catalogData.w}px`;
                 sprite.style.height = `${catalogData.h}px`;
@@ -699,9 +743,231 @@
                 sprite.title = inst.name;
                 sprite.onclick = event => handleInstrumentClick(event, inst.id);
                 labFloor.appendChild(sprite);
-                renderInstrumentAssignmentSlot(inst, sprite);
+                renderInstrumentAssignmentSlot(inst, sprite, multiIds.has(inst.id));
             });
+            renderWorkcellClusterPipesAndDocks(clusters);
             renderPersonnelFloorDock();
+        }
+
+        function areInstrumentsAdjacent(a, b) {
+            const catA = getCatalogItem(a.catalogId);
+            const catB = getCatalogItem(b.catalogId);
+            if (!catA || !catB) return false;
+            const dx = (Number(a.position?.x) || 0) - (Number(b.position?.x) || 0);
+            const dy = (Number(a.position?.y) || 0) - (Number(b.position?.y) || 0);
+            const dist = Math.hypot(dx, dy);
+            const maxLinkDist = ((catA.w + catB.w) / 2) + 46;
+            return dist <= maxLinkDist;
+        }
+
+        function getWorkcellClusters() {
+            const visited = new Set();
+            const clusters = [];
+            ownedInstruments.forEach(inst => {
+                if (visited.has(inst.id)) return;
+                const queue = [inst];
+                visited.add(inst.id);
+                const members = [];
+                while (queue.length) {
+                    const cur = queue.shift();
+                    members.push(cur);
+                    ownedInstruments.forEach(other => {
+                        if (!visited.has(other.id) && areInstrumentsAdjacent(cur, other)) {
+                            visited.add(other.id);
+                            queue.push(other);
+                        }
+                    });
+                }
+                const edges = [];
+                for (let i = 0; i < members.length; i++) {
+                    for (let j = i + 1; j < members.length; j++) {
+                        if (areInstrumentsAdjacent(members[i], members[j])) {
+                            edges.push([members[i], members[j]]);
+                        }
+                    }
+                }
+                const xs = members.map(m => Number(m.position?.x) || 0);
+                const bottomYs = members.map(m => (Number(m.position?.y) || 0) + ((getCatalogItem(m.catalogId)?.h || 72) / 2));
+                const hubX = xs.reduce((s, v) => s + v, 0) / Math.max(members.length, 1);
+                const hubY = Math.max(...bottomYs) + 26;
+                const workerId = members.find(m => m.staffAssignmentId)?.staffAssignmentId || null;
+                const totalShiftLoad = members.reduce((sum, m) => sum + (getCatalogItem(m.catalogId)?.shiftLoad ?? 0.5), 0);
+                clusters.push({
+                    index: clusters.length + 1,
+                    hubInstrumentId: members[0].id,
+                    members,
+                    edges,
+                    workerId,
+                    hubX,
+                    hubY,
+                    totalShiftLoad
+                });
+            });
+            return clusters;
+        }
+
+        function syncWorkcellClusterStaffing() {
+            const clusters = getWorkcellClusters();
+            const claimedWorkers = new Set();
+            clusters.forEach(cluster => {
+                // Find the first valid assigned worker inside this cluster
+                let chosenWorker = null;
+                for (const m of cluster.members) {
+                    if (!m.staffAssignmentId || claimedWorkers.has(m.staffAssignmentId)) continue;
+                    const staff = personnel.find(p => p.id === m.staffAssignmentId);
+                    if (staff) {
+                        chosenWorker = staff;
+                        break;
+                    }
+                }
+                if (chosenWorker) {
+                    claimedWorkers.add(chosenWorker.id);
+                    chosenWorker.assignedInstrumentId = cluster.hubInstrumentId;
+                    cluster.members.forEach(m => {
+                        const cat = getCatalogItem(m.catalogId);
+                        if (canRoleOperateCatalog(chosenWorker.roleId, cat)) {
+                            m.staffAssignmentId = chosenWorker.id;
+                        } else {
+                            m.staffAssignmentId = null;
+                            m.status = 'Offline';
+                        }
+                    });
+                } else {
+                    cluster.members.forEach(m => {
+                        m.staffAssignmentId = null;
+                        m.status = 'Offline';
+                    });
+                }
+            });
+            personnel.forEach(member => {
+                if (!claimedWorkers.has(member.id)) {
+                    member.assignedInstrumentId = null;
+                }
+            });
+        }
+
+        function renderWorkcellClusterPipesAndDocks(clusters, previewSnap = null) {
+            const svg = document.getElementById('lab-cluster-pipes');
+            if (svg) {
+                const lines = [];
+                clusters.forEach(cluster => {
+                    cluster.edges.forEach(([a, b]) => {
+                        const x1 = Number(a.position?.x) || 0;
+                        const y1 = Number(a.position?.y) || 0;
+                        const x2 = Number(b.position?.x) || 0;
+                        const y2 = Number(b.position?.y) || 0;
+                        lines.push(`
+                            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(56,189,248,0.28)" stroke-width="14" stroke-linecap="round"/>
+                            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1e293b" stroke-width="8" stroke-linecap="round"/>
+                            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 4" stroke-linecap="round"/>
+                            <circle cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+                        `);
+                    });
+                });
+                if (previewSnap) {
+                    const { targetX, targetY, snapX, snapY, w, h } = previewSnap;
+                    lines.push(`
+                        <line x1="${targetX}" y1="${targetY}" x2="${snapX}" y2="${snapY}" stroke="#4ade80" stroke-width="4" stroke-dasharray="6 4" stroke-linecap="round"/>
+                        <rect x="${snapX - w / 2}" y="${snapY - h / 2}" width="${w}" height="${h}" rx="6" fill="rgba(74,222,128,0.12)" stroke="#4ade80" stroke-width="2" stroke-dasharray="5 3"/>
+                    `);
+                }
+                svg.innerHTML = lines.join('');
+            }
+
+            if (previewSnap) return; // Don't rebuild cluster docks on mousemove preview
+
+            clusters.forEach(cluster => {
+                if (cluster.members.length < 2) return;
+                const dock = document.createElement('div');
+                dock.className = 'cluster-worker-dock';
+                dock.style.left = `${cluster.hubX}px`;
+                dock.style.top = `${cluster.hubY}px`;
+
+                const assignedMember = personnel.find(m => m.id === cluster.workerId);
+                const loadPct = Math.round(cluster.totalShiftLoad * 100);
+                const loadClass = loadPct > 100 ? 'overload' : 'ok';
+
+                const slot = document.createElement('div');
+                slot.className = `instrument-assignment-slot cluster-shared-slot${assignedMember ? ' occupied' : ''}`;
+                slot.dataset.instrumentId = cluster.hubInstrumentId;
+                slot.setAttribute('aria-label', 'Shared workcell staff slot');
+
+                if (assignedMember) {
+                    const worker = document.createElement('span');
+                    worker.className = 'assigned-worker-sprite';
+                    worker.dataset.draggablePersonnelId = assignedMember.id;
+                    worker.title = `${assignedMember.title} · Runs all ${cluster.members.length} linked machines · Drag back to dock to unassign`;
+                    worker.innerHTML = personnelRoleSprite(assignedMember.roleId);
+                    worker.onclick = event => event.stopPropagation();
+                    slot.appendChild(worker);
+                    const label = document.createElement('span');
+                    label.textContent = `${getPersonnelShortLabel(assignedMember)} · ${cluster.members.length} units`;
+                    slot.appendChild(label);
+                } else {
+                    slot.append(`Drop 1 staff (${cluster.members.length} units)`);
+                }
+
+                const meta = document.createElement('span');
+                meta.className = `cluster-load-pill ${loadClass}`;
+                meta.textContent = `Workcell · ${loadPct}% shift`;
+                dock.appendChild(meta);
+                dock.appendChild(slot);
+                labFloor.appendChild(dock);
+            });
+        }
+
+        function computeSnapCandidate(rawX, rawY, catalogData, excludeId = null) {
+            const gap = 26;
+            const snapRadius = 78;
+            let best = null;
+            const candidates = ownedInstruments.filter(inst => inst.id !== excludeId);
+
+            candidates.forEach(other => {
+                const otherCat = getCatalogItem(other.catalogId);
+                if (!otherCat) return;
+                const ox = Number(other.position?.x) || 0;
+                const oy = Number(other.position?.y) || 0;
+                const stepX = (otherCat.w / 2) + (catalogData.w / 2) + gap;
+                const stepY = (otherCat.h / 2) + (catalogData.h / 2) + gap;
+                const diagX = Math.round(stepX * 0.78);
+                const diagY = Math.round(stepY * 0.78);
+
+                const anchors = [
+                    { x: ox + stepX, y: oy },
+                    { x: ox - stepX, y: oy },
+                    { x: ox, y: oy + stepY },
+                    { x: ox, y: oy - stepY },
+                    { x: ox + diagX, y: oy + diagY },
+                    { x: ox - diagX, y: oy + diagY },
+                    { x: ox + diagX, y: oy - diagY },
+                    { x: ox - diagX, y: oy - diagY }
+                ];
+
+                anchors.forEach(anchor => {
+                    // Reject anchors that overlap any other placed instrument
+                    const collides = candidates.some(c => {
+                        if (c.id === other.id) return false;
+                        const cCat = getCatalogItem(c.catalogId);
+                        const minSep = ((cCat?.w || 72) + catalogData.w) / 2 + 8;
+                        return Math.hypot((Number(c.position?.x) || 0) - anchor.x, (Number(c.position?.y) || 0) - anchor.y) < minSep;
+                    });
+                    if (collides) return;
+                    const dist = Math.hypot(rawX - anchor.x, rawY - anchor.y);
+                    if (dist <= snapRadius && (!best || dist < best.dist)) {
+                        best = {
+                            dist,
+                            snapX: anchor.x,
+                            snapY: anchor.y,
+                            targetX: ox,
+                            targetY: oy,
+                            targetInst: other,
+                            w: catalogData.w,
+                            h: catalogData.h
+                        };
+                    }
+                });
+            });
+            return best;
         }
         function renumberOwnedInstruments() {
             const countsByCatalogId = new Map();
@@ -755,7 +1021,13 @@
             warningBox.hidden = readinessWarnings.length === 0;
             warningBox.textContent = readinessWarnings.length ? `Readiness notice: ${readinessWarnings.join(' ')}` : '';
             const workerThroughput = assignedWorker ? (catalogData.staffThroughput?.[assignedWorker.roleId] || 0) : 0;
-            const effectiveThroughput = assignedWorker ? Math.min(catalogData.machineCapacity, workerThroughput) : 0;
+            const clusters = getWorkcellClusters();
+            const instCluster = clusters.find(c => c.members.some(m => m.id === inst.id));
+            const isClustered = Boolean(instCluster && instCluster.members.length > 1);
+            const clusterLoadPct = instCluster ? Math.round(instCluster.totalShiftLoad * 100) : Math.round((catalogData.shiftLoad ?? 0.5) * 100);
+            const shiftScale = instCluster && instCluster.totalShiftLoad > 1 ? (1 / instCluster.totalShiftLoad) : 1;
+            const effectiveThroughput = assignedWorker ? Math.round(Math.min(catalogData.machineCapacity, workerThroughput) * shiftScale) : 0;
+            const testLabel = catalogData.testLabel || 'CBCs';
             const qcCardClass = hasQcIssue
                 ? `action-qc-alert${highlightQc ? ' qc-troubleshoot-highlight' : ''}`
                 : (inst.qcEnrolled ? 'action-active' : 'action-inactive');
@@ -765,12 +1037,12 @@
             document.getElementById('instrument-detail-actions').innerHTML = waived
                 ? `
                     <button class="instrument-action-card action-active" disabled><span class="instrument-action-label">CLIA Classification</span><strong>Waived (IFU Checks)</strong></button>
-                    <button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openSendOutsModal()"><span class="instrument-action-label">Daily Throughput</span><strong>${effectiveThroughput} / ${catalogData.machineCapacity} CBCs/day</strong></button>
-                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Staff</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLA+)</strong></button>'}`
+                    <button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openSendOutsModal()"><span class="instrument-action-label">Daily Throughput</span><strong>${effectiveThroughput} / ${catalogData.machineCapacity} ${testLabel}/day</strong></button>
+                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">${isClustered ? `Shared Workcell (${instCluster.members.length} units · ${clusterLoadPct}%)` : 'Assigned Staff'}</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLA+)</strong></button>'}`
                 : `
                     <button class="instrument-action-card ${qcCardClass}" onclick="closeInstrumentDetail(); handleQcButtonClick('${inst.id}')"><span class="instrument-action-label">Quality Control</span><strong>${qcCardTitle}</strong></button>
                     <button class="instrument-action-card ${inst.ptEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handlePtButtonClick('${inst.id}')"><span class="instrument-action-label">Proficiency Testing</span><strong>${inst.ptEnrolled ? 'PT Enrolled' : 'PT Not Enrolled'}</strong></button>
-                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned (${effectiveThroughput}/day)</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLT+)</strong></button>'}`;
+                    ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">${isClustered ? `Shared Workcell (${instCluster.members.length} units · ${clusterLoadPct}%)` : `Assigned (${effectiveThroughput}/day)`}</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLT+)</strong></button>'}`;
 
             const trainingPanel = document.getElementById('instrument-training-panel');
             if (trainingPanel) {
@@ -837,8 +1109,8 @@
             document.getElementById('instrument-last-maintenance').textContent = lastMaintenance ? `Day ${lastMaintenance.day} · ${lastMaintenance.label}` : 'Not yet performed';
             document.getElementById('instrument-maintenance-schedule').textContent = waived ? 'Per IFU · Electronic checks' : 'Monthly · every 30 in-game days';
             document.getElementById('instrument-maintenance-note').textContent = waived
-                ? 'CLIA-waived hematology analyzer: follow manufacturer IFU and route abnormal flags (25%) as send-outs.'
-                : 'Preventive maintenance is recorded automatically every 30 in-game days.';
+                ? `CLIA-waived ${catalogData.name}: follow manufacturer IFU; abnormal or confirmatory specimens (${Math.round((catalogData.abnormalSendOutRate || 0) * 100)}%) are routed as send-outs.${isClustered ? ` Linked in a ${instCluster.members.length}-unit shared workcell (${clusterLoadPct}% shift load).` : ''}`
+                : `Preventive maintenance is recorded automatically every 30 in-game days.${isClustered ? ` Linked in a ${instCluster.members.length}-unit shared workcell (${clusterLoadPct}% shift load).` : ''}`;
             document.getElementById('instrument-detail-modal').style.display = 'flex';
         }
         function closeInstrumentDetail() {
@@ -908,30 +1180,32 @@
             const labels = { mla: 'MLA', mlt: 'MLT', mls: 'MLS', lead_tech: 'Lead Tech', lis_specialist: 'LIS', qa_officer: 'QA' };
             return labels[member.roleId] || member.title;
         }
-        function renderInstrumentAssignmentSlot(inst, sprite) {
+        function renderInstrumentAssignmentSlot(inst, sprite, hideIndividualSlot = false) {
             if (!sprite) return;
             sprite.querySelector('.instrument-assignment-slot')?.remove();
             sprite.querySelector('.instrument-occupied-status')?.remove();
-            const slot = document.createElement('div');
-            slot.className = `instrument-assignment-slot${inst.staffAssignmentId ? ' occupied' : ''}`;
-            slot.dataset.instrumentId = inst.id;
-            slot.setAttribute('aria-label', inst.staffAssignmentId ? 'Occupied analyzer staff slot' : 'Drop a staff member here to assign');
-            const assignedMember = personnel.find(member => member.id === inst.staffAssignmentId);
-            if (assignedMember) {
-                const worker = document.createElement('span');
-                worker.className = 'assigned-worker-sprite';
-                worker.dataset.draggablePersonnelId = assignedMember.id;
-                worker.title = `${assignedMember.title} · Drag to another analyzer or back to the personnel dock`;
-                worker.innerHTML = personnelRoleSprite(assignedMember.roleId);
-                worker.onclick = event => event.stopPropagation();
-                slot.appendChild(worker);
-                const label = document.createElement('span');
-                label.textContent = getPersonnelShortLabel(assignedMember);
-                slot.appendChild(label);
-            } else {
-                slot.append('Drop staff here');
+            if (!hideIndividualSlot) {
+                const slot = document.createElement('div');
+                slot.className = `instrument-assignment-slot${inst.staffAssignmentId ? ' occupied' : ''}`;
+                slot.dataset.instrumentId = inst.id;
+                slot.setAttribute('aria-label', inst.staffAssignmentId ? 'Occupied analyzer staff slot' : 'Drop a staff member here to assign');
+                const assignedMember = personnel.find(member => member.id === inst.staffAssignmentId);
+                if (assignedMember) {
+                    const worker = document.createElement('span');
+                    worker.className = 'assigned-worker-sprite';
+                    worker.dataset.draggablePersonnelId = assignedMember.id;
+                    worker.title = `${assignedMember.title} · Drag to another analyzer or back to the personnel dock`;
+                    worker.innerHTML = personnelRoleSprite(assignedMember.roleId);
+                    worker.onclick = event => event.stopPropagation();
+                    slot.appendChild(worker);
+                    const label = document.createElement('span');
+                    label.textContent = getPersonnelShortLabel(assignedMember);
+                    slot.appendChild(label);
+                } else {
+                    slot.append('Drop staff here');
+                }
+                sprite.appendChild(slot);
             }
-            sprite.appendChild(slot);
             const workstationState = document.createElement('span');
             workstationState.className = `instrument-workstation-status ${inst.status === 'Online' ? 'online' : 'offline'}`;
             workstationState.textContent = inst.status === 'Online' ? 'Online' : 'Offline';
@@ -1016,31 +1290,45 @@
         function assignPersonnelToInstrument(personnelId, instrumentId) {
             const member = personnel.find(item => item.id === personnelId);
             const target = ownedInstruments.find(item => item.id === instrumentId);
-            const catalogData = getCatalogItem(target?.catalogId);
-            if (!member || !target || !catalogData || target.staffAssignmentId && target.staffAssignmentId !== personnelId) return;
-            if (!canRoleOperateCatalog(member.roleId, catalogData)) {
+            if (!member || !target) return;
+            const clusters = getWorkcellClusters();
+            const targetCluster = clusters.find(c => c.members.some(m => m.id === instrumentId));
+            const targetMembers = targetCluster ? targetCluster.members : [target];
+            const eligibleMembers = targetMembers.filter(m => canRoleOperateCatalog(member.roleId, getCatalogItem(m.catalogId)));
+            if (!eligibleMembers.length) {
                 alert(`${member.title} cannot operate ${target.name}. MLAs may only operate CLIA-waived instruments; assign an MLT, MLS, or Lead Tech to moderate- or high-complexity analyzers.`);
                 return;
             }
-            const previous = ownedInstruments.find(item => item.staffAssignmentId === personnelId);
-            if (previous) {
-                previous.staffAssignmentId = null;
-                previous.status = 'Offline';
+            if (targetCluster?.workerId && targetCluster.workerId !== personnelId) return;
+
+            // Remove worker from any previous machines/clusters
+            ownedInstruments.forEach(inst => {
+                if (inst.staffAssignmentId === personnelId) {
+                    inst.staffAssignmentId = null;
+                    inst.status = 'Offline';
+                }
+            });
+
+            eligibleMembers.forEach(m => {
+                m.staffAssignmentId = personnelId;
+            });
+            member.assignedInstrumentId = targetCluster ? targetCluster.hubInstrumentId : target.id;
+            if (eligibleMembers.length < targetMembers.length) {
+                alert(`${member.title} was assigned to the CLIA-waived instruments in this workcell. Moderate/high-complexity analyzers in the cluster require an MLT, MLS, or Lead Tech.`);
             }
-            target.staffAssignmentId = personnelId;
-            member.assignedInstrumentId = instrumentId;
             renderOwnedInstrumentSprites();
             if (rosterModal.style.display === 'flex') populateRoster();
             updateUI();
         }
         function unassignPersonnel(personnelId) {
             const member = personnel.find(item => item.id === personnelId);
-            if (!member?.assignedInstrumentId) return;
-            const inst = ownedInstruments.find(item => item.id === member.assignedInstrumentId);
-            if (inst) {
-                inst.staffAssignmentId = null;
-                inst.status = 'Offline';
-            }
+            if (!member) return;
+            ownedInstruments.forEach(inst => {
+                if (inst.staffAssignmentId === personnelId) {
+                    inst.staffAssignmentId = null;
+                    inst.status = 'Offline';
+                }
+            });
             member.assignedInstrumentId = null;
             renderOwnedInstrumentSprites();
             if (rosterModal.style.display === 'flex') populateRoster();
@@ -1056,6 +1344,16 @@
             const cbcRate = Math.round(gameConfig.revenuePerTest * revenueBonus * 100) / 100;
             const testingAllowed = Boolean(complianceState.certificate) && !complianceState.testingDisabled;
             const manualDiffActive = complianceState.complexity === 'high' && complianceState.manualDiffEnabled && hasQualifiedHighComplexityStaff();
+
+            // Calculate per-worker shared shift utilization across all online instruments they cover
+            const workerShiftLoad = new Map();
+            ownedInstruments.forEach(inst => {
+                const catalog = getCatalogItem(inst.catalogId);
+                if (!catalog || !testingAllowed || inst.status !== 'Online') return;
+                const worker = personnel.find(m => m.id === inst.staffAssignmentId);
+                if (!worker || !canRoleOperateCatalog(worker.roleId, catalog)) return;
+                workerShiftLoad.set(worker.id, (workerShiftLoad.get(worker.id) || 0) + (catalog.shiftLoad ?? 0.5));
+            });
 
             let totalVolume = 0;
             let grossRevenue = 0;
@@ -1075,13 +1373,18 @@
 
                 const canRun = testingAllowed && inst.status === 'Online' && worker && canRoleOperateCatalog(worker.roleId, catalog);
                 const staffCap = worker ? (catalog.staffThroughput?.[worker.roleId] || 0) : 0;
-                const volume = canRun ? Math.min(catalog.machineCapacity, staffCap) : 0;
+                const totalWorkerLoad = worker ? (workerShiftLoad.get(worker.id) || 0) : 0;
+                const shiftScale = totalWorkerLoad > 1 ? (1 / totalWorkerLoad) : 1;
+                const rawVolume = canRun ? Math.min(catalog.machineCapacity, staffCap) : 0;
+                const volume = canRun ? Math.max(1, Math.round(rawVolume * shiftScale)) : 0;
+                const testLabel = catalog.testLabel || 'CBC';
+                const unitPrice = Math.round((catalog.revenuePerTest ?? gameConfig.revenuePerTest) * revenueBonus * 100) / 100;
                 const unitReagent = isRental ? (catalog.reagentRentalCostPerTest || catalog.reagentCostPerTest) : catalog.reagentCostPerTest;
                 const instReagent = volume * unitReagent;
                 const sendRate = (!catalog.waived && manualDiffActive) ? catalog.manualDiffSendOutRate : catalog.abnormalSendOutRate;
                 const instSendOuts = Math.round(volume * sendRate);
                 const instSendOutCost = instSendOuts * gameConfig.sendOutCostPerSpecimen;
-                const instRevenue = volume * cbcRate;
+                const instRevenue = volume * unitPrice;
 
                 totalVolume += volume;
                 grossRevenue += instRevenue;
@@ -1092,6 +1395,8 @@
                 analyzerBreakdown.push({
                     id: inst.id,
                     name: inst.name,
+                    testLabel,
+                    unitPrice,
                     tierLabel: catalog.tierLabel,
                     status: inst.status,
                     waived: Boolean(catalog.waived),
@@ -1099,6 +1404,9 @@
                     workerTitle: worker ? getPersonnelShortLabel(worker) : 'Unassigned',
                     machineCapacity: catalog.machineCapacity,
                     staffCapacity: staffCap,
+                    shiftLoadPct: Math.round((catalog.shiftLoad ?? 0.5) * 100),
+                    workerShiftPct: Math.round(totalWorkerLoad * 100),
+                    shiftScale,
                     volume,
                     revenue: instRevenue,
                     unitReagent,
@@ -1210,8 +1518,8 @@
             const fin = calculateDailyFinancials();
             const dailyNet = fin.dailyNet;
             const dailyNetLabel = Math.abs(dailyNet).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            if (dailyNet >= 0) { netDisplay.textContent = `+$${dailyNetLabel} / day · ${fin.totalVolume} CBCs`; netDisplay.className = "net-indicator net-positive"; budgetDisplay.style.color = "var(--positive-color)"; }
-            else { netDisplay.textContent = `-$${dailyNetLabel} / day · ${fin.totalVolume} CBCs`; netDisplay.className = "net-indicator net-negative"; budgetDisplay.style.color = "var(--negative-color)"; }
+            if (dailyNet >= 0) { netDisplay.textContent = `+$${dailyNetLabel} / day · ${fin.totalVolume} tests`; netDisplay.className = "net-indicator net-positive"; budgetDisplay.style.color = "var(--positive-color)"; }
+            else { netDisplay.textContent = `-$${dailyNetLabel} / day · ${fin.totalVolume} tests`; netDisplay.className = "net-indicator net-negative"; budgetDisplay.style.color = "var(--negative-color)"; }
             if (shopModal.style.display === "flex") { renderShopSegment(); }
             if (complianceModal.style.display === 'flex') renderComplianceModal();
             updateCertificateFrame();
@@ -1257,32 +1565,33 @@
 
             const incomeRowsHtml = fin.analyzerBreakdown.length
                 ? fin.analyzerBreakdown.map(row => {
+                    const scaleNote = row.shiftScale < 1 ? ` · shared shift ${Math.round(row.shiftScale * 100)}%` : '';
                     const formula = row.volume > 0
-                        ? `min(Machine ${row.machineCapacity}, ${row.workerTitle} ${row.staffCapacity}) = <strong>${row.volume} CBCs</strong> × $${fin.cbcRate.toFixed(2)}`
+                        ? `min(Machine ${row.machineCapacity}, ${row.workerTitle} ${row.staffCapacity})${scaleNote} = <strong>${row.volume} ${row.testLabel}</strong> × $${row.unitPrice.toFixed(2)}`
                         : (row.status !== 'Online'
-                            ? 'Offline (0 CBCs/day)'
+                            ? `Offline (0 ${row.testLabel}/day)`
                             : !fin.testingAllowed
                                 ? 'Paused — CLIA certificate required / testing disabled'
-                                : 'No qualified staff assigned (0 CBCs/day)');
+                                : `No qualified staff assigned (0 ${row.testLabel}/day)`);
                     return `<div class="budget-math-row"><div><strong>${row.name}</strong><span class="budget-formula">${formula}</span></div><strong class="${row.revenue > 0 ? 'net-positive' : 'budget-zero'}">+$${row.revenue.toFixed(2)}</strong></div>`;
                 }).join('')
-                : '<div class="budget-math-row"><div><strong>No Analyzers Installed</strong><span class="budget-formula">Purchase an analyzer and assign qualified staff to generate CBC revenue.</span></div><strong class="budget-zero">+$0.00</strong></div>';
+                : '<div class="budget-math-row"><div><strong>No Analyzers Installed</strong><span class="budget-formula">Purchase an analyzer and assign qualified staff to generate test revenue.</span></div><strong class="budget-zero">+$0.00</strong></div>';
 
             const reagentRowsHtml = fin.analyzerBreakdown.filter(r => r.volume > 0).length
                 ? fin.analyzerBreakdown.filter(r => r.volume > 0).map(row => `
                     <div class="budget-math-subrow">
-                        <span>${row.name}${row.isRental ? ' (Reagent Rental rate)' : ''}: ${row.volume} CBCs × $${row.unitReagent.toFixed(2)}</span>
+                        <span>${row.name}${row.isRental ? ' (Reagent Rental rate)' : ''}: ${row.volume} ${row.testLabel} × $${row.unitReagent.toFixed(2)}</span>
                         <span>-$${row.reagentCost.toFixed(2)}</span>
                     </div>`).join('')
-                : '<div class="budget-math-subrow"><span>0 active CBCs × reagent rate</span><span>-$0.00</span></div>';
+                : '<div class="budget-math-subrow"><span>0 active tests × reagent/supply rate</span><span>-$0.00</span></div>';
 
             const sendOutRowsHtml = fin.analyzerBreakdown.filter(r => r.volume > 0).length
                 ? fin.analyzerBreakdown.filter(r => r.volume > 0).map(row => `
                     <div class="budget-math-subrow">
-                        <span>${row.name}: round(${row.volume} × ${Math.round(row.sendOutRate * 100)}%) = ${row.sendOutCount} abnormal × $${gameConfig.sendOutCostPerSpecimen.toFixed(2)}</span>
+                        <span>${row.name}: round(${row.volume} × ${Math.round(row.sendOutRate * 100)}%) = ${row.sendOutCount} send-outs × $${gameConfig.sendOutCostPerSpecimen.toFixed(2)}</span>
                         <span>-$${row.sendOutCost.toFixed(2)}</span>
                     </div>`).join('')
-                : '<div class="budget-math-subrow"><span>0 active CBCs sent out</span><span>-$0.00</span></div>';
+                : '<div class="budget-math-subrow"><span>0 active specimens sent out</span><span>-$0.00</span></div>';
 
             const serviceRowsHtml = fin.analyzerBreakdown.filter(r => r.serviceCost > 0).length
                 ? fin.analyzerBreakdown.filter(r => r.serviceCost > 0).map(row => `
@@ -1317,7 +1626,7 @@
                         ${incomeRowsHtml}
                     </div>
                     <div class="budget-subtotal-row">
-                        <span>Total Daily Gross Income (${fin.totalVolume} CBCs × $${fin.cbcRate.toFixed(2)})</span>
+                        <span>Total Daily Gross Income (${fin.totalVolume} total tests/day)</span>
                         <strong class="net-positive">+$${fin.grossRevenue.toFixed(2)} / day</strong>
                     </div>
                 </div>
@@ -1539,7 +1848,14 @@
                 const rentalUnlocked = inst.supportsReagentRental && complexityOk && (currentDay >= (inst.reagentRentalMinDay || 30) || ownedInstruments.some(o => !isWaivedInstrument(o)));
                 const card = document.createElement('div');
                 card.className = 'catalog-item analyzer-tier-card';
-                const staffRange = inst.waived ? 'MLA+ · 20/day' : inst.id === 'mid_range_analyzer' ? 'MLT/MLS/Lead · 85–120/day' : 'MLT/MLS/Lead · 250–350/day';
+                const staffRange = inst.waived
+                    ? `MLA+ · ${inst.machineCapacity}/day · ${Math.round((inst.shiftLoad ?? 0.5) * 100)}% shift`
+                    : inst.id === 'mid_range_analyzer'
+                        ? `MLT/MLS/Lead · 85–120/day · ${Math.round((inst.shiftLoad ?? 0.8) * 100)}% shift`
+                        : `MLT/MLS/Lead · 250–350/day · ${Math.round((inst.shiftLoad ?? 0.75) * 100)}% shift`;
+                const tipHtml = inst.id === 'urine_hcg_station'
+                    ? '<p class="catalog-tip">Snap next to your Benchtop POC Hematology Analyzer on the lab floor to link them into a shared workcell run by 1 MLA!</p>'
+                    : (!hasCert && inst.waived ? '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing waived tests.</p>' : '');
                 const rentalHtml = inst.supportsReagentRental
                     ? `<button class="buy-btn rental-buy-btn" ${!rentalUnlocked ? 'disabled' : ''} onclick="rentInstrument(${index})">${!complexityOk ? 'Moderate/High CLIA Required' : rentalUnlocked ? 'Reagent Rental · $0 Upfront' : `Reagent Rental Unlocks Day ${inst.reagentRentalMinDay}`}</button>`
                     : '';
@@ -1558,7 +1874,7 @@
                         </div>
                         <p class="catalog-desc">${inst.summary}</p>
                         <div class="catalog-staffing-spec"><strong>Staffing &amp; Throughput:</strong> ${formatCatalogStaffingSummary(inst)}</div>
-                        ${!hasCert && inst.waived ? '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing CBCs.</p>' : ''}
+                        ${tipHtml}
                     </div>
                     <div class="catalog-card-actions">
                         <button class="buy-btn" ${!canAfford ? 'disabled' : ''} onclick="buyInstrument(${index})">${!complexityOk ? 'Upgrade to Moderate/High CLIA' : canAfford ? `Purchase · $${inst.price.toLocaleString()}` : 'Insufficient Funds'}</button>
@@ -1620,20 +1936,55 @@
             closeShop();
             startPlacementMode(inst, null);
         }
+        let activeSnapPreview = null;
         function startPlacementMode(catalogData, existingId) {
-            activeInstrument = catalogData; movingInstrumentId = existingId; labFloor.style.cursor = 'crosshair';
+            activeInstrument = catalogData; movingInstrumentId = existingId; activeSnapPreview = null; labFloor.style.cursor = 'crosshair';
             ghostElement = document.createElement('div'); ghostElement.className = 'instrument-sprite ghost'; ghostElement.style.backgroundColor = catalogData.color; ghostElement.style.width = catalogData.w + 'px'; ghostElement.style.height = catalogData.h + 'px';
             ghostElement.innerHTML = catalogData.icon ? catalogData.icon : catalogData.abv;
             document.body.appendChild(ghostElement); document.addEventListener('mousemove', moveGhost); setTimeout(() => { labFloor.addEventListener('click', finalizePlacement, { once: true }); }, 10);
         }
-        function moveGhost(e) { if (ghostElement) { ghostElement.style.left = e.clientX + 'px'; ghostElement.style.top = e.clientY + 'px'; } }
+        function moveGhost(e) {
+            if (!ghostElement || !activeInstrument) return;
+            const rect = labFloor.getBoundingClientRect();
+            const rawX = e.clientX - rect.left;
+            const rawY = e.clientY - rect.top;
+            const snap = computeSnapCandidate(rawX, rawY, activeInstrument, movingInstrumentId);
+            activeSnapPreview = snap;
+            if (snap) {
+                ghostElement.style.left = `${rect.left + snap.snapX}px`;
+                ghostElement.style.top = `${rect.top + snap.snapY}px`;
+                ghostElement.classList.add('snap-locked');
+            } else {
+                ghostElement.style.left = `${e.clientX}px`;
+                ghostElement.style.top = `${e.clientY}px`;
+                ghostElement.classList.remove('snap-locked');
+            }
+            renderWorkcellClusterPipesAndDocks(getWorkcellClusters(), snap);
+        }
         function finalizePlacement(e) {
             if (!activeInstrument) return;
-            const rect = labFloor.getBoundingClientRect(); const x = e.clientX - rect.left; const y = e.clientY - rect.top;
-            if (movingInstrumentId) { const perm = document.getElementById(movingInstrumentId); perm.style.left = x + 'px'; perm.style.top = y + 'px'; perm.style.display = 'flex'; const instData = ownedInstruments.find(inst => inst.id === movingInstrumentId); if (instData) instData.position = { x, y }; } 
-            else {
-                const uniqueId = 'inst_' + instrumentIdCounter++; const perm = document.createElement('div'); perm.id = uniqueId; perm.className = 'instrument-sprite'; perm.style.backgroundColor = activeInstrument.color; perm.style.width = activeInstrument.w + 'px'; perm.style.height = activeInstrument.h + 'px'; perm.style.left = x + 'px'; perm.style.top = y + 'px'; perm.innerHTML = activeInstrument.icon ? activeInstrument.icon : activeInstrument.abv;
-                perm.onclick = (event) => handleInstrumentClick(event, uniqueId); labFloor.appendChild(perm);
+            const rect = labFloor.getBoundingClientRect();
+            const rawX = e.clientX - rect.left;
+            const rawY = e.clientY - rect.top;
+            const snap = computeSnapCandidate(rawX, rawY, activeInstrument, movingInstrumentId);
+            const x = snap ? snap.snapX : rawX;
+            const y = snap ? snap.snapY : rawY;
+
+            if (movingInstrumentId) {
+                const instData = ownedInstruments.find(inst => inst.id === movingInstrumentId);
+                if (instData) {
+                    instData.position = { x, y };
+                    if (!snap) {
+                        // Detaching from a cluster frees standalone machine if another machine still uses that worker
+                        const sharedElsewhere = ownedInstruments.some(o => o.id !== instData.id && o.staffAssignmentId && o.staffAssignmentId === instData.staffAssignmentId);
+                        if (sharedElsewhere) {
+                            instData.staffAssignmentId = null;
+                            instData.status = 'Offline';
+                        }
+                    }
+                }
+            } else {
+                const uniqueId = 'inst_' + instrumentIdCounter++;
                 const isWaived = Boolean(activeInstrument.waived);
                 const acqType = pendingAcquisitionType || 'purchase';
                 const newInstrument = { id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, acquisitionType: acqType, position: { x, y }, status: 'Offline', qc: isWaived ? 'Waived' : 'Not Verified', qcEnrolled: false, activeQcIssue: null, pt: isWaived ? 'Waived' : 'Not Verified', ptEnrolled: false, verification: isWaived ? 'Waived' : 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, staffAssignmentId: null, sopSigned: false, sopSignedDay: null, maintenanceLog: [], nextMaintenanceDay: currentDay + 30, lisMapping: { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' }, studies: Object.fromEntries(requiredVerificationStudies.map(key => [key, 'Not Started'])) };
@@ -1643,16 +1994,21 @@
                 recordTurnEvent({
                     category: 'event',
                     severity: 'info',
-                    title: `${acqType === 'reagent_rental' ? 'Analyzer Acquired (Reagent Rental)' : 'Analyzer Purchased'}: ${newInstrument.name}`,
-                    detail: acqType === 'reagent_rental'
-                        ? `Placed ${newInstrument.name} on the lab floor under a $0-upfront reagent rental agreement.`
-                        : `Purchased and placed ${newInstrument.name} on the lab floor ($${activeInstrument.price.toLocaleString()}).`
+                    title: `${acqType === 'reagent_rental' ? 'Instrument Acquired (Reagent Rental)' : 'Instrument Purchased'}: ${newInstrument.name}`,
+                    detail: snap
+                        ? `Snapped ${newInstrument.name} into a shared workcell cluster next to ${snap.targetInst.name}.`
+                        : (acqType === 'reagent_rental'
+                            ? `Placed ${newInstrument.name} on the lab floor under a $0-upfront reagent rental agreement.`
+                            : `Purchased and placed ${newInstrument.name} on the lab floor ($${activeInstrument.price.toLocaleString()}).`)
                 });
-                perm.title = newInstrument.name;
-                renderInstrumentAssignmentSlot(newInstrument, perm);
-                renderPersonnelFloorDock();
             }
-            document.removeEventListener('mousemove', moveGhost); if (ghostElement) { ghostElement.remove(); ghostElement = null; } activeInstrument = null; movingInstrumentId = null; labFloor.style.cursor = 'default'; if (isArrangeMode) toggleArrangeMode(); scheduleGameSave();
+            document.removeEventListener('mousemove', moveGhost);
+            if (ghostElement) { ghostElement.remove(); ghostElement = null; }
+            activeInstrument = null; movingInstrumentId = null; activeSnapPreview = null;
+            labFloor.style.cursor = 'default';
+            if (isArrangeMode) toggleArrangeMode();
+            renderOwnedInstrumentSprites();
+            updateUI();
         }
         function toggleArrangeMode() {
             if (activeInstrument) return; isArrangeMode = !isArrangeMode;
@@ -2373,12 +2729,13 @@
             const memberIndex = personnel.findIndex(member => member.id === personnelId);
             if (memberIndex < 0) return;
             const member = personnel[memberIndex];
-            if (!window.confirm(`Fire ${member.title}? This will remove them from the roster and free their assigned analyzer.`)) return;
-            const assignedInstrument = ownedInstruments.find(inst => inst.staffAssignmentId === member.id);
-            if (assignedInstrument) {
-                assignedInstrument.staffAssignmentId = null;
-                assignedInstrument.status = 'Offline';
-            }
+            if (!window.confirm(`Fire ${member.title}? This will remove them from the roster and free their assigned analyzer(s).`)) return;
+            ownedInstruments.forEach(inst => {
+                if (inst.staffAssignmentId === member.id) {
+                    inst.staffAssignmentId = null;
+                    inst.status = 'Offline';
+                }
+            });
             personnel.splice(memberIndex, 1);
             renderOwnedInstrumentSprites();
             if (rosterModal.style.display === 'flex') populateRoster();
@@ -2404,8 +2761,8 @@
             if (activePersonnelFolder === 'existing') {
                 content.innerHTML = `<div class="personnel-list">${existingPersonnel.map(member => {
                     const role = personnelRoles.find(item => item.id === member.roleId);
-                    const assignedInst = ownedInstruments.find(inst => inst.id === member.assignedInstrumentId);
-                    const compStatus = !member.playerRole && assignedInst ? getStaffCompetencyStatus(member, assignedInst.catalogId) : null;
+                    const assignedInsts = !member.playerRole ? ownedInstruments.filter(inst => inst.staffAssignmentId === member.id) : [];
+                    const primaryInst = assignedInsts[0] || null;
                     const canDelegate = !member.playerRole && ['lead_tech', 'mls'].includes(member.roleId);
                     const savedTrainings = !member.playerRole
                         ? Object.entries(member.training || {}).map(([catId, info]) => {
@@ -2413,14 +2770,15 @@
                             return c ? `<span class="personnel-train-chip">✓ ${c.abv || c.name} (D${info.trainedDay})</span>` : null;
                         }).filter(Boolean)
                         : [];
-                    const compPill = compStatus
-                        ? `<span class="status-badge personnel-mini-badge ${compStatus.status === 'current' ? 'badge-pass' : compStatus.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${assignedInst.name}: ${compStatus.label}</span>`
+                    const compPills = assignedInsts.map(inst => {
+                        const st = getStaffCompetencyStatus(member, inst.catalogId);
+                        return `<span class="status-badge personnel-mini-badge ${st.status === 'current' ? 'badge-pass' : st.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${inst.name}: ${st.label}</span>`;
+                    }).join('');
+                    const workstationLink = primaryInst
+                        ? `<button type="button" class="personnel-inline-link" onclick="closePersonnelModal(); openInstrumentDetail('${primaryInst.id}')">Workstation ▸</button>`
                         : '';
-                    const workstationLink = assignedInst
-                        ? `<button type="button" class="personnel-inline-link" onclick="closePersonnelModal(); openInstrumentDetail('${assignedInst.id}')">Workstation ▸</button>`
-                        : '';
-                    const badgeHtml = (compPill || savedTrainings.length)
-                        ? `<div class="personnel-comp-row">${compPill}${savedTrainings.join('')}${workstationLink}</div>`
+                    const badgeHtml = (compPills || savedTrainings.length)
+                        ? `<div class="personnel-comp-row">${compPills}${savedTrainings.join('')}${workstationLink}</div>`
                         : '';
                     const actionButtons = member.playerRole ? '' : `
                         <div class="personnel-card-actions">
@@ -2444,6 +2802,10 @@
             if (!inst || !catalogData) return;
             activeSopInstrumentId = instId;
             const sopPolicies = {
+                benchtop_poc_analyzer: { title: 'Benchtop POC Hematology Analyzer Operations (CLIA-Waived)', purpose: 'Standardize waived point-of-care CBC testing in strict compliance with the manufacturer Instructions for Use (IFU).', steps: ['Verify analyzer warm-up and internal electronic quality checks prior to patient testing.', 'Confirm patient specimen identification and whole-blood tube mixing per IFU.', 'Aspirate specimen and monitor analyzer cycle completion.', 'Review flags; route abnormal or out-of-range flagged specimens to a reference laboratory.', 'Document daily IFU checks, reagent lot changes, and send-out referrals.'] },
+                urine_hcg_station: { title: 'Waived Urine Pregnancy (hCG) Bench Operations (CPT 81025)', purpose: 'Ensure accurate qualitative detection of hCG in urine specimens following CLIA-waived manufacturer Instructions for Use (IFU).', steps: ['Verify cassette kit lot expiration date and room-temperature storage before opening.', 'Confirm patient identity on the urine collection cup and label the test cassette.', 'Dispense the exact specimen volume per IFU into the sample well and start the 3-minute digital timer.', 'Verify the internal procedural Control (C) line develops before reading the Test (T) line within the specified read window.', 'Report qualitative Positive/Negative result; refer equivocal or clinically discordant specimens for quantitative serum hCG send-out.'] },
+                mid_range_analyzer: { title: 'Mid-Range Hematology Analyzer Operations', purpose: 'Provide a consistent moderate-complexity workflow for preparing, operating, and reviewing 5-part CBC results.', steps: ['Confirm daily preventive maintenance, background counts, and reagent levels.', 'Run and evaluate multi-level hematology quality controls before patient testing.', 'Check specimen identification, clot/short-draw integrity, and analyzer flags.', 'Review abnormal differential flags and follow slide review or send-out criteria.', 'Document QC review, calibration, maintenance, and corrective actions.'] },
+                top_tier_analyzer: { title: 'Top-Tier Hematology Analyzer Operations', purpose: 'Standardize high-throughput autoloader CBC and 5-part differential operations with LIS autoverification safeguards.', steps: ['Verify autoloader track readiness, daily maintenance, and multi-level QC status.', 'Load barcoded racks and confirm continuous LIS bi-directional interface connectivity.', 'Monitor analyzer morphologic flags and trigger reflex manual differentials or reference send-outs per protocol.', 'Investigate Westgard QC alerts immediately and hold affected patient batches until resolved.', 'Maintain audit-ready QC, PT, calibration, and competency documentation.'] },
                 hem_analyzer: { title: 'Hematology Analyzer Operations', purpose: 'Provide a consistent general workflow for preparing, operating, and reviewing results from the hematology analyzer.', steps: ['Confirm the analyzer is clean, maintained, and ready before use.', 'Run and review required quality controls before patient testing.', 'Check specimen identification, collection quality, and analyzer flags.', 'Review results and resolve unexpected flags before releasing reports.', 'Document maintenance, control review, and corrective actions.'] },
                 slide_maker: { title: 'Automatic Slide Maker Operations', purpose: 'Describe a consistent process for preparing blood films with the automatic slide maker.', steps: ['Check that the instrument is clean and the correct consumables are loaded.', 'Confirm slide and specimen identifiers match before starting a run.', 'Inspect completed slides for acceptable labeling and film appearance.', 'Set aside slides with visible preparation problems for review or repeat.', 'Record cleaning, maintenance, and any preparation issues.'] },
                 vis_analyzer: { title: 'Visual Slide Analyzer Operations', purpose: 'Provide a general workflow for scanning and reviewing slides with the visual slide analyzer.', steps: ['Confirm the analyzer is clean, ready, and configured for the correct slide type.', 'Check slide identity and condition before loading it for analysis.', 'Review scan quality and any analyzer prompts or classification flags.', 'Refer uncertain or flagged findings for qualified manual review.', 'Document instrument checks, review, and corrective actions.'] },

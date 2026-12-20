@@ -934,3 +934,14 @@
         .budget-bottom-metrics div { display: flex; flex-direction: column; gap: 2px; }
         .budget-bottom-metrics span { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
         .budget-bottom-metrics strong { font-size: 1rem; font-family: 'Courier New', Courier, monospace; color: var(--text-main); }
+
+        /* --- WORKCELL CLUSTERS, SNAP PREVIEW & SHARED WORKER DOCK --- */
+        .lab-cluster-pipes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
+        .instrument-sprite.in-cluster { border-color: rgba(56, 189, 248, 0.75); box-shadow: 0 0 14px rgba(56, 189, 248, 0.25), 0 6px 16px rgba(0, 0, 0, 0.5); }
+        .instrument-sprite.ghost.snap-locked { border: 2px solid #4ade80 !important; box-shadow: 0 0 22px rgba(74, 222, 128, 0.8) !important; opacity: 0.92; }
+        .cluster-worker-dock { position: absolute; z-index: 18; transform: translate(-50%, 0); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
+        .cluster-shared-slot { position: static !important; left: auto !important; bottom: auto !important; transform: none !important; max-width: none !important; padding: 5px 11px !important; border: 1.5px solid rgba(56, 189, 248, 0.75) !important; background: rgba(15, 23, 42, 0.94) !important; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55); white-space: nowrap; }
+        .cluster-shared-slot.occupied { border-color: rgba(74, 222, 128, 0.8) !important; }
+        .cluster-load-pill { padding: 2px 8px; border-radius: 999px; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+        .cluster-load-pill.ok { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(56, 189, 248, 0.65); color: #7dd3fc; }
+        .cluster-load-pill.overload { background: rgba(120, 53, 15, 0.95); border: 1px solid #fbbf24; color: #fde68a; }

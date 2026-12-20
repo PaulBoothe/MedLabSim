@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lab Director Simulator - Main View</title>
-    <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 
     <!-- Main Viewport -->
     <div class="main-viewport" id="lab-floor">
+        <svg class="lab-cluster-pipes" id="lab-cluster-pipes" aria-hidden="true"></svg>
         <h1 class="floor-title">Lab Floor View</h1>
         <section class="floor-compliance-card" aria-label="Compliance status">
             <header class="floor-compliance-header"><div class="floor-certificate-graphic" id="floor-certificate-seal" aria-hidden="true"><span class="floor-certificate-fold"></span><span class="floor-certificate-label">CERT</span></div><div><span class="floor-compliance-eyebrow">Laboratory compliance</span><h2>Certificate status</h2></div><button type="button" class="floor-compliance-manage" onclick="openComplianceModal()">Manage</button></header>
@@ -248,7 +249,7 @@
 
     <div id="achievement-toast-stack" class="achievement-toast-stack" aria-live="polite"></div>
 
-    <script src="app.js?v=15"></script>
+    <script src="app.js?v=16"></script>
     <script type="module" src="firebase-features.js?v=4"></script>
 </body>
 </html>

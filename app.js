@@ -2269,9 +2269,7 @@
                         : '';
                     const badgeHtml = compStatus
                         ? `<div class="personnel-comp-row"><span class="status-badge ${compStatus.status === 'current' ? 'badge-pass' : compStatus.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${assignedInst.name}: ${compStatus.label}</span>${savedTrainingNote}</div>`
-                        : (!member.playerRole && ['mla', 'mlt', 'mls', 'lead_tech'].includes(member.roleId)
-                            ? `<div class="personnel-comp-row"><span class="devtools-note">Drag onto an analyzer on the lab floor, then click the machine to train.</span>${savedTrainingNote}</div>`
-                            : '');
+                        : (savedTrainingNote ? `<div class="personnel-comp-row">${savedTrainingNote}</div>` : '');
                     const actionButtons = member.playerRole ? '' : `
                         <div class="personnel-card-actions">
                             ${assignedInst ? `<button class="quiz-back-btn" onclick="closePersonnelModal(); openInstrumentDetail('${assignedInst.id}')">Open ${assignedInst.name}</button>` : ''}

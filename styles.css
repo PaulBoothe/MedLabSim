@@ -96,7 +96,7 @@
         .instrument-detail-content .modal-header h2 { margin-top: 3px; }
         .instrument-detail-hero { display: flex; align-items: center; gap: 20px; padding: 18px; border: 1px solid var(--border-color); border-radius: 10px; background: linear-gradient(120deg, rgba(56,189,248,.09), rgba(15,23,42,.65)); }
         .instrument-detail-graphic { display: grid; place-items: center; width: 118px; height: 118px; flex: 0 0 118px; border: 1px solid rgba(148,163,184,.35); border-radius: 12px; background: rgba(15,23,42,.8); }
-        .instrument-detail-graphic svg { width: 92px; height: 92px; image-rendering: pixelated; }
+        .instrument-detail-graphic svg { width: 96px; height: 96px; }
         .instrument-detail-identity { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; }
         .instrument-detail-assignment { color: var(--text-main); font-size: .88rem; font-weight: 700; }
         .instrument-workstation-control { display: flex; align-items: center; gap: 12px; margin-top: 2px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 7px; background: rgba(15,23,42,.66); }

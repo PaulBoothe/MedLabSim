@@ -1,0 +1,1156 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+import {
+    getAuth,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged,
+    updateProfile
+} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    updateDoc,
+    deleteDoc,
+    collection,
+    query,
+    orderBy,
+    limit,
+    getDocs,
+    serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+const firebaseConfig = {
+    projectId: 'medical-laboratory-simulator',
+    appId: '1:560516613087:web:f305ccd0b06f69902e7a6a',
+    storageBucket: 'medical-laboratory-simulator.firebasestorage.app',
+    apiKey: 'AIzaSyC_ujxYz2-UjoBSFbCMPCoiTbQUV3nFxaE',
+    authDomain: 'medical-laboratory-simulator.firebaseapp.com',
+    messagingSenderId: '560516613087'
+};
+
+const USERNAME_EMAIL_DOMAIN = 'users.medlabsim.app';
+const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,24}$/;
+const LOCAL_ACHIEVEMENTS_KEY = 'medical-laboratory-simulator-achievements-v1';
+
+/**
+ * Editable Achievements Catalog.
+ * Add new achievements here anytime — existing players who already meet
+ * a new achievement's check(snapshot) condition will unlock it automatically.
+ */
+const ACHIEVEMENT_CATALOG = [
+    // Compliance & Accreditation
+    {
+        id: 'clia_registered',
+        title: 'CLIA Registered',
+        description: 'Obtain a CLIA Certificate of Registration to begin laboratory operations.',
+        category: 'Compliance',
+        icon: '📜',
+        points: 100,
+        check: s => Boolean(s.complianceState?.certificate)
+    },
+    {
+        id: 'cap_applicant',
+        title: 'CAP Candidate',
+        description: 'Submit your College of American Pathologists (CAP) accreditation application.',
+        category: 'Compliance',
+        icon: '🏛️',
+        points: 150,
+        check: s => s.complianceState?.certificationPath === 'cap' && Number.isFinite(s.complianceState?.capApplicationSubmittedDay)
+    },
+    {
+        id: 'cms_certified',
+        title: 'CMS Certified',
+        description: 'Pass a CMS inspection and earn a gold Certificate of Compliance.',
+        category: 'Compliance',
+        icon: '🛡️',
+        points: 250,
+        check: s => s.complianceState?.certificate?.grade === 'gold' && s.complianceState?.agency !== 'CAP'
+    },
+    {
+        id: 'cap_accredited',
+        title: 'CAP Accredited',
+        description: 'Pass a CAP inspection and earn a Certificate of Accreditation.',
+        category: 'Compliance',
+        icon: '🏆',
+        points: 400,
+        check: s => s.complianceState?.certificate?.grade === 'gold' && s.complianceState?.agency === 'CAP'
+    },
+    {
+        id: 'cap_renewed',
+        title: 'Accreditation Renewed',
+        description: 'Successfully pass a CAP reaccreditation inspection for a second cycle.',
+        category: 'Compliance',
+        icon: '👑',
+        points: 500,
+        check: s => s.complianceState?.agency === 'CAP' && s.complianceState?.capLastInspectionCycle === 'reaccreditation' && s.complianceState?.capInspectionStatus === 'complete'
+    },
+
+    // Instruments & Verification
+    {
+        id: 'first_instrument',
+        title: 'Lab Outfitted',
+        description: 'Purchase and place your first analyzer on the laboratory floor.',
+        category: 'Instruments',
+        icon: '🔬',
+        points: 75,
+        check: s => Array.isArray(s.ownedInstruments) && s.ownedInstruments.length >= 1
+    },
+    {
+        id: 'first_verification',
+        title: 'Method Verified',
+        description: 'Complete all 4 CLIA verification studies (Precision, Accuracy, AMR, Reference) on an instrument.',
+        category: 'Instruments',
+        icon: '✅',
+        points: 200,
+        check: s => (s.ownedInstruments || []).some(inst => ['Precision', 'Accuracy', 'AMR', 'Reference'].every(k => inst.studies?.[k] === 'Pass'))
+    },
+    {
+        id: 'first_sop',
+        title: 'SOP Authorized',
+        description: 'Review and sign off on an instrument Standard Operating Procedure as Medical Director.',
+        category: 'Instruments',
+        icon: '✍️',
+        points: 100,
+        check: s => (s.ownedInstruments || []).some(inst => Boolean(inst.sopSigned))
+    },
+    {
+        id: 'lis_verified',
+        title: 'LIS Interface Live',
+        description: 'Verify EHR/LIS result mapping and sign off on interface transmission.',
+        category: 'Instruments',
+        icon: '🖥️',
+        points: 150,
+        check: s => (s.ownedInstruments || []).some(inst => Boolean(inst.lisMapping?.signed))
+    },
+    {
+        id: 'first_online',
+        title: 'Go-Live!',
+        description: 'Bring your first verified, staffed instrument Online for clinical testing.',
+        category: 'Instruments',
+        icon: '⚡',
+        points: 200,
+        check: s => (s.ownedInstruments || []).some(inst => inst.status === 'Online')
+    },
+    {
+        id: 'multi_instrument',
+        title: 'Full Bench',
+        description: 'Operate 3 or more instruments Online at the same time.',
+        category: 'Instruments',
+        icon: '🏥',
+        points: 250,
+        check: s => (s.ownedInstruments || []).filter(inst => inst.status === 'Online').length >= 3
+    },
+
+    // Quality & Proficiency
+    {
+        id: 'qc_pt_enrolled',
+        title: 'Quality First',
+        description: 'Enroll an instrument in both Quality Control (QC) and Proficiency Testing (PT).',
+        category: 'Quality',
+        icon: '📊',
+        points: 125,
+        check: s => (s.ownedInstruments || []).some(inst => Boolean(inst.qcEnrolled) && Boolean(inst.ptEnrolled))
+    },
+    {
+        id: 'pt_passed',
+        title: 'PT Proficient',
+        description: 'Receive a passing Proficiency Testing evaluation on an instrument.',
+        category: 'Quality',
+        icon: '🎯',
+        points: 150,
+        check: s => (s.ownedInstruments || []).some(inst => inst.pt === 'Pass' || (inst.ptHistory || []).some(entry => entry.status === 'Pass'))
+    },
+
+    // Team, Quizzes & Operations
+    {
+        id: 'first_hire',
+        title: 'Team Builder',
+        description: 'Hire your first laboratory staff member.',
+        category: 'Operations',
+        icon: '🧑‍🔬',
+        points: 75,
+        check: s => Array.isArray(s.personnel) && s.personnel.length >= 1
+    },
+    {
+        id: 'leadership_team',
+        title: 'Lab Leadership',
+        description: 'Hire a Lead Tech, LIS Specialist, or QA / Compliance Officer.',
+        category: 'Operations',
+        icon: '⭐',
+        points: 200,
+        check: s => (s.personnel || []).some(m => ['lead_tech', 'lis_specialist', 'qa_officer'].includes(m.roleId))
+    },
+    {
+        id: 'quiz_started',
+        title: 'Quiz Scholar',
+        description: 'Complete at least one Quiz Mode module.',
+        category: 'Quizzes',
+        icon: '📘',
+        points: 100,
+        check: s => Array.isArray(s.quizState?.completedModules) && s.quizState.completedModules.length >= 1
+    },
+    {
+        id: 'quiz_master',
+        title: 'Westgard Master',
+        description: 'Achieve a perfect 100% score on the QC (Westgard Rules) quiz.',
+        category: 'Quizzes',
+        icon: '🧠',
+        points: 300,
+        check: s => {
+            const qc = (s.quizState?.completedModules || []).find(m => m.module === 'QC');
+            return Boolean(qc && qc.possible > 0 && qc.score === qc.possible);
+        }
+    },
+    {
+        id: 'lab_veteran',
+        title: '30-Day Director',
+        description: 'Operate your clinical laboratory through Day 30.',
+        category: 'Operations',
+        icon: '📅',
+        points: 100,
+        check: s => Number(s.currentDay) >= 30
+    },
+    {
+        id: 'budget_half_million',
+        title: 'Financially Sound',
+        description: 'Grow your laboratory budget to $500,000 or more.',
+        category: 'Operations',
+        icon: '💰',
+        points: 200,
+        check: s => Number(s.currentBudget) >= 500000
+    }
+];
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser = null;
+let currentProfile = null;
+let unlockedAchievements = loadLocalAchievements();
+let cloudSyncTimer = null;
+let isApplyingCloudSave = false;
+let isAuthFlowBusy = false;
+let authModalMode = 'login';
+let cachedPlayers = [];
+let scoreboardSort = { key: 'totalScore', dir: 'desc' };
+let activeAchievementsTab = 'mine';
+let selectedShowcaseUid = null;
+let activeCategoryFilter = 'All';
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function loadLocalAchievements() {
+    try {
+        const raw = localStorage.getItem(LOCAL_ACHIEVEMENTS_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+function saveLocalAchievements() {
+    try {
+        localStorage.setItem(LOCAL_ACHIEVEMENTS_KEY, JSON.stringify(unlockedAchievements));
+    } catch (error) {
+        console.warn('Could not save local achievements cache:', error);
+    }
+}
+
+function usernameToSyntheticEmail(username) {
+    return `${username.trim().toLowerCase()}@${USERNAME_EMAIL_DOMAIN}`;
+}
+
+function deriveUsernameFromUser(user) {
+    if (user?.displayName && USERNAME_PATTERN.test(user.displayName)) return user.displayName;
+    if (user?.email && user.email.includes('@')) return user.email.split('@')[0];
+    return 'Director';
+}
+
+function clampInt(value, min, max) {
+    const n = Math.floor(Number(value));
+    if (!Number.isFinite(n)) return min;
+    return Math.min(max, Math.max(min, n));
+}
+
+function clampNumber(value, min, max) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 0;
+    return Math.min(max, Math.max(min, Math.round(n * 100) / 100));
+}
+
+function evaluateAchievements(snapshot, { showToasts = true } = {}) {
+    if (!snapshot || typeof snapshot !== 'object') return [];
+    const newlyUnlocked = [];
+    const nowIso = new Date().toISOString();
+    const day = clampInt(snapshot.currentDay || 1, 1, 100000);
+
+    for (const achievement of ACHIEVEMENT_CATALOG) {
+        if (unlockedAchievements[achievement.id]) continue;
+        try {
+            if (achievement.check(snapshot)) {
+                unlockedAchievements[achievement.id] = {
+                    unlockedAt: nowIso,
+                    unlockedDay: day
+                };
+                newlyUnlocked.push(achievement);
+            }
+        } catch (err) {
+            console.warn(`Achievement check failed for ${achievement.id}:`, err);
+        }
+    }
+
+    if (newlyUnlocked.length > 0) {
+        saveLocalAchievements();
+        if (showToasts) {
+            newlyUnlocked.forEach((ach, index) => {
+                setTimeout(() => showAchievementToast(ach), index * 350);
+            });
+        }
+    }
+
+    return newlyUnlocked;
+}
+
+function computePlayerMetrics(snapshot, achievementsMap) {
+    const validIds = new Set(ACHIEVEMENT_CATALOG.map(a => a.id));
+    const sanitizedAchievements = {};
+    let achievementPoints = 0;
+
+    for (const ach of ACHIEVEMENT_CATALOG) {
+        const entry = achievementsMap?.[ach.id];
+        if (entry && validIds.has(ach.id)) {
+            sanitizedAchievements[ach.id] = {
+                unlockedAt: typeof entry.unlockedAt === 'string' ? entry.unlockedAt : new Date().toISOString(),
+                unlockedDay: clampInt(entry.unlockedDay || 1, 1, 100000)
+            };
+            achievementPoints += ach.points;
+        }
+    }
+
+    const achievementsCount = Object.keys(sanitizedAchievements).length;
+    const completedModules = Array.isArray(snapshot?.quizState?.completedModules)
+        ? snapshot.quizState.completedModules
+        : [];
+    const rawQuizPossible = completedModules.reduce((sum, item) => sum + Math.max(0, Math.floor(Number(item.possible) || 0)), 0);
+    const rawQuizScore = completedModules.reduce((sum, item) => sum + Math.max(0, Math.floor(Number(item.score) || 0)), 0);
+    const quizPossible = clampInt(rawQuizPossible, 0, 1000);
+    const quizScore = clampInt(Math.min(rawQuizScore, quizPossible), 0, 1000);
+
+    const cert = snapshot?.complianceState?.certificate || null;
+    const goldCertificate = Boolean(cert && cert.grade === 'gold');
+    const capAccredited = Boolean(goldCertificate && snapshot?.complianceState?.agency === 'CAP');
+    let certificateLabel = 'None';
+    if (capAccredited) certificateLabel = 'CAP Accredited';
+    else if (goldCertificate) certificateLabel = 'CMS Compliance';
+    else if (cert) certificateLabel = 'CLIA Registration';
+
+    const currentDay = clampInt(snapshot?.currentDay || 1, 1, 100000);
+    const currentBudget = clampNumber(snapshot?.currentBudget ?? 250000, -100000000, 1000000000);
+    const owned = Array.isArray(snapshot?.ownedInstruments) ? snapshot.ownedInstruments : [];
+    const instrumentsOnline = clampInt(owned.filter(i => i.status === 'Online').length, 0, 200);
+    const instrumentsVerified = clampInt(
+        owned.filter(i => i.verification === 'Verified' || i.verification === 'Complete' || i.status === 'Online').length,
+        0,
+        200
+    );
+    const staffCount = clampInt(Array.isArray(snapshot?.personnel) ? snapshot.personnel.length : 0, 0, 200);
+
+    // Transparent Total Score Formula
+    const quizBonus = quizScore * 25 + (completedModules.length >= 3 && quizPossible > 0 && quizScore === quizPossible ? 100 : 0);
+    const complianceBonus = capAccredited ? 300 : goldCertificate ? 150 : cert ? 50 : 0;
+    const operationsBonus =
+        Math.min(instrumentsOnline, 10) * 100 +
+        Math.min(currentDay, 365) * 2 +
+        Math.min(50, Math.max(0, Math.floor((currentBudget - 250000) / 10000))) * 10;
+
+    const totalScore = clampInt(achievementPoints + quizBonus + complianceBonus + operationsBonus, 0, 10000000);
+
+    return {
+        totalScore,
+        achievementPoints: clampInt(achievementPoints, 0, 100000),
+        achievementsCount: clampInt(achievementsCount, 0, 100),
+        quizScore,
+        quizPossible,
+        capAccredited,
+        goldCertificate,
+        certificateLabel,
+        currentDay,
+        currentBudget,
+        instrumentsOnline,
+        instrumentsVerified,
+        staffCount,
+        achievements: sanitizedAchievements
+    };
+}
+
+function showAchievementToast(achievement) {
+    const stack = document.getElementById('achievement-toast-stack');
+    if (!stack) return;
+    const toast = document.createElement('div');
+    toast.className = 'achievement-toast';
+    toast.innerHTML = `
+        <div class="achievement-toast-icon">${achievement.icon}</div>
+        <div class="achievement-toast-body">
+            <span class="achievement-toast-kicker">Achievement Unlocked · +${achievement.points} pts</span>
+            <strong>${escapeHtml(achievement.title)}</strong>
+            <small>${escapeHtml(achievement.description)}</small>
+        </div>
+    `;
+    stack.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('visible'));
+    setTimeout(() => {
+        toast.classList.remove('visible');
+        setTimeout(() => toast.remove(), 350);
+    }, 4800);
+}
+
+function updateSaveStatusText(message) {
+    const el = document.getElementById('save-status');
+    if (el) el.textContent = message;
+}
+
+function renderAccountPanel() {
+    const panel = document.getElementById('account-panel');
+    if (!panel) return;
+    const snapshot = typeof window.getGameSaveSnapshot === 'function' ? window.getGameSaveSnapshot() : null;
+    const metrics = computePlayerMetrics(snapshot, unlockedAchievements);
+
+    if (currentUser) {
+        const username = currentProfile?.username || deriveUsernameFromUser(currentUser);
+        panel.innerHTML = `
+            <div class="account-card signed-in">
+                <div class="account-card-top">
+                    <div class="account-avatar">${escapeHtml(username.slice(0, 2).toUpperCase())}</div>
+                    <div class="account-meta">
+                        <span class="account-eyebrow">Signed In · Cloud Sync</span>
+                        <strong class="account-username">${escapeHtml(username)}</strong>
+                    </div>
+                </div>
+                <div class="account-stats-row">
+                    <span>Score <strong>${metrics.totalScore.toLocaleString()}</strong></span>
+                    <span>Badges <strong>${metrics.achievementsCount}/${ACHIEVEMENT_CATALOG.length}</strong></span>
+                </div>
+                <div class="account-actions">
+                    <button type="button" class="account-btn-secondary" onclick="window.labCloud.syncNow()">Sync</button>
+                    <button type="button" class="account-btn-danger" onclick="window.labCloud.signOutUser()">Log Out</button>
+                </div>
+            </div>
+        `;
+    } else {
+        panel.innerHTML = `
+            <div class="account-card guest">
+                <div class="account-card-top">
+                    <div class="account-avatar guest-avatar">?</div>
+                    <div class="account-meta">
+                        <span class="account-eyebrow">Guest Mode</span>
+                        <strong class="account-username">Not signed in</strong>
+                    </div>
+                </div>
+                <p class="account-guest-note">Sign in or create an account to save across devices and join the scoreboard.</p>
+                <div class="account-actions">
+                    <button type="button" class="account-btn-primary" onclick="window.labCloud.openAuthModal('login')">Log In</button>
+                    <button type="button" class="account-btn-secondary" onclick="window.labCloud.openAuthModal('register')">Sign Up</button>
+                </div>
+            </div>
+        `;
+    }
+}
+
+async function syncToCloud(snapshot) {
+    if (!currentUser || !snapshot || isApplyingCloudSave) return false;
+    const uid = currentUser.uid;
+    const username = currentProfile?.username || deriveUsernameFromUser(currentUser);
+    const metrics = computePlayerMetrics(snapshot, unlockedAchievements);
+
+    let snapshotJson = JSON.stringify(snapshot);
+    if (snapshotJson.length > 395000) {
+        const trimmed = { ...snapshot, analyzerResults: null, analyzerFlags: [] };
+        snapshotJson = JSON.stringify(trimmed);
+    }
+
+    try {
+        const saveRef = doc(db, 'saves', uid);
+        await setDoc(saveRef, {
+            uid,
+            version: 1,
+            snapshotJson,
+            updatedAt: serverTimestamp()
+        });
+
+        const playerRef = doc(db, 'players', uid);
+        if (currentProfile && currentProfile._existsInCloud) {
+            await updateDoc(playerRef, {
+                ...metrics,
+                updatedAt: serverTimestamp()
+            });
+        } else {
+            await setDoc(playerRef, {
+                uid,
+                username,
+                usernameLower: username.toLowerCase(),
+                ...metrics,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
+            });
+            currentProfile = {
+                uid,
+                username,
+                usernameLower: username.toLowerCase(),
+                ...metrics,
+                _existsInCloud: true
+            };
+        }
+
+        currentProfile = { ...currentProfile, ...metrics, _existsInCloud: true };
+        renderAccountPanel();
+        updateSaveStatusText(`Synced to cloud (${username}) • ${new Date().toLocaleTimeString()}`);
+        return true;
+    } catch (error) {
+        console.error('Cloud sync failed:', error);
+        updateSaveStatusText('Saved locally • Cloud sync will retry shortly');
+        return false;
+    }
+}
+
+function scheduleCloudSync(snapshot, immediate = false) {
+    if (!currentUser || isApplyingCloudSave) return;
+    if (cloudSyncTimer !== null) {
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = null;
+    }
+    if (immediate) {
+        syncToCloud(snapshot);
+        return;
+    }
+    cloudSyncTimer = setTimeout(() => {
+        cloudSyncTimer = null;
+        const latest = typeof window.getGameSaveSnapshot === 'function' ? window.getGameSaveSnapshot() : snapshot;
+        syncToCloud(latest);
+    }, 2200);
+}
+
+async function hydrateUserFromCloud(user, { preferLocalSnapshot = false } = {}) {
+    const uid = user.uid;
+    const fallbackUsername = deriveUsernameFromUser(user);
+    const playerRef = doc(db, 'players', uid);
+    const saveRef = doc(db, 'saves', uid);
+
+    let cloudPlayer = null;
+    let cloudSave = null;
+
+    try {
+        const [playerSnap, saveSnap] = await Promise.all([getDoc(playerRef), getDoc(saveRef)]);
+        if (playerSnap.exists()) cloudPlayer = playerSnap.data();
+        if (saveSnap.exists()) cloudSave = saveSnap.data();
+    } catch (error) {
+        console.error('Failed loading cloud profile/save:', error);
+    }
+
+    const username = cloudPlayer?.username || fallbackUsername;
+    currentProfile = {
+        ...(cloudPlayer || {}),
+        uid,
+        username,
+        usernameLower: username.toLowerCase(),
+        _existsInCloud: Boolean(cloudPlayer)
+    };
+
+    // Merge lifetime achievements (keep earliest timestamp for each badge)
+    const mergedAchievements = { ...(cloudPlayer?.achievements || {}) };
+    if (preferLocalSnapshot) {
+        for (const [id, entry] of Object.entries(unlockedAchievements)) {
+            if (!mergedAchievements[id]) mergedAchievements[id] = entry;
+        }
+    }
+    unlockedAchievements = mergedAchievements;
+    saveLocalAchievements();
+
+    if (!preferLocalSnapshot && cloudSave?.snapshotJson) {
+        try {
+            const parsed = JSON.parse(cloudSave.snapshotJson);
+            isApplyingCloudSave = true;
+            if (typeof window.loadSimulatorFromSnapshot === 'function') {
+                window.loadSimulatorFromSnapshot(parsed);
+            }
+            isApplyingCloudSave = false;
+            evaluateAchievements(parsed, { showToasts: false });
+            updateSaveStatusText(`Cloud save loaded for ${username}`);
+        } catch (error) {
+            isApplyingCloudSave = false;
+            console.error('Failed to apply cloud save snapshot:', error);
+        }
+    } else if (!preferLocalSnapshot && !cloudSave && typeof window.resetSimulatorStateInMemory === 'function' && cloudPlayer) {
+        isApplyingCloudSave = true;
+        window.resetSimulatorStateInMemory();
+        isApplyingCloudSave = false;
+    }
+
+    const activeSnapshot = typeof window.getGameSaveSnapshot === 'function' ? window.getGameSaveSnapshot() : null;
+    if (activeSnapshot) {
+        evaluateAchievements(activeSnapshot, { showToasts: false });
+        await syncToCloud(activeSnapshot);
+    }
+    renderAccountPanel();
+}
+
+/* --- AUTH MODAL --- */
+function setAuthError(message) {
+    const errEl = document.getElementById('auth-error');
+    if (!errEl) return;
+    errEl.textContent = message || '';
+    errEl.hidden = !message;
+}
+
+function setAuthMode(mode) {
+    authModalMode = mode === 'register' ? 'register' : 'login';
+    const isReg = authModalMode === 'register';
+    document.getElementById('auth-tab-login')?.classList.toggle('active', !isReg);
+    document.getElementById('auth-tab-register')?.classList.toggle('active', isReg);
+    const confirmWrap = document.getElementById('auth-confirm-wrap');
+    if (confirmWrap) confirmWrap.hidden = !isReg;
+    const submitBtn = document.getElementById('auth-submit-btn');
+    if (submitBtn) submitBtn.textContent = isReg ? 'Create Account' : 'Log In';
+    const hint = document.getElementById('auth-mode-hint');
+    if (hint) {
+        hint.textContent = isReg
+            ? 'Choose a unique username (3–24 letters, numbers, _ or -) and a password (6+ characters). No email is required, so please remember your password.'
+            : 'Enter your username and password to load your cloud lab save and sync your scoreboard ranking.';
+    }
+    setAuthError('');
+}
+
+function openAuthModal(mode = 'login') {
+    const modal = document.getElementById('auth-modal');
+    if (!modal) return;
+    setAuthMode(mode);
+    const form = document.getElementById('auth-form');
+    if (form) form.reset();
+    modal.style.display = 'flex';
+    setTimeout(() => document.getElementById('auth-username')?.focus(), 0);
+}
+
+function closeAuthModal() {
+    const modal = document.getElementById('auth-modal');
+    if (modal) modal.style.display = 'none';
+    setAuthError('');
+}
+
+function mapFirebaseAuthError(error, isRegister) {
+    const code = error?.code || '';
+    if (code === 'auth/email-already-in-use') return 'That username is already taken. Please pick another username.';
+    if (code === 'auth/weak-password') return 'Password must be at least 6 characters long.';
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return 'Invalid username or password.';
+    }
+    if (code === 'auth/too-many-requests') return 'Too many login attempts. Please wait a minute and try again.';
+    if (code === 'auth/network-request-failed') return 'Network error. Please check your internet connection and try again.';
+    return isRegister ? 'Could not create account. Please try again.' : 'Could not sign in. Please try again.';
+}
+
+async function handleAuthSubmit(event) {
+    event.preventDefault();
+    if (isAuthFlowBusy) return;
+
+    const usernameRaw = document.getElementById('auth-username')?.value?.trim() || '';
+    const password = document.getElementById('auth-password')?.value || '';
+    const confirmPassword = document.getElementById('auth-confirm-password')?.value || '';
+    const isReg = authModalMode === 'register';
+
+    if (!USERNAME_PATTERN.test(usernameRaw)) {
+        setAuthError('Username must be 3–24 characters using only letters, numbers, underscores (_), or hyphens (-).');
+        return;
+    }
+    if (password.length < 6) {
+        setAuthError('Password must be at least 6 characters.');
+        return;
+    }
+    if (isReg && password !== confirmPassword) {
+        setAuthError('Passwords do not match.');
+        return;
+    }
+
+    const submitBtn = document.getElementById('auth-submit-btn');
+    isAuthFlowBusy = true;
+    setAuthError('');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = isReg ? 'Creating Account...' : 'Signing In...';
+    }
+
+    const syntheticEmail = usernameToSyntheticEmail(usernameRaw);
+
+    try {
+        if (isReg) {
+            const cred = await createUserWithEmailAndPassword(auth, syntheticEmail, password);
+            await updateProfile(cred.user, { displayName: usernameRaw });
+            currentUser = cred.user;
+            currentProfile = {
+                uid: cred.user.uid,
+                username: usernameRaw,
+                usernameLower: usernameRaw.toLowerCase(),
+                _existsInCloud: false
+            };
+            await hydrateUserFromCloud(cred.user, { preferLocalSnapshot: true });
+        } else {
+            const cred = await signInWithEmailAndPassword(auth, syntheticEmail, password);
+            currentUser = cred.user;
+            await hydrateUserFromCloud(cred.user, { preferLocalSnapshot: false });
+        }
+        closeAuthModal();
+    } catch (error) {
+        console.error('Auth error:', error);
+        setAuthError(mapFirebaseAuthError(error, isReg));
+    } finally {
+        isAuthFlowBusy = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = isReg ? 'Create Account' : 'Log In';
+        }
+    }
+}
+
+async function signOutUser() {
+    if (!currentUser) return;
+    if (cloudSyncTimer !== null) {
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = null;
+        const latest = typeof window.getGameSaveSnapshot === 'function' ? window.getGameSaveSnapshot() : null;
+        if (latest) await syncToCloud(latest);
+    }
+    try {
+        await signOut(auth);
+        currentUser = null;
+        currentProfile = null;
+        renderAccountPanel();
+        updateSaveStatusText('Signed out • Playing in Guest Mode (browser save only)');
+    } catch (error) {
+        console.error('Sign out failed:', error);
+        alert('Could not sign out right now. Please try again.');
+    }
+}
+
+/* --- SCOREBOARD MODAL --- */
+async function fetchPlayersList() {
+    const q = query(collection(db, 'players'), orderBy('totalScore', 'desc'), limit(100));
+    const snap = await getDocs(q);
+    cachedPlayers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    return cachedPlayers;
+}
+
+function sortPlayers(players) {
+    const { key, dir } = scoreboardSort;
+    const mult = dir === 'asc' ? 1 : -1;
+    return [...players].sort((a, b) => {
+        if (key === 'username') {
+            return mult * String(a.username || '').localeCompare(String(b.username || ''));
+        }
+        if (key === 'capAccredited') {
+            const rank = p => (p.capAccredited ? 3 : p.goldCertificate ? 2 : p.certificateLabel !== 'None' ? 1 : 0);
+            return mult * (rank(a) - rank(b)) || (Number(b.totalScore || 0) - Number(a.totalScore || 0));
+        }
+        const diff = (Number(a[key]) || 0) - (Number(b[key]) || 0);
+        if (diff !== 0) return mult * diff;
+        return (Number(b.totalScore) || 0) - (Number(a.totalScore) || 0);
+    });
+}
+
+function renderScoreboardContent() {
+    const body = document.getElementById('scoreboard-body');
+    const summary = document.getElementById('scoreboard-summary');
+    if (!body || !summary) return;
+
+    const sorted = sortPlayers(cachedPlayers);
+    const myRankIndex = currentUser ? sorted.findIndex(p => p.uid === currentUser.uid) : -1;
+    const myEntry = myRankIndex >= 0 ? sorted[myRankIndex] : null;
+
+    summary.innerHTML = `
+        <div class="scoreboard-kpi">
+            <span>Registered Directors</span>
+            <strong>${sorted.length}</strong>
+        </div>
+        <div class="scoreboard-kpi">
+            <span>Your Rank</span>
+            <strong>${myEntry ? `#${myRankIndex + 1}` : (currentUser ? 'Syncing...' : 'Guest')}</strong>
+        </div>
+        <div class="scoreboard-kpi">
+            <span>Your Total Score</span>
+            <strong>${myEntry ? Number(myEntry.totalScore || 0).toLocaleString() : '—'}</strong>
+        </div>
+        <div class="scoreboard-kpi">
+            <span>CAP Accredited Labs</span>
+            <strong>${sorted.filter(p => p.capAccredited).length}</strong>
+        </div>
+    `;
+
+    // Update sort header indicators
+    document.querySelectorAll('#scoreboard-modal th[data-sort]').forEach(th => {
+        const col = th.getAttribute('data-sort');
+        th.classList.toggle('sort-active', col === scoreboardSort.key);
+        const arrow = th.querySelector('.sort-arrow');
+        if (arrow) arrow.textContent = col === scoreboardSort.key ? (scoreboardSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+    });
+
+    if (!sorted.length) {
+        body.innerHTML = '<tr><td colspan="8" class="board-empty-state">No players on the scoreboard yet. Create an account to claim #1!</td></tr>';
+        return;
+    }
+
+    body.innerHTML = sorted.map((player, index) => {
+        const rank = index + 1;
+        const isMe = currentUser && player.uid === currentUser.uid;
+        const rankBadge = rank === 1 ? '🥇 1' : rank === 2 ? '🥈 2' : rank === 3 ? '🥉 3' : `#${rank}`;
+        const certClass = player.capAccredited ? 'cert-cap' : player.goldCertificate ? 'cert-cms' : player.certificateLabel && player.certificateLabel !== 'None' ? 'cert-reg' : 'cert-none';
+        const quizText = player.quizPossible > 0 ? `${player.quizScore}/${player.quizPossible}` : '—';
+        const budgetText = `$${Math.round(Number(player.currentBudget) || 0).toLocaleString()}`;
+
+        return `
+            <tr class="${isMe ? 'scoreboard-row-me' : ''}">
+                <td class="rank-cell">${rankBadge}</td>
+                <td>
+                    <button type="button" class="player-link-btn" onclick="window.labCloud.inspectPlayerAchievements('${escapeHtml(player.uid)}')">
+                        ${escapeHtml(player.username || 'Director')}${isMe ? ' <span class="you-pill">You</span>' : ''}
+                    </button>
+                </td>
+                <td class="score-cell"><strong>${Number(player.totalScore || 0).toLocaleString()}</strong></td>
+                <td>${Number(player.achievementsCount || 0)} / ${ACHIEVEMENT_CATALOG.length}</td>
+                <td>${quizText}</td>
+                <td><span class="board-cert-pill ${certClass}">${escapeHtml(player.certificateLabel || 'None')}</span></td>
+                <td>Day ${Number(player.currentDay || 1)}</td>
+                <td>${budgetText}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function openScoreboardModal() {
+    const modal = document.getElementById('scoreboard-modal');
+    const body = document.getElementById('scoreboard-body');
+    if (!modal || !body) return;
+    modal.style.display = 'flex';
+    body.innerHTML = '<tr><td colspan="8" class="board-empty-state">Loading scoreboard...</td></tr>';
+
+    if (currentUser && typeof window.getGameSaveSnapshot === 'function') {
+        await syncToCloud(window.getGameSaveSnapshot());
+    }
+    try {
+        await fetchPlayersList();
+        renderScoreboardContent();
+    } catch (error) {
+        console.error('Failed to load scoreboard:', error);
+        body.innerHTML = '<tr><td colspan="8" class="board-empty-state">Could not load scoreboard right now. Please try again.</td></tr>';
+    }
+}
+
+function closeScoreboardModal() {
+    const modal = document.getElementById('scoreboard-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+function sortScoreboardBy(key) {
+    if (scoreboardSort.key === key) {
+        scoreboardSort.dir = scoreboardSort.dir === 'desc' ? 'asc' : 'desc';
+    } else {
+        scoreboardSort.key = key;
+        scoreboardSort.dir = key === 'username' ? 'asc' : 'desc';
+    }
+    renderScoreboardContent();
+}
+
+/* --- ACHIEVEMENTS BOARD MODAL --- */
+function formatUnlockDate(iso) {
+    if (!iso) return '';
+    try {
+        return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    } catch {
+        return '';
+    }
+}
+
+function renderAchievementsModal() {
+    const container = document.getElementById('achievements-content');
+    if (!container) return;
+
+    document.getElementById('achievements-mine-tab')?.classList.toggle('active', activeAchievementsTab === 'mine');
+    document.getElementById('achievements-community-tab')?.classList.toggle('active', activeAchievementsTab === 'community');
+
+    const totalPlayers = cachedPlayers.length;
+    const unlockCounts = {};
+    for (const p of cachedPlayers) {
+        for (const id of Object.keys(p.achievements || {})) {
+            unlockCounts[id] = (unlockCounts[id] || 0) + 1;
+        }
+    }
+
+    if (activeAchievementsTab === 'community') {
+        const sorted = [...cachedPlayers].sort((a, b) =>
+            (Number(b.achievementsCount) || 0) - (Number(a.achievementsCount) || 0) ||
+            (Number(b.totalScore) || 0) - (Number(a.totalScore) || 0)
+        );
+        if (!sorted.length) {
+            container.innerHTML = '<p class="board-empty-state">No registered players yet. Create an account to start unlocking achievements!</p>';
+            return;
+        }
+
+        const selected = sorted.find(p => p.uid === selectedShowcaseUid) || sorted[0];
+        selectedShowcaseUid = selected.uid;
+        const selectedAch = selected.achievements || {};
+        const earnedCards = ACHIEVEMENT_CATALOG.filter(a => Boolean(selectedAch[a.id]));
+        const lockedCards = ACHIEVEMENT_CATALOG.filter(a => !selectedAch[a.id]);
+
+        container.innerHTML = `
+            <div class="community-board-layout">
+                <aside class="community-player-list">
+                    <div class="community-list-header">Select Player (${sorted.length})</div>
+                    ${sorted.map(player => {
+                        const isSelected = player.uid === selected.uid;
+                        const isMe = currentUser && player.uid === currentUser.uid;
+                        return `
+                            <button type="button" class="community-player-item ${isSelected ? 'active' : ''}" onclick="window.labCloud.selectCommunityPlayer('${escapeHtml(player.uid)}')">
+                                <div>
+                                    <strong>${escapeHtml(player.username || 'Director')}${isMe ? ' (You)' : ''}</strong>
+                                    <small>${Number(player.totalScore || 0).toLocaleString()} pts · ${escapeHtml(player.certificateLabel || 'None')}</small>
+                                </div>
+                                <span class="community-badge-count">${Number(player.achievementsCount || 0)}/${ACHIEVEMENT_CATALOG.length}</span>
+                            </button>
+                        `;
+                    }).join('')}
+                </aside>
+                <div class="community-player-detail">
+                    <div class="community-detail-banner">
+                        <div>
+                            <span class="account-eyebrow">Player Achievements Showcase</span>
+                            <h3>${escapeHtml(selected.username || 'Director')}</h3>
+                            <p>Day ${Number(selected.currentDay || 1)} · ${escapeHtml(selected.certificateLabel || 'None')} · Total Score: <strong>${Number(selected.totalScore || 0).toLocaleString()}</strong></p>
+                        </div>
+                        <div class="community-detail-progress">
+                            <strong>${earnedCards.length} / ${ACHIEVEMENT_CATALOG.length}</strong>
+                            <span>${Math.round((earnedCards.length / ACHIEVEMENT_CATALOG.length) * 100)}% Complete</span>
+                        </div>
+                    </div>
+                    <h4 class="achievements-section-title">Unlocked (${earnedCards.length})</h4>
+                    ${earnedCards.length ? `
+                        <div class="achievements-grid compact">
+                            ${earnedCards.map(ach => {
+                                const info = selectedAch[ach.id];
+                                return `
+                                    <article class="achievement-card unlocked">
+                                        <div class="achievement-card-icon">${ach.icon}</div>
+                                        <div class="achievement-card-body">
+                                            <div class="achievement-card-top">
+                                                <strong>${escapeHtml(ach.title)}</strong>
+                                                <span class="achievement-pts">+${ach.points}</span>
+                                            </div>
+                                            <p>${escapeHtml(ach.description)}</p>
+                                            <small class="achievement-unlock-meta">Unlocked Day ${Number(info?.unlockedDay || 1)}${info?.unlockedAt ? ` · ${formatUnlockDate(info.unlockedAt)}` : ''}</small>
+                                        </div>
+                                    </article>
+                                `;
+                            }).join('')}
+                        </div>
+                    ` : '<p class="devtools-note">No achievements unlocked yet.</p>'}
+                    ${lockedCards.length ? `
+                        <h4 class="achievements-section-title">Remaining (${lockedCards.length})</h4>
+                        <div class="achievements-grid compact">
+                            ${lockedCards.map(ach => `
+                                <article class="achievement-card locked">
+                                    <div class="achievement-card-icon">🔒</div>
+                                    <div class="achievement-card-body">
+                                        <div class="achievement-card-top">
+                                            <strong>${escapeHtml(ach.title)}</strong>
+                                            <span class="achievement-pts">+${ach.points}</span>
+                                        </div>
+                                        <p>${escapeHtml(ach.description)}</p>
+                                    </div>
+                                </article>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    // "My Achievements" tab
+    const categories = ['All', ...new Set(ACHIEVEMENT_CATALOG.map(a => a.category))];
+    const filtered = activeCategoryFilter === 'All'
+        ? ACHIEVEMENT_CATALOG
+        : ACHIEVEMENT_CATALOG.filter(a => a.category === activeCategoryFilter);
+
+    const unlockedCount = ACHIEVEMENT_CATALOG.filter(a => Boolean(unlockedAchievements[a.id])).length;
+    const earnedPoints = ACHIEVEMENT_CATALOG.reduce((sum, a) => sum + (unlockedAchievements[a.id] ? a.points : 0), 0);
+    const maxPoints = ACHIEVEMENT_CATALOG.reduce((sum, a) => sum + a.points, 0);
+    const pct = Math.round((unlockedCount / ACHIEVEMENT_CATALOG.length) * 100);
+
+    container.innerHTML = `
+        <div class="achievements-progress-banner">
+            <div class="achievements-progress-meta">
+                <div>
+                    <span class="account-eyebrow">${currentUser ? escapeHtml(currentProfile?.username || deriveUsernameFromUser(currentUser)) : 'Guest Progress'}</span>
+                    <h3>${unlockedCount} of ${ACHIEVEMENT_CATALOG.length} Achievements Unlocked (${pct}%)</h3>
+                </div>
+                <div class="achievements-points-pill">${earnedPoints.toLocaleString()} / ${maxPoints.toLocaleString()} pts</div>
+            </div>
+            <div class="achievements-progress-bar"><div class="achievements-progress-fill" style="width:${pct}%"></div></div>
+            ${!currentUser ? '<p class="devtools-note" style="margin-top:8px;">Sign in or create an account so your achievements appear on the Community Board.</p>' : ''}
+        </div>
+        <div class="achievements-filter-row">
+            ${categories.map(cat => `<button type="button" class="achievements-filter-btn ${activeCategoryFilter === cat ? 'active' : ''}" onclick="window.labCloud.setAchievementFilter('${cat}')">${cat}</button>`).join('')}
+        </div>
+        <div class="achievements-grid">
+            ${filtered.map(ach => {
+                const entry = unlockedAchievements[ach.id];
+                const isUnlocked = Boolean(entry);
+                const rarityPct = totalPlayers > 0 ? Math.round(((unlockCounts[ach.id] || 0) / totalPlayers) * 100) : null;
+                return `
+                    <article class="achievement-card ${isUnlocked ? 'unlocked' : 'locked'}">
+                        <div class="achievement-card-icon">${isUnlocked ? ach.icon : '🔒'}</div>
+                        <div class="achievement-card-body">
+                            <div class="achievement-card-top">
+                                <strong>${escapeHtml(ach.title)}</strong>
+                                <span class="achievement-pts">+${ach.points} pts</span>
+                            </div>
+                            <p>${escapeHtml(ach.description)}</p>
+                            <div class="achievement-card-footer">
+                                <span class="achievement-category-tag">${escapeHtml(ach.category)}</span>
+                                <small class="achievement-unlock-meta">
+                                    ${isUnlocked ? `✓ Day ${Number(entry.unlockedDay || 1)}${entry.unlockedAt ? ` · ${formatUnlockDate(entry.unlockedAt)}` : ''}` : 'Locked'}
+                                    ${rarityPct !== null ? ` · ${rarityPct}% of players` : ''}
+                                </small>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('')}
+        </div>
+    `;
+}
+
+async function openAchievementsModal(tab = 'mine', showcaseUid = null) {
+    const modal = document.getElementById('achievements-modal');
+    if (!modal) return;
+    activeAchievementsTab = tab;
+    if (showcaseUid) selectedShowcaseUid = showcaseUid;
+    modal.style.display = 'flex';
+
+    if (typeof window.getGameSaveSnapshot === 'function') {
+        evaluateAchievements(window.getGameSaveSnapshot(), { showToasts: false });
+    }
+    renderAchievementsModal();
+
+    try {
+        if (currentUser && typeof window.getGameSaveSnapshot === 'function') {
+            await syncToCloud(window.getGameSaveSnapshot());
+        }
+        await fetchPlayersList();
+        renderAchievementsModal();
+    } catch (error) {
+        console.warn('Could not refresh community achievements:', error);
+    }
+}
+
+function closeAchievementsModal() {
+    const modal = document.getElementById('achievements-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+/* --- PUBLIC BRIDGE FOR app.js --- */
+window.labCloud = {
+    ACHIEVEMENT_CATALOG,
+    openAuthModal,
+    closeAuthModal,
+    setAuthMode,
+    handleAuthSubmit,
+    signOutUser,
+    openScoreboardModal,
+    closeScoreboardModal,
+    sortScoreboardBy,
+    refreshScoreboard: async () => {
+        if (currentUser && typeof window.getGameSaveSnapshot === 'function') {
+            await syncToCloud(window.getGameSaveSnapshot());
+        }
+        await fetchPlayersList();
+        renderScoreboardContent();
+    },
+    openAchievementsModal,
+    closeAchievementsModal,
+    switchAchievementsTab: tab => {
+        activeAchievementsTab = tab;
+        renderAchievementsModal();
+    },
+    setAchievementFilter: category => {
+        activeCategoryFilter = category;
+        renderAchievementsModal();
+    },
+    selectCommunityPlayer: uid => {
+        selectedShowcaseUid = uid;
+        renderAchievementsModal();
+    },
+    inspectPlayerAchievements: uid => {
+        closeScoreboardModal();
+        openAchievementsModal('community', uid);
+    },
+    syncNow: async () => {
+        if (!currentUser || typeof window.getGameSaveSnapshot !== 'function') return;
+        updateSaveStatusText('Syncing to cloud...');
+        await syncToCloud(window.getGameSaveSnapshot());
+    },
+    onGameStateChanged: snapshot => {
+        if (!snapshot || isApplyingCloudSave) return;
+        const newlyUnlocked = evaluateAchievements(snapshot, { showToasts: true });
+        renderAccountPanel();
+        if (currentUser) {
+            scheduleCloudSync(snapshot, newlyUnlocked.length > 0);
+        }
+    },
+    handleSimulatorReset: async () => {
+        if (cloudSyncTimer !== null) {
+            clearTimeout(cloudSyncTimer);
+            cloudSyncTimer = null;
+        }
+        if (currentUser) {
+            try {
+                await deleteDoc(doc(db, 'saves', currentUser.uid));
+            } catch (error) {
+                console.warn('Could not delete cloud save on reset:', error);
+            }
+        }
+    },
+    isSignedIn: () => Boolean(currentUser)
+};
+
+/* --- INITIALIZE AUTH LISTENER --- */
+onAuthStateChanged(auth, async user => {
+    currentUser = user;
+    if (user) {
+        if (!isAuthFlowBusy) {
+            await hydrateUserFromCloud(user, { preferLocalSnapshot: false });
+        }
+    } else {
+        currentProfile = null;
+        unlockedAchievements = loadLocalAchievements();
+        if (typeof window.getGameSaveSnapshot === 'function') {
+            evaluateAchievements(window.getGameSaveSnapshot(), { showToasts: false });
+        }
+        renderAccountPanel();
+    }
+});
+
+// Evaluate initial guest state immediately on load
+if (typeof window.getGameSaveSnapshot === 'function') {
+    evaluateAchievements(window.getGameSaveSnapshot(), { showToasts: false });
+}
+renderAccountPanel();

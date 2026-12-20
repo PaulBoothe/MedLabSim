@@ -1,0 +1,28 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json",
+    "location": "nam5"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".*",
+      "**/.*",
+      ".git/**",
+      ".github/**",
+      ".firebase/**",
+      "**/node_modules/**",
+      "firestore.rules",
+      "firestore.indexes.json",
+      "firebase-debug.log",
+      "*.md"
+    ]
+  }
+}

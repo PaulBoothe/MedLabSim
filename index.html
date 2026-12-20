@@ -23,6 +23,7 @@
 
     <!-- Sidebar -->
     <div class="sidebar">
+        <div id="account-panel" class="account-panel" aria-label="Player account"></div>
         <div class="stat-panel"><div class="stat-label">Current Day</div><div class="stat-value" id="day-display">1</div></div>
         <div class="stat-panel"><div class="stat-label">Laboratory Budget</div><div class="stat-value" id="budget-display">$0</div><div class="net-indicator" id="net-display">+$0 / day</div></div>
         <section class="personnel-floor-dock" id="personnel-floor-dock" aria-label="Unassigned personnel">
@@ -34,7 +35,7 @@
 
     <!-- Bottom Menu -->
     <div class="bottom-panel">
-        <div class="menu-group"><button class="menu-btn" onclick="openRoster()">Instruments</button><button class="menu-btn" onclick="openPersonnelModal()">Personnel</button><button class="menu-btn">Clinical Services</button><button class="menu-btn">Send-Outs</button><button class="menu-btn" onclick="openDevTools()">IT</button></div>
+        <div class="menu-group"><button class="menu-btn" onclick="openRoster()">Instruments</button><button class="menu-btn" onclick="openPersonnelModal()">Personnel</button><button class="menu-btn">Clinical Services</button><button class="menu-btn">Send-Outs</button><button class="menu-btn menu-btn-accent" onclick="window.labCloud && window.labCloud.openScoreboardModal()">Scoreboard</button><button class="menu-btn menu-btn-accent" onclick="window.labCloud && window.labCloud.openAchievementsModal('mine')">Achievements</button></div>
         <button class="advance-btn" onclick="advanceShift()">Advance Day</button>
     </div>
 
@@ -49,7 +50,6 @@
         <div class="modal-overlay pt-status-overlay" id="qc-status-modal" role="dialog" aria-modal="true" aria-labelledby="qc-status-title"><div class="modal-content pt-status-content"><div class="modal-header"><h2 id="qc-status-title">Quality Control</h2><button class="close-btn" onclick="closeQcStatusModal()">&times;</button></div><div class="pt-status-instrument" id="qc-status-instrument"></div><div class="pt-enrollment-card" id="qc-enrollment-card"></div></div></div>
     <div class="modal-overlay sop-modal-overlay" id="sop-modal" role="dialog" aria-modal="true" aria-labelledby="sop-modal-title"><div class="modal-content sop-modal-content"><div class="modal-header"><h2 id="sop-modal-title">Instrument SOP</h2><button class="close-btn" onclick="closeSopModal()">&times;</button></div><article class="sop-document"><header class="sop-document-header"><div class="sop-document-mark" aria-hidden="true">LAB<br>QA</div><div><span>Laboratory Quality System</span><h3>SOP</h3><p>Standard Operating Procedure · Document Control</p></div><div class="sop-document-number" id="sop-document-number">SOP-001<br>Rev. 1.0</div></header><div class="sop-document-meta"><span><strong>Instrument</strong><span id="sop-instrument-name"></span></span><span><strong>Effective</strong> Day 1</span><span><strong>Approved by</strong> Medical Director</span></div><section class="sop-document-body"><h4>Purpose and scope</h4><p id="sop-purpose"></p><h4>General procedure</h4><ol id="sop-procedure-list"></ol><h4>Authorization</h4><p>The Medical Director reviews this procedure and authorizes its use for this instrument.</p></section><footer class="sop-document-footer"><span>Controlled document · Laboratory copy</span><span id="sop-document-signature">Awaiting Medical Director signature</span></footer></article><div class="sop-signoff-actions"><button class="quiz-back-btn" onclick="closeSopModal()">Close</button><button class="compliance-action sop-sign-button" id="sop-sign-button" onclick="signOffSop()">Medical Director Sign-Off</button></div></div></div>
     <div class="modal-overlay lis-modal-overlay" id="lis-modal" role="dialog" aria-modal="true" aria-labelledby="lis-modal-title"><div class="modal-content wide-modal lis-modal-content"><div class="modal-header"><div><h2 id="lis-modal-title">Test LIS Mapping</h2><p class="devtools-note" id="lis-instrument-label"></p></div><button class="close-btn" onclick="closeLisModal()">&times;</button></div><section class="lis-order-banner"><div><span class="lis-section-kicker">Incoming test order</span><strong id="lis-order-id">ORD-00001</strong><span id="lis-order-test-name">CBC with Differential</span></div><div><span class="lis-section-kicker">Report format</span><strong class="lis-director-approved">Director-Approved Format</strong></div></section><div id="lis-test-status" class="lis-test-status">Run a mapping test to send five result values from the instrument to the EHR/LIS.</div><div class="lis-comparison-wrap"><table class="lis-comparison-table"><thead><tr><th>Test result</th><th>Instrument output</th><th>EHR / LIS received</th><th>Mapping</th></tr></thead><tbody id="lis-comparison-body"><tr><td colspan="4" class="lis-empty-state">No transmission test run yet.</td></tr></tbody></table></div><div class="lis-it-note" id="lis-it-note" hidden></div><div class="lis-modal-actions" id="lis-modal-actions"><button class="compliance-action" onclick="runLisMappingTest()">Test LIS Mapping</button></div></div></div>
-    <div class="modal-overlay" id="devtools-modal"><div class="modal-content wide-modal"><div class="modal-header"><h2>Developer Tools</h2><button class="close-btn" onclick="closeDevTools()">&times;</button></div><div class="devtools-panel"><p class="devtools-note">Quick approval shortcuts for instrument compliance testing.</p><div id="devtools-container"></div></div></div></div>
     <div class="modal-overlay" id="compliance-modal"><div class="modal-content wide-modal compliance-modal-content"><div class="modal-header compliance-modal-header"><h2>Laboratory Compliance</h2><button class="close-btn" onclick="closeComplianceModal()">&times;</button></div><div id="compliance-content"></div></div></div>
     <div class="modal-overlay cap-inspection-alert-overlay" id="cap-inspection-alert-modal" role="alertdialog" aria-modal="true" aria-labelledby="cap-inspection-alert-title"><div class="cap-inspection-alert-card"><div class="cap-inspection-alert-seal" aria-hidden="true">CAP</div><span class="cap-inspection-kicker">Official inspection notice</span><h2 id="cap-inspection-alert-title">CAP inspection team has arrived</h2><p>The inspection has concluded. Your laboratory's results are ready to review.</p><button class="cap-inspection-primary-btn" onclick="showCapInspectionResults()">See Inspection Results</button></div></div>
     <div class="modal-overlay cap-results-overlay" id="cap-inspection-results-modal" role="dialog" aria-modal="true" aria-labelledby="cap-results-title"><div class="modal-content wide-modal cap-results-modal-content"><div class="modal-header"><h2 id="cap-results-title">CAP Inspection Results</h2><button class="close-btn" onclick="closeCapInspectionResults()">&times;</button></div><div id="cap-inspection-results-content"></div></div></div>
@@ -119,6 +119,96 @@
     <div class="modal-overlay analyzer-alert-overlay" id="manual-review-modal" role="alertdialog" aria-modal="true" aria-labelledby="manual-review-title"><div class="modal-content manual-review-modal"><div class="manual-review-mark">!</div><h2 id="manual-review-title">Manual review required</h2><p id="manual-review-message">One or more results meet the manual review criteria.</p><div id="manual-review-reasons" class="manual-review-reasons"></div><button class="analyzer-primary-btn" onclick="closeManualReview()">Acknowledge</button></div></div>
     <div class="modal-overlay analyzer-alert-overlay" id="manual-criteria-modal"><div class="modal-content manual-criteria-modal"><div class="modal-header"><h2>Manual review criteria</h2><button class="close-btn" onclick="closeManualCriteria()">&times;</button></div><p>For this simulator, results outside the listed thresholds are routed for manual review. These are educational rules and do not replace a laboratory's validated policy.</p><ul><li>WBC &lt; 1.5 or &gt; 25.0 × 10³/µL</li><li>Platelets &lt; 100 × 10³/µL</li><li>HCT &lt; 18% (critical)</li><li>Hemoglobin × 3 does not agree with hematocrit within ±3 percentage points</li><li>MCHC &gt; 38.0 g/dL</li><li>MCV &lt; 60 or &gt; 110 fL</li><li>RDW &gt; 23.0%</li><li>Any R flag on CBC/differential parameters</li><li>Any system and/or suspect flag</li><li>Neutrophils outside 5.0–95.0%; lymphocytes outside 5.0–55.0%</li><li>Monocytes &gt; 20.0%; eosinophils &gt; 20.0%; basophils &gt; 3.0%</li><li>NRBC &gt; 5.0 per 100 WBC</li></ul><p><strong>Critical value notation:</strong> HCT &lt;18% and platelets ≤10 × 10³ cells/µL are marked <strong>!</strong>.</p><button class="analyzer-primary-btn" onclick="closeManualCriteria()">Close</button></div></div>
 
+    <!-- Account, Scoreboard & Achievements Modals -->
+    <div class="modal-overlay auth-modal-overlay" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+        <div class="modal-content auth-modal-content">
+            <div class="modal-header">
+                <h2 id="auth-modal-title">Director Account</h2>
+                <button class="close-btn" onclick="window.labCloud.closeAuthModal()">&times;</button>
+            </div>
+            <div class="shop-segment-tabs">
+                <button type="button" class="shop-segment-btn active" id="auth-tab-login" onclick="window.labCloud.setAuthMode('login')">Log In</button>
+                <button type="button" class="shop-segment-btn" id="auth-tab-register" onclick="window.labCloud.setAuthMode('register')">Create Account</button>
+            </div>
+            <p class="devtools-note" id="auth-mode-hint"></p>
+            <form id="auth-form" class="auth-form" onsubmit="window.labCloud.handleAuthSubmit(event)">
+                <label class="auth-field">
+                    <span>Username</span>
+                    <input id="auth-username" type="text" autocomplete="username" minlength="3" maxlength="24" placeholder="e.g. DrPathology" required>
+                </label>
+                <label class="auth-field">
+                    <span>Password</span>
+                    <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters" required>
+                </label>
+                <label class="auth-field" id="auth-confirm-wrap" hidden>
+                    <span>Confirm Password</span>
+                    <input id="auth-confirm-password" type="password" autocomplete="new-password" minlength="6" placeholder="Re-enter password">
+                </label>
+                <div id="auth-error" class="auth-error" role="alert" hidden></div>
+                <div class="auth-actions">
+                    <button type="button" class="quiz-back-btn" onclick="window.labCloud.closeAuthModal()">Cancel</button>
+                    <button type="submit" class="compliance-action" id="auth-submit-btn">Log In</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay board-modal-overlay" id="scoreboard-modal" role="dialog" aria-modal="true" aria-labelledby="scoreboard-modal-title">
+        <div class="modal-content wide-modal board-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 id="scoreboard-modal-title">Laboratory Scoreboard</h2>
+                    <p class="devtools-note">Click any column header to sort, or click a player's username to inspect their achievements.</p>
+                </div>
+                <div class="board-header-actions">
+                    <button type="button" class="quiz-back-btn" onclick="window.labCloud.refreshScoreboard()">Refresh</button>
+                    <button class="close-btn" onclick="window.labCloud.closeScoreboardModal()">&times;</button>
+                </div>
+            </div>
+            <div id="scoreboard-summary" class="scoreboard-summary"></div>
+            <div class="score-formula-note">
+                <strong>Scoring:</strong> Achievement points + Westgard/CLIA quiz points (25/pt + 100 perfect-sweep bonus) + Accreditation bonus (CAP +300 / CMS +150) + Online instruments &amp; operations.
+            </div>
+            <div class="board-table-wrap">
+                <table class="scoreboard-table">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th data-sort="username" onclick="window.labCloud.sortScoreboardBy('username')">Director<span class="sort-arrow"></span></th>
+                            <th data-sort="totalScore" onclick="window.labCloud.sortScoreboardBy('totalScore')">Total Score<span class="sort-arrow"></span></th>
+                            <th data-sort="achievementsCount" onclick="window.labCloud.sortScoreboardBy('achievementsCount')">Badges<span class="sort-arrow"></span></th>
+                            <th data-sort="quizScore" onclick="window.labCloud.sortScoreboardBy('quizScore')">Quiz<span class="sort-arrow"></span></th>
+                            <th data-sort="capAccredited" onclick="window.labCloud.sortScoreboardBy('capAccredited')">Accreditation<span class="sort-arrow"></span></th>
+                            <th data-sort="currentDay" onclick="window.labCloud.sortScoreboardBy('currentDay')">Day<span class="sort-arrow"></span></th>
+                            <th data-sort="currentBudget" onclick="window.labCloud.sortScoreboardBy('currentBudget')">Budget<span class="sort-arrow"></span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="scoreboard-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay board-modal-overlay" id="achievements-modal" role="dialog" aria-modal="true" aria-labelledby="achievements-modal-title">
+        <div class="modal-content wide-modal board-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 id="achievements-modal-title">Achievements Board</h2>
+                    <p class="devtools-note">Track your laboratory milestones and see what other directors have accomplished.</p>
+                </div>
+                <button class="close-btn" onclick="window.labCloud.closeAchievementsModal()">&times;</button>
+            </div>
+            <div class="shop-segment-tabs">
+                <button type="button" class="shop-segment-btn active" id="achievements-mine-tab" onclick="window.labCloud.switchAchievementsTab('mine')">My Achievements</button>
+                <button type="button" class="shop-segment-btn" id="achievements-community-tab" onclick="window.labCloud.switchAchievementsTab('community')">Community Board</button>
+            </div>
+            <div id="achievements-content"></div>
+        </div>
+    </div>
+
+    <div id="achievement-toast-stack" class="achievement-toast-stack" aria-live="polite"></div>
+
     <script src="app.js"></script>
+    <script type="module" src="firebase-features.js"></script>
 </body>
 </html>

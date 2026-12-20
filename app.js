@@ -101,7 +101,6 @@
         const rosterModal = document.getElementById('roster-modal'); const rosterBody = document.getElementById('roster-body');
         const lisModal = document.getElementById('lis-modal'); const lisInstrumentLabel = document.getElementById('lis-instrument-label'); const lisComparisonBody = document.getElementById('lis-comparison-body'); const lisTestStatus = document.getElementById('lis-test-status'); const lisItNote = document.getElementById('lis-it-note'); const lisModalActions = document.getElementById('lis-modal-actions');
         const sopSignButton = document.getElementById('sop-sign-button');
-        const devToolsModal = document.getElementById('devtools-modal'); const devToolsContainer = document.getElementById('devtools-container');
         const complianceModal = document.getElementById('compliance-modal'); const complianceContent = document.getElementById('compliance-content');
         const capInspectionAlertModal = document.getElementById('cap-inspection-alert-modal'); const capInspectionResultsModal = document.getElementById('cap-inspection-results-modal'); const capInspectionResultsContent = document.getElementById('cap-inspection-results-content');
         const qcModal = document.getElementById('qc-modal'); const qcModalContent = document.getElementById('qc-modal-content'); const qcModalTitle = document.getElementById('qc-modal-title');
@@ -166,10 +165,16 @@
         function saveGame() {
             if (isResettingGame) return false;
             if (activeInstrument && !movingInstrumentId) return false;
+            const snapshot = getGameSaveSnapshot();
             try {
-                localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(getGameSaveSnapshot()));
+                localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(snapshot));
                 const saveStatus = document.getElementById('save-status');
-                if (saveStatus) saveStatus.textContent = `Progress saved on this browser • ${new Date().toLocaleTimeString()}`;
+                if (saveStatus && !(window.labCloud && window.labCloud.isSignedIn())) {
+                    saveStatus.textContent = `Progress saved on this browser • ${new Date().toLocaleTimeString()}`;
+                }
+                if (window.labCloud && typeof window.labCloud.onGameStateChanged === 'function') {
+                    window.labCloud.onGameStateChanged(snapshot);
+                }
                 return true;
             } catch (error) {
                 const saveStatus = document.getElementById('save-status');
@@ -187,14 +192,21 @@
             }, 250);
         }
 
-        function resetSimulator() {
-            if (!window.confirm('Reset the simulator and permanently erase this browser’s saved progress?')) return;
+        async function resetSimulator() {
+            const signedIn = Boolean(window.labCloud && window.labCloud.isSignedIn());
+            const confirmMsg = signedIn
+                ? 'Reset your laboratory to Day 1 and erase your current lab progress? Your account stays signed in and earned achievements stay on your profile.'
+                : 'Reset the simulator and permanently erase this browser’s saved progress?';
+            if (!window.confirm(confirmMsg)) return;
             isResettingGame = true;
             if (saveTimeoutId !== null) {
                 clearTimeout(saveTimeoutId);
                 saveTimeoutId = null;
             }
             try {
+                if (window.labCloud && typeof window.labCloud.handleSimulatorReset === 'function') {
+                    await window.labCloud.handleSimulatorReset();
+                }
                 localStorage.removeItem(SAVE_STORAGE_KEY);
                 window.location.reload();
             } catch (error) {
@@ -204,103 +216,183 @@
             }
         }
 
+        function resetSimulatorStateInMemory() {
+            currentDay = 1;
+            currentBudget = gameConfig.startingBudget;
+            Object.assign(complianceState, {
+                certificate: null,
+                certificationPath: null,
+                complexity: null,
+                agency: null,
+                inspectionTimer: 90,
+                cliaId: null,
+                capApplication: null,
+                capApplicationDeadlineDay: null,
+                capApplicationSubmittedDay: null,
+                capNumber: null,
+                capInspectionWindowDaysRemaining: null,
+                capInspectionScheduledDay: null,
+                capInspectionStatus: null,
+                capInspectionCycle: null,
+                capLastInspectionCycle: null,
+                capAccreditationDay: null,
+                capNextReinspectionDueDay: null,
+                capReinspectionWindowStartDay: null,
+                capReinspectionScheduledDay: null,
+                capReinspectionWindowDaysRemaining: null,
+                pocTimer: null,
+                deficiencies: [],
+                ptEnrollment: false,
+                staffQualified: true,
+                testingDisabled: false,
+                permanentActions: []
+            });
+            ownedInstruments = [];
+            personnel = [];
+            personnelIdCounter = 0;
+            instrumentIdCounter = 0;
+            precisionRunCounter = 0;
+            accuracyRunCounter = 0;
+            referenceRunCounter = 0;
+            quizState.module = 'menu';
+            quizState.questionIndex = 0;
+            quizState.completedModules = [];
+            westgardQuizBank.forEach(question => {
+                question.ruleSelected = null;
+                question.ruleAnswered = false;
+                question.ruleCorrect = false;
+                question.followUpSelected = null;
+                question.followUpAnswered = false;
+                question.followUpCorrect = false;
+            });
+            analyzerResults = null;
+            analyzerFlags = [];
+            renderOwnedInstrumentSprites();
+            updateUI();
+        }
+
+        function applyGameSaveSnapshot(save) {
+            if (!save || save.version !== 1 || !Array.isArray(save.ownedInstruments)) return false;
+            resetSimulatorStateInMemory();
+
+            if (Number.isFinite(save.currentDay)) currentDay = Math.max(1, Math.floor(save.currentDay));
+            if (Number.isFinite(save.currentBudget)) currentBudget = save.currentBudget;
+            if (save.complianceState && typeof save.complianceState === 'object') Object.assign(complianceState, save.complianceState);
+            complianceState.deficiencies = Array.isArray(complianceState.deficiencies) ? complianceState.deficiencies : [];
+            complianceState.permanentActions = Array.isArray(complianceState.permanentActions) ? complianceState.permanentActions : [];
+            const hadDirectorLogFinding = complianceState.deficiencies.some(item => item.id === 'director-logs');
+            complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== 'director-logs');
+            complianceState.permanentActions = complianceState.permanentActions.filter(action => action !== 'Director log sign-off is required at every inspection.');
+            delete complianceState.directorLogsSigned;
+            if (hadDirectorLogFinding && !complianceState.deficiencies.length && complianceState.pocTimer !== null) {
+                if (complianceState.certificationPath === 'cap') complianceState.agency = 'CAP';
+                awardGoldCertificate();
+            }
+            if (complianceState.certificate) {
+                complianceState.cliaId ||= generateCliaId();
+                complianceState.certificationPath ||= 'cms';
+                complianceState.certificate.issuedDay ??= currentDay;
+                complianceState.certificate.expiresDay ??= complianceState.certificate.issuedDay + 730;
+                complianceState.capApplicationDeadlineDay ??= complianceState.capEligibleDay ?? (complianceState.certificationPath === 'cap' ? complianceState.certificate.issuedDay + 330 : null);
+            }
+            if (complianceState.certificationPath === 'cap' && Number.isFinite(complianceState.capApplicationSubmittedDay) && !complianceState.capNumber) {
+                complianceState.capNumber = `CAP-${Math.floor(100000 + Math.random() * 900000)}`;
+            }
+            if (complianceState.capInspectionStatus === 'window-open' && !Number.isFinite(complianceState.capInspectionScheduledDay)) {
+                const submittedDay = complianceState.capApplicationSubmittedDay ?? currentDay;
+                complianceState.capInspectionScheduledDay = Math.max(currentDay, submittedDay + Math.floor(Math.random() * 91) + 90);
+            }
+            if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'gold') {
+                complianceState.capAccreditationDay ??= currentDay;
+                complianceState.capNextReinspectionDueDay ??= complianceState.capAccreditationDay + 730;
+                complianceState.capLastInspectionCycle ??= complianceState.capNextReinspectionDueDay > complianceState.capAccreditationDay + 730 ? 'reaccreditation' : 'initial';
+                complianceState.capReinspectionWindowStartDay ??= complianceState.capNextReinspectionDueDay - 90;
+                complianceState.certificate.expiresDay = complianceState.capNextReinspectionDueDay;
+                if (complianceState.capInspectionStatus === 'complete' || !complianceState.capInspectionStatus) complianceState.capInspectionStatus = 'complete';
+                if (currentDay >= complianceState.capReinspectionWindowStartDay && complianceState.capInspectionStatus === 'complete') beginCapReinspectionWindow();
+                if (complianceState.capInspectionStatus === 'reinspection-window' && !Number.isFinite(complianceState.capReinspectionScheduledDay)) scheduleCapReinspectionDay();
+            }
+            ownedInstruments = save.ownedInstruments;
+            personnel = Array.isArray(save.personnel) ? save.personnel : [];
+            personnel.forEach(member => {
+                const role = personnelRoles.find(item => item.id === member.roleId);
+                if (role && !role.playerRole && role.annualSalary) {
+                    member.annualSalary = role.annualSalary;
+                    member.salary = role.salary;
+                }
+                member.assignedInstrumentId ??= null;
+            });
+            personnelIdCounter = Number.isFinite(save.personnelIdCounter) ? save.personnelIdCounter : personnel.length;
+            const legacyPtEnrollment = Boolean(complianceState.ptEnrollment);
+            instrumentIdCounter = Number.isFinite(save.instrumentIdCounter) ? save.instrumentIdCounter : ownedInstruments.length;
+            renumberOwnedInstruments();
+            ownedInstruments.forEach(inst => {
+                inst.position = save.instrumentPositions?.[inst.id] || inst.position || { x: 0, y: 0 };
+                inst.studies ||= {};
+                inst.studies = Object.fromEntries(requiredVerificationStudies.map(key => [key, inst.studies[key] || 'Not Started']));
+                inst.sopSigned ??= false;
+                inst.sopSignedDay ??= null;
+                inst.maintenanceLog ||= [];
+                inst.nextMaintenanceDay ??= currentDay + 30;
+                inst.qcEnrolled ??= ['Verified', 'Pass'].includes(inst.qc);
+                inst.ptEnrolled ??= legacyPtEnrollment;
+                inst.ptEnrollmentDay ??= inst.ptEnrolled ? currentDay : null;
+                inst.lisMapping ||= { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' };
+                inst.staffAssignmentId ??= null;
+            });
+            personnel.forEach(member => {
+                if (member.assignedInstrumentId && !ownedInstruments.some(inst => inst.id === member.assignedInstrumentId && inst.staffAssignmentId === member.id)) member.assignedInstrumentId = null;
+            });
+            ownedInstruments.forEach(inst => {
+                if (inst.staffAssignmentId && !personnel.some(member => member.id === inst.staffAssignmentId && member.assignedInstrumentId === inst.id)) inst.staffAssignmentId = null;
+                if (!inst.staffAssignmentId) inst.status = 'Offline';
+            });
+            if (save.quizState && typeof save.quizState === 'object') {
+                Object.assign(quizState, save.quizState);
+                quizState.completedModules = Array.isArray(save.quizState.completedModules) ? save.quizState.completedModules : [];
+            }
+            (save.quizAnswers || []).forEach((answer, index) => {
+                const question = westgardQuizBank[index];
+                if (question) Object.assign(question, answer);
+            });
+            if (Number.isFinite(save.precisionRunCounter)) precisionRunCounter = save.precisionRunCounter;
+            if (Number.isFinite(save.accuracyRunCounter)) accuracyRunCounter = save.accuracyRunCounter;
+            if (Number.isFinite(save.referenceRunCounter)) referenceRunCounter = save.referenceRunCounter;
+            analyzerResults = save.analyzerResults && typeof save.analyzerResults === 'object' ? save.analyzerResults : null;
+            analyzerFlags = Array.isArray(save.analyzerFlags) ? save.analyzerFlags : [];
+            const analyzerSex = document.getElementById('analyzer-sex');
+            if (analyzerSex && ['female', 'male'].includes(save.analyzerSex)) analyzerSex.value = save.analyzerSex;
+            return true;
+        }
+
         function restoreGameSave() {
             try {
                 const rawSave = localStorage.getItem(SAVE_STORAGE_KEY);
                 if (!rawSave) return false;
-                const save = JSON.parse(rawSave);
-                if (save.version !== 1 || !Array.isArray(save.ownedInstruments)) return false;
-
-                if (Number.isFinite(save.currentDay)) currentDay = Math.max(1, Math.floor(save.currentDay));
-                if (Number.isFinite(save.currentBudget)) currentBudget = save.currentBudget;
-                if (save.complianceState && typeof save.complianceState === 'object') Object.assign(complianceState, save.complianceState);
-                complianceState.deficiencies = Array.isArray(complianceState.deficiencies) ? complianceState.deficiencies : [];
-                complianceState.permanentActions = Array.isArray(complianceState.permanentActions) ? complianceState.permanentActions : [];
-                const hadDirectorLogFinding = complianceState.deficiencies.some(item => item.id === 'director-logs');
-                complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== 'director-logs');
-                complianceState.permanentActions = complianceState.permanentActions.filter(action => action !== 'Director log sign-off is required at every inspection.');
-                delete complianceState.directorLogsSigned;
-                if (hadDirectorLogFinding && !complianceState.deficiencies.length && complianceState.pocTimer !== null) {
-                    if (complianceState.certificationPath === 'cap') complianceState.agency = 'CAP';
-                    awardGoldCertificate();
-                }
-                if (complianceState.certificate) {
-                    complianceState.cliaId ||= generateCliaId();
-                    complianceState.certificationPath ||= 'cms';
-                    complianceState.certificate.issuedDay ??= currentDay;
-                    complianceState.certificate.expiresDay ??= complianceState.certificate.issuedDay + 730;
-                    complianceState.capApplicationDeadlineDay ??= complianceState.capEligibleDay ?? (complianceState.certificationPath === 'cap' ? complianceState.certificate.issuedDay + 330 : null);
-                }
-                if (complianceState.certificationPath === 'cap' && Number.isFinite(complianceState.capApplicationSubmittedDay) && !complianceState.capNumber) {
-                    complianceState.capNumber = `CAP-${Math.floor(100000 + Math.random() * 900000)}`;
-                }
-                if (complianceState.capInspectionStatus === 'window-open' && !Number.isFinite(complianceState.capInspectionScheduledDay)) {
-                    const submittedDay = complianceState.capApplicationSubmittedDay ?? currentDay;
-                    complianceState.capInspectionScheduledDay = Math.max(currentDay, submittedDay + Math.floor(Math.random() * 91) + 90);
-                }
-                if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'gold') {
-                    complianceState.capAccreditationDay ??= currentDay;
-                    complianceState.capNextReinspectionDueDay ??= complianceState.capAccreditationDay + 730;
-                    complianceState.capLastInspectionCycle ??= complianceState.capNextReinspectionDueDay > complianceState.capAccreditationDay + 730 ? 'reaccreditation' : 'initial';
-                    complianceState.capReinspectionWindowStartDay ??= complianceState.capNextReinspectionDueDay - 90;
-                    complianceState.certificate.expiresDay = complianceState.capNextReinspectionDueDay;
-                    if (complianceState.capInspectionStatus === 'complete' || !complianceState.capInspectionStatus) complianceState.capInspectionStatus = 'complete';
-                    if (currentDay >= complianceState.capReinspectionWindowStartDay && complianceState.capInspectionStatus === 'complete') beginCapReinspectionWindow();
-                    if (complianceState.capInspectionStatus === 'reinspection-window' && !Number.isFinite(complianceState.capReinspectionScheduledDay)) scheduleCapReinspectionDay();
-                }
-                ownedInstruments = save.ownedInstruments;
-                personnel = Array.isArray(save.personnel) ? save.personnel : [];
-                personnel.forEach(member => {
-                    const role = personnelRoles.find(item => item.id === member.roleId);
-                    if (role && !role.playerRole && role.annualSalary) {
-                        member.annualSalary = role.annualSalary;
-                        member.salary = role.salary;
-                    }
-                    member.assignedInstrumentId ??= null;
-                });
-                personnelIdCounter = Number.isFinite(save.personnelIdCounter) ? save.personnelIdCounter : personnel.length;
-                const legacyPtEnrollment = Boolean(complianceState.ptEnrollment);
-                instrumentIdCounter = Number.isFinite(save.instrumentIdCounter) ? save.instrumentIdCounter : ownedInstruments.length;
-                renumberOwnedInstruments();
-                ownedInstruments.forEach(inst => {
-                    inst.position = save.instrumentPositions?.[inst.id] || inst.position || { x: 0, y: 0 };
-                    inst.studies ||= {};
-                    inst.studies = Object.fromEntries(requiredVerificationStudies.map(key => [key, inst.studies[key] || 'Not Started']));
-                    inst.sopSigned ??= false;
-                    inst.sopSignedDay ??= null;
-                        inst.maintenanceLog ||= []; 
-                        inst.nextMaintenanceDay ??= currentDay + 30;
-                    inst.qcEnrolled ??= ['Verified', 'Pass'].includes(inst.qc);
-                    inst.ptEnrolled ??= legacyPtEnrollment;
-                    inst.ptEnrollmentDay ??= inst.ptEnrolled ? currentDay : null;
-                    inst.lisMapping ||= { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' };
-                    inst.staffAssignmentId ??= null;
-                });
-                personnel.forEach(member => {
-                    if (member.assignedInstrumentId && !ownedInstruments.some(inst => inst.id === member.assignedInstrumentId && inst.staffAssignmentId === member.id)) member.assignedInstrumentId = null;
-                });
-                ownedInstruments.forEach(inst => {
-                    if (inst.staffAssignmentId && !personnel.some(member => member.id === inst.staffAssignmentId && member.assignedInstrumentId === inst.id)) inst.staffAssignmentId = null;
-                    if (!inst.staffAssignmentId) inst.status = 'Offline';
-                });
-                if (save.quizState && typeof save.quizState === 'object') Object.assign(quizState, save.quizState);
-                (save.quizAnswers || []).forEach((answer, index) => {
-                    const question = westgardQuizBank[index];
-                    if (question) Object.assign(question, answer);
-                });
-                if (Number.isFinite(save.precisionRunCounter)) precisionRunCounter = save.precisionRunCounter;
-                if (Number.isFinite(save.accuracyRunCounter)) accuracyRunCounter = save.accuracyRunCounter;
-                if (Number.isFinite(save.referenceRunCounter)) referenceRunCounter = save.referenceRunCounter;
-                analyzerResults = save.analyzerResults && typeof save.analyzerResults === 'object' ? save.analyzerResults : null;
-                analyzerFlags = Array.isArray(save.analyzerFlags) ? save.analyzerFlags : [];
-                const analyzerSex = document.getElementById('analyzer-sex');
-                if (analyzerSex && ['female', 'male'].includes(save.analyzerSex)) analyzerSex.value = save.analyzerSex;
-                return true;
+                return applyGameSaveSnapshot(JSON.parse(rawSave));
             } catch (error) {
                 console.error('Unable to restore simulator progress:', error);
                 return false;
             }
         }
+
+        function loadSimulatorFromSnapshot(snapshot) {
+            const ok = applyGameSaveSnapshot(snapshot);
+            if (!ok) return false;
+            try {
+                localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(getGameSaveSnapshot()));
+            } catch (error) {
+                console.warn('Could not cache cloud save locally:', error);
+            }
+            renderOwnedInstrumentSprites();
+            updateUI();
+            if (complianceState.capInspectionStatus === 'results-ready') openCapInspectionAlert();
+            return true;
+        }
+
+        window.getGameSaveSnapshot = getGameSaveSnapshot;
+        window.loadSimulatorFromSnapshot = loadSimulatorFromSnapshot;
+        window.resetSimulatorStateInMemory = resetSimulatorStateInMemory;
 
         function renderOwnedInstrumentSprites() {
             labFloor.querySelectorAll('.instrument-sprite').forEach(sprite => sprite.remove());
@@ -1289,8 +1381,6 @@
                 lisModalActions.innerHTML = `<button class="quiz-back-btn" onclick="closeLisModal()">Close</button><button class="compliance-action" onclick="runLisMappingTest()">${state.itFixed ? 'Retest Mapping' : 'Test LIS Mapping'}</button>`;
             }
         }
-        function openDevTools() { if (activeInstrument) return; populateDevTools(); devToolsModal.style.display = 'flex'; }
-        function closeDevTools() { devToolsModal.style.display = 'none'; }
 
         function generateWestgardPattern({ mean, sd, rule, parameter }) {
             switch (rule) {
@@ -1430,9 +1520,11 @@
             if (existing) {
                 existing.score = score;
                 existing.possible = possible;
+                scheduleGameSave();
                 return;
             }
             quizState.completedModules.push({ module: moduleName, score, possible });
+            scheduleGameSave();
         }
 
         function getQuizSummaryMarkup() {
@@ -1842,7 +1934,7 @@
             instData.pt = result;
             instData.ptDueDay = currentDay + 120;
             populateRoster();
-            populateDevTools();
+            scheduleGameSave();
             openPtModal(instId);
         }
 
@@ -2213,99 +2305,9 @@
             qcModalContent.innerHTML = `${buildQcMonthNav(instData, defaultMonth)}<div class="qc-chart-container">${renderQcMonthCards(instData, defaultMonth, defaultKey)}</div>`;
             qcModal.style.display = 'flex';
         }
-        function populateDevTools() {
-            devToolsContainer.innerHTML = '';
-            if (ownedInstruments.length === 0) {
-                devToolsContainer.innerHTML = '<p class="devtools-note">No instruments are currently in the lab. Purchase one first.</p>';
-                return;
-            }
-
-            const table = document.createElement('table'); table.className = 'devtools-table';
-            table.innerHTML = `
-                <thead>
-                    <tr><th>Instrument</th><th>QC</th><th>PT</th><th>Verification</th></tr>
-                </thead>
-                <tbody></tbody>
-            `;
-
-            ownedInstruments.forEach(inst => {
-                const row = document.createElement('tr');
-                const ptState = getPtButtonState(inst);
-                const ptWarning = ptState.showWarning ? '<span class="pt-warning-mark">⚠</span>' : '';
-                row.innerHTML = `
-                    <td><strong>${inst.name}</strong></td>
-                    <td><button class="status-badge ${inst.qcEnrolled ? 'green-action badge-pass' : 'clickable badge-fail'}" onclick="handleQcButtonClick('${inst.id}')">${inst.qcEnrolled ? 'Performing' : 'Not Performing'}</button></td>
-                    <td><button class="status-badge ${ptState.actionClass} ${ptState.className}" onclick="handlePtButtonClick('${inst.id}')">${ptState.label}${ptWarning}</button></td>
-                    <td><button onclick="toggleInstrumentFlag('${inst.id}', 'verification')">${inst.verification === 'Verified' ? 'Verification Verified' : 'Verification Not Verified'}</button></td>
-                `;
-                table.querySelector('tbody').appendChild(row);
-            });
-
-            devToolsContainer.appendChild(table);
-        }
         function isInstrumentVerified(inst) {
             if (!inst) return false;
             return inst.verification === 'Verified' || inst.verification === 'Complete' || inst.status === 'Online';
-        }
-
-        function quickApproveQC(instId) {
-            const instData = ownedInstruments.find(i => i.id === instId);
-            if (!instData) return;
-            instData.qc = 'Pass';
-            populateRoster();
-            populateDevTools();
-        }
-        function quickApprovePT(instId) {
-            const instData = ownedInstruments.find(i => i.id === instId);
-            if (!instData) return;
-            instData.pt = 'Pass';
-            populateRoster();
-            populateDevTools();
-        }
-        function quickVerifyInstrument(instId) {
-            const instData = ownedInstruments.find(i => i.id === instId);
-            if (!instData) return;
-
-            requiredVerificationStudies.forEach(key => {
-                instData.studies[key] = 'Pass';
-            });
-
-            instData.verification = instData.verification === 'Verified' ? 'Not Verified' : 'Verified';
-            instData.status = 'Offline';
-            instData.verificationDate = instData.verification === 'Verified' ? currentDay : null;
-            instData.ptDueDay = instData.verification === 'Verified' ? currentDay + 120 : null;
-            renderOwnedInstrumentSprites();
-
-            if (verificationView.style.display === 'flex' && verifyingInstrumentId === instId) {
-                closeVerificationScreen();
-                studyRunnerView.style.display = 'none';
-            }
-
-            populateRoster();
-            populateDevTools();
-            if (studyRunnerView.style.display === 'flex' && verifyingInstrumentId === instId) {
-                studyRunnerView.style.display = 'none';
-            }
-            alert(`${instData.name} verification is now ${instData.verification}.`);
-        }
-        function toggleInstrumentFlag(instId, field) {
-            const instData = ownedInstruments.find(i => i.id === instId);
-            if (!instData) return;
-            const currentValue = instData[field] || 'Not Verified';
-            instData[field] = currentValue === 'Verified' ? 'Not Verified' : 'Verified';
-            if (field === 'verification') {
-                if (instData.verification === 'Verified') {
-                    requiredVerificationStudies.forEach(key => {
-                        instData.studies[key] = 'Pass';
-                    });
-                }
-                instData.status = 'Offline';
-                instData.verificationDate = instData.verification === 'Verified' ? currentDay : null;
-                instData.ptDueDay = instData.verification === 'Verified' ? currentDay + 120 : null;
-                renderOwnedInstrumentSprites();
-            }
-            populateRoster();
-            populateDevTools();
         }
         function getBadgeClass(statusStr) { if (['pass', 'online', 'verified', 'complete'].includes(statusStr.toLowerCase())) return 'badge-pass'; if (['fail', 'not verified'].includes(statusStr.toLowerCase())) return 'badge-fail'; return 'badge-offline'; }
         function getPtButtonState(inst) {
@@ -2699,7 +2701,7 @@
             studyRunnerView.style.display = 'none';
             if (allPassed) { verifyingInstrumentId = null; } else { renderStudyButtons(instData); verificationView.style.display = 'flex'; }
             populateRoster();
-            populateDevTools();
+            scheduleGameSave();
         }
         function updateQCDataOnDayAdvance() {
             ownedInstruments.forEach(inst => {

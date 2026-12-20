@@ -1,0 +1,225 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: players
+// Document ID: {uid} (Firebase Auth UID)
+// Access: Publicly readable (Scoreboard & Achievements Board; contains NO PII).
+//         Writable/deletable only by the authenticated owner (request.auth.uid == uid).
+// Fields (all 19 required; no extraneous fields allowed):
+//   - uid: string (required, immutable, == request.auth.uid) - Owner Firebase Auth UID
+//   - username: string (required, immutable, 3..24 chars, ^[A-Za-z0-9_-]{3,24}$) - Public display handle
+//   - usernameLower: string (required, immutable, == username.lower()) - Lowercase handle for lookup/uniqueness
+//   - totalScore: int (required, 0..10000000) - Cumulative player score
+//   - achievementPoints: int (required, 0..100000) - Total achievement points earned
+//   - achievementsCount: int (required, 0..100, == achievements.size()) - Count of unlocked achievements
+//   - quizScore: int (required, 0..1000, <= quizPossible) - Correct quiz answers
+//   - quizPossible: int (required, 0..1000) - Total quiz questions attempted/possible
+//   - capAccredited: bool (required) - Whether lab achieved CAP accreditation
+//   - goldCertificate: bool (required) - Whether player earned gold certificate
+//   - certificateLabel: string (required, 1..60 chars) - Public certificate status label
+//   - currentDay: int (required, 1..100000) - Current in-game day
+//   - currentBudget: number (int or float, required, -100000000..1000000000) - Current lab budget
+//   - instrumentsOnline: int (required, 0..200) - Count of online instruments
+//   - instrumentsVerified: int (required, 0..200) - Count of verified instruments
+//   - staffCount: int (required, 0..200) - Count of lab staff
+//   - achievements: map (required, size <= 100) - Map of unlocked achievements
+//   - createdAt: timestamp (required, immutable, == request.time on create) - Profile creation time
+//   - updatedAt: timestamp (required, == request.time on create/update) - Last profile update time
+//
+// Collection: saves
+// Document ID: {uid} (Firebase Auth UID)
+// Access: Strictly private to the authenticated owner (get/create/update/delete only; list denied).
+// Fields (all 4 required; no extraneous fields allowed):
+//   - uid: string (required, immutable, == request.auth.uid) - Owner Firebase Auth UID
+//   - version: int (required, == 1) - Save schema version
+//   - snapshotJson: string (required, 2..400000 chars) - Serialized game state JSON
+//   - updatedAt: timestamp (required, == request.time on create/update) - Last save timestamp
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify uid field matches the authenticated user on create
+    function uidUnchanged() {
+      return 'uid' in request.resource.data &&
+             request.resource.data.uid is string &&
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return 'uid' in request.resource.data &&
+             request.resource.data.uid is string &&
+             request.resource.data.uid == resource.data.uid &&
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    // Validate exact schema keys (all required fields present, no extraneous fields)
+    function hasExactFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    // Ensure specified immutable fields are unchanged on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate integer within inclusive bounds
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    // Validate number (int or float) within inclusive bounds (also rejects NaN/Infinity)
+    function isNumberInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // Validate string length within inclusive bounds
+    function isStringWithLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidPlayer(data) {
+      let allowedKeys = [
+        'uid',
+        'username',
+        'usernameLower',
+        'totalScore',
+        'achievementPoints',
+        'achievementsCount',
+        'quizScore',
+        'quizPossible',
+        'capAccredited',
+        'goldCertificate',
+        'certificateLabel',
+        'currentDay',
+        'currentBudget',
+        'instrumentsOnline',
+        'instrumentsVerified',
+        'staffCount',
+        'achievements',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasExactFields(data, allowedKeys) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             isStringWithLength(data.username, 3, 24) &&
+             data.username.matches('^[A-Za-z0-9_-]{3,24}$') &&
+             data.usernameLower is string &&
+             data.usernameLower == data.username.lower() &&
+             isIntInRange(data.totalScore, 0, 10000000) &&
+             isIntInRange(data.achievementPoints, 0, 100000) &&
+             isIntInRange(data.achievementsCount, 0, 100) &&
+             isIntInRange(data.quizScore, 0, 1000) &&
+             isIntInRange(data.quizPossible, 0, 1000) &&
+             data.quizScore <= data.quizPossible &&
+             data.capAccredited is bool &&
+             data.goldCertificate is bool &&
+             isStringWithLength(data.certificateLabel, 1, 60) &&
+             isIntInRange(data.currentDay, 1, 100000) &&
+             isNumberInRange(data.currentBudget, -100000000, 1000000000) &&
+             isIntInRange(data.instrumentsOnline, 0, 200) &&
+             isIntInRange(data.instrumentsVerified, 0, 200) &&
+             isIntInRange(data.staffCount, 0, 200) &&
+             data.achievements is map &&
+             data.achievements.size() <= 100 &&
+             data.achievementsCount == data.achievements.size() &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidSave(data) {
+      let allowedKeys = [
+        'uid',
+        'version',
+        'snapshotJson',
+        'updatedAt'
+      ];
+
+      return hasExactFields(data, allowedKeys) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             data.version is int &&
+             data.version == 1 &&
+             isStringWithLength(data.snapshotJson, 2, 400000) &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public scoreboard and achievements profiles (no PII)
+    match /players/{uid} {
+      // Explicitly public read so visitors and players can view Scoreboard & Achievements Board
+      allow read: if true;
+
+      allow create: if isOwner(uid) &&
+                       uidUnchanged() &&
+                       isValidPlayer(request.resource.data) &&
+                       request.resource.data.createdAt == request.time;
+
+      allow update: if isOwner(uid) &&
+                       uidNotModified() &&
+                       isValidPlayer(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['uid', 'username', 'usernameLower', 'createdAt']) &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.username == resource.data.username &&
+                       request.resource.data.usernameLower == resource.data.usernameLower &&
+                       request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if isOwner(uid);
+    }
+
+    // Strictly private per-user cloud saves
+    match /saves/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid) &&
+                       uidUnchanged() &&
+                       isValidSave(request.resource.data);
+
+      allow update: if isOwner(uid) &&
+                       uidNotModified() &&
+                       isValidSave(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['uid']) &&
+                       request.resource.data.uid == resource.data.uid;
+
+      allow delete: if isOwner(uid);
+    }
+
+    // Default deny all other paths and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

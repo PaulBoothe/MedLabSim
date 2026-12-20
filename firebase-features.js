@@ -27,7 +27,7 @@ import {
     sanitizeAvatar,
     randomAvatar,
     renderAvatarSvg
-} from './avatar-studio.js';
+} from './avatar-studio.js?v=2';
 
 const firebaseConfig = {
     projectId: 'medical-laboratory-simulator',

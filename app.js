@@ -1443,6 +1443,14 @@
 
         function openComplianceModal() { if (activeInstrument) return; renderComplianceModal(); complianceModal.style.display = 'flex'; }
         function closeComplianceModal() { complianceModal.style.display = 'none'; }
+        function openDisclaimerModal() {
+            const modal = document.getElementById('disclaimer-modal');
+            if (modal) modal.style.display = 'flex';
+        }
+        function closeDisclaimerModal() {
+            const modal = document.getElementById('disclaimer-modal');
+            if (modal) modal.style.display = 'none';
+        }
         function generateCliaId() {
             return `${Math.floor(10 + Math.random() * 90)}D${Math.floor(100000 + Math.random() * 900000)}`;
         }
@@ -1697,14 +1705,14 @@
         function openCapApplicationForm() {
             if (!complianceState.certificate || complianceState.certificationPath !== 'cap' || currentDay > complianceState.capApplicationDeadlineDay || complianceState.capApplicationSubmittedDay !== null) return;
             complianceContent.innerHTML = `
-                <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">College of American Pathologists</span><h3>Laboratory Accreditation Application</h3><p class="devtools-note">Complete the application profile to schedule the initial accreditation inspection 90–180 days from submission.</p></div>
+                <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">Simulated Accreditation Pathway · CAP Model</span><h3>Simulated Laboratory Accreditation Application</h3><p class="devtools-note">Complete this simulated application profile to schedule the initial accreditation inspection 90–180 days from submission. <em>Educational simulation only — not an official CAP form or submission.</em></p></div>
                 <div class="cap-application-form">
                     <label>Laboratory name<input id="cap-lab-name" type="text" autocomplete="organization" placeholder="e.g. Northstar Community Laboratory" required></label>
                     <label>Laboratory director<input id="cap-director-name" type="text" autocomplete="name" placeholder="Director name" required></label>
                     <label class="cap-program-field">Accreditation program<select id="cap-program" onchange="updateCapProgramDescription()" required><option value="">Select a program</option><option value="LAP">LAP — Laboratory Accreditation (clinical patient testing; CLIA)</option><option value="BAP">BAP — Biorepository Accreditation (research biospecimens)</option><option value="RLAP">RLAP — Reproductive Laboratory Accreditation (ART, embryology, andrology)</option><option value="FDT">FDT — Forensic Drug Testing (workplace and forensic testing)</option></select><small id="cap-program-description" class="cap-program-description">Choose the program that matches your laboratory's activities.</small></label>
-                    <label class="cap-attestation"><input id="cap-attestation" type="checkbox"><span>I attest that the laboratory is prepared for an accreditation inspection.</span></label>
+                    <label class="cap-attestation"><input id="cap-attestation" type="checkbox"><span>I attest that the simulated laboratory is prepared for an accreditation inspection.</span></label>
                 </div>
-                <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back to Compliance</button><button class="compliance-action" onclick="submitCapApplication()">Submit CAP Application</button></div>`;
+                <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back to Compliance</button><button class="compliance-action" onclick="submitCapApplication()">Submit Simulated CAP Application</button></div>`;
         }
         function submitCapApplication() {
             const labName = document.getElementById('cap-lab-name')?.value.trim();
@@ -1891,7 +1899,7 @@
                 ${upgradeSection}
                 ${capApplicationSection}
                 ${findings}
-                <div class="compliance-section"><h3>Audit Record</h3><p class="devtools-note">Permanent preventive actions: ${complianceState.permanentActions.length ? complianceState.permanentActions.join(' | ') : 'None recorded'}</p><p class="devtools-note">Patient testing: ${complianceState.testingDisabled ? 'DISABLED until compliance is restored' : 'Enabled'}</p></div>`;
+                <div class="compliance-section"><h3>Audit Record</h3><p class="devtools-note">Permanent preventive actions: ${complianceState.permanentActions.length ? complianceState.permanentActions.join(' | ') : 'None recorded'}</p><p class="devtools-note">Patient testing: ${complianceState.testingDisabled ? 'DISABLED until compliance is restored' : 'Enabled'}</p><p class="compliance-disclaimer-note">Educational simulation only — not affiliated with, endorsed by, or sponsored by CMS or the College of American Pathologists (CAP).</p></div>`;
         }
 
         /** --- ROSTER & VERIFICATION SCREEN --- */

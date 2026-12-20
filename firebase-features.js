@@ -607,11 +607,26 @@ async function hydrateUserFromCloud(user, { preferLocalSnapshot = false } = {}) 
 }
 
 /* --- AUTH MODAL --- */
-function setAuthError(message) {
+function clearAuthFieldHighlights() {
+    ['auth-username', 'auth-password', 'auth-confirm-password'].forEach(id => {
+        document.getElementById(id)?.classList.remove('input-invalid');
+    });
+}
+
+function setAuthError(message, invalidFieldId = null) {
+    clearAuthFieldHighlights();
     const errEl = document.getElementById('auth-error');
-    if (!errEl) return;
-    errEl.textContent = message || '';
-    errEl.hidden = !message;
+    if (errEl) {
+        errEl.textContent = message || '';
+        errEl.hidden = !message;
+    }
+    if (invalidFieldId) {
+        const field = document.getElementById(invalidFieldId);
+        if (field) {
+            field.classList.add('input-invalid');
+            field.focus();
+        }
+    }
 }
 
 function setAuthMode(mode) {
@@ -669,16 +684,24 @@ async function handleAuthSubmit(event) {
     const confirmPassword = document.getElementById('auth-confirm-password')?.value || '';
     const isReg = authModalMode === 'register';
 
+    if (usernameRaw.length < 3 || usernameRaw.length > 24) {
+        setAuthError('Check your Username (not your password): it must be 3–24 characters long.', 'auth-username');
+        return;
+    }
+    if (/\s/.test(usernameRaw)) {
+        setAuthError('Check your Username (not your password): spaces are not allowed in usernames. Try using an underscore (_) or hyphen (-) instead.', 'auth-username');
+        return;
+    }
     if (!USERNAME_PATTERN.test(usernameRaw)) {
-        setAuthError('Username must be 3–24 characters using only letters, numbers, underscores (_), or hyphens (-).');
+        setAuthError('Check your Username (not your password): only letters, numbers, underscores (_), and hyphens (-) are allowed (no periods, @, or special characters).', 'auth-username');
         return;
     }
     if (password.length < 6) {
-        setAuthError('Password must be at least 6 characters.');
+        setAuthError('Password must be at least 6 characters.', 'auth-password');
         return;
     }
     if (isReg && password !== confirmPassword) {
-        setAuthError('Passwords do not match.');
+        setAuthError('Passwords do not match.', 'auth-confirm-password');
         return;
     }
 

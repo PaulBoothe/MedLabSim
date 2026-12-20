@@ -648,6 +648,8 @@
         .auth-field span { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
         .auth-field input { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid #475569; border-radius: 6px; background: #0f172a; color: var(--text-main); font: inherit; font-size: 0.95rem; }
         .auth-field input:focus { outline: 2px solid rgba(56, 189, 248, 0.35); border-color: var(--accent-color); }
+        .auth-field input.input-invalid { border-color: var(--negative-color); box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.25); }
+        .auth-field-hint { color: var(--text-muted); font-size: 0.72rem; line-height: 1.35; }
         .auth-error { padding: 10px 12px; border: 1px solid rgba(248, 113, 113, 0.5); border-left: 4px solid var(--negative-color); border-radius: 6px; background: rgba(127, 29, 29, 0.24); color: #fecaca; font-size: 0.84rem; line-height: 1.4; }
         .auth-error[hidden] { display: none; }
         .auth-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }

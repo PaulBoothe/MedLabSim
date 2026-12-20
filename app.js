@@ -1310,7 +1310,7 @@
 
                 <div class="compliance-section">
                     <div class="compliance-status" style="margin-bottom:10px;">
-                        <h3 style="margin:0;">1. Daily Income Mathematics</h3>
+                        <h3 style="margin:0;">1. Daily Income</h3>
                         <span class="budget-rate-pill">$${fin.cbcRate.toFixed(2)} / CBC${fin.revenueBonus > 1 ? ' (includes +10% CAP bonus)' : ''}</span>
                     </div>
                     <div class="budget-math-list">
@@ -1323,7 +1323,7 @@
                 </div>
 
                 <div class="compliance-section">
-                    <h3>2. Daily Expense Mathematics</h3>
+                    <h3>2. Daily Expenses</h3>
                     <div class="budget-math-list">
                         <div class="budget-expense-block">
                             <div class="budget-math-row"><div><strong>Reagents</strong></div><strong class="net-negative">-$${fin.reagentCost.toFixed(2)}</strong></div>
@@ -1353,7 +1353,7 @@
 
                 <div class="budget-bottom-line ${fin.dailyNet >= 0 ? 'profitable' : 'unprofitable'}">
                     <div class="budget-equation">
-                        <span class="budget-equation-label">Bottom Line Formula</span>
+                        <span class="budget-equation-label">Daily Bottom Line</span>
                         <code>+$${fin.grossRevenue.toFixed(2)} (Income) − $${fin.totalExpenses.toFixed(2)} (Expenses) = ${formatSignedCurrency(fin.dailyNet)} / day</code>
                     </div>
                     <div class="budget-bottom-metrics">

@@ -19,10 +19,10 @@
             'Evaluation of problem-solving skills and troubleshooting workflow'
         ];
         const personnelRoles = [
-            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, and CLIA-waived instrument testing (up to 20 CBCs/day on waived hematology analyzers). Cannot operate moderate- or high-complexity analyzers.', annualSalary: 43700, salary: 43700 / 365, onboardingFee: 500, unlockDay: 1 },
-            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Operates moderate-complexity analyzers (85/day on Mid-Range Hematology, 250/day on Top-Tier Hematology autoloader) and performs routine QC.', annualSalary: 63520, salary: 63520 / 365, onboardingFee: 3500, unlockDay: 1 },
-            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity testing & manual differentials (110/day Mid-Range Hematology, 310/day Top-Tier Hematology). Eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, onboardingFee: 5000, unlockDay: 1 },
-            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Top bench throughput (120/day Mid-Range Hematology, 350/day Top-Tier Hematology) and eligible for formal General Supervisor delegation to sign off 6-element competency assessments.', annualSalary: 92000, salary: 92000 / 365, onboardingFee: 6500, unlockDay: 30 },
+            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, preparation, and CLIA-waived testing. Does not perform moderate- or high-complexity testing or QC review.', annualSalary: 43700, salary: 43700 / 365, onboardingFee: 500, unlockDay: 1 },
+            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Performs routine moderate-complexity testing and quality-control tasks across laboratory analyzers.', annualSalary: 63520, salary: 63520 / 365, onboardingFee: 3500, unlockDay: 1 },
+            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity bench testing and manual differentials, supports troubleshooting and QC review, and is eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, onboardingFee: 5000, unlockDay: 1 },
+            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Supports General Supervisor duties, instrument verification coordination, inspection preparation, and formal competency sign-off delegation.', annualSalary: 92000, salary: 92000 / 365, onboardingFee: 6500, unlockDay: 30 },
             { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, onboardingFee: 7500, unlockDay: 45 },
             { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, onboardingFee: 6500, unlockDay: 75 },
             { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', description: 'Provides laboratory direction, approves procedures and verification, delegates competency supervision, and leads the compliance program.', annualSalary: 0, salary: 0, onboardingFee: 0, playerRole: true, unlockDay: 1 }
@@ -176,6 +176,18 @@
         function canRoleOperateCatalog(roleId, catalogData) {
             if (!catalogData) return false;
             return (catalogData.allowedRoles || []).includes(roleId);
+        }
+        function formatCatalogStaffingSummary(catalogData) {
+            if (!catalogData) return '';
+            const roleNames = { mla: 'MLA', mlt: 'MLT', mls: 'MLS', lead_tech: 'Lead Tech' };
+            const entries = (catalogData.allowedRoles || []).map(roleId => {
+                const cap = catalogData.staffThroughput?.[roleId] ?? catalogData.machineCapacity;
+                return `${roleNames[roleId] || roleId}: ${cap}/day`;
+            });
+            if (!(catalogData.allowedRoles || []).includes('mla')) {
+                entries.push('MLA: not eligible');
+            }
+            return entries.join(' · ');
         }
         let pendingAcquisitionType = 'purchase';
         let pendingTurnEvents = [];
@@ -762,6 +774,7 @@
 
             const trainingPanel = document.getElementById('instrument-training-panel');
             if (trainingPanel) {
+                const staffingSpecHtml = `<div class="workstation-staffing-spec"><strong>Eligible Staff &amp; Throughput:</strong> ${formatCatalogStaffingSummary(catalogData)}</div>`;
                 if (!assignedWorker) {
                     trainingPanel.innerHTML = `
                         <div class="instrument-training-header">
@@ -771,6 +784,7 @@
                             </div>
                             <span class="status-badge badge-offline">Unassigned</span>
                         </div>
+                        ${staffingSpecHtml}
                         <p class="devtools-note">Drag a qualified staff member onto this analyzer on the lab floor, then return to this workstation to train them and manage their competency for <strong>${inst.name}</strong>.</p>`;
                 } else {
                     const comp = getStaffCompetencyStatus(assignedWorker, inst.catalogId);
@@ -815,6 +829,7 @@
                             </div>
                             <span class="status-badge ${badgeClass}">${comp.label}</span>
                         </div>
+                        ${staffingSpecHtml}
                         ${trainingActionHtml}`;
                 }
             }
@@ -1387,6 +1402,7 @@
                             </div>
                         </div>
                         <p class="catalog-desc">${inst.summary}</p>
+                        <div class="catalog-staffing-spec"><strong>Staffing &amp; Throughput:</strong> ${formatCatalogStaffingSummary(inst)}</div>
                         ${!hasCert && inst.waived ? '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing CBCs.</p>' : ''}
                     </div>
                     <div class="catalog-card-actions">

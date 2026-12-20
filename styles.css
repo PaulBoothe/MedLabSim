@@ -898,3 +898,6 @@
         .workstation-train-btn { flex: 0 0 auto; }
         .workstation-trained-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.78rem; color: #86efac; }
         .personnel-saved-trainings { margin-top: 5px; font-size: 0.72rem; color: #86efac; line-height: 1.4; }
+
+        .catalog-staffing-spec, .workstation-staffing-spec { margin-top: 6px; padding: 7px 9px; border-radius: 6px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.28); color: var(--text-muted); font-size: 0.72rem; line-height: 1.45; }
+        .catalog-staffing-spec strong, .workstation-staffing-spec strong { color: var(--accent-color); }

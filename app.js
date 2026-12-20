@@ -19,13 +19,13 @@
             'Evaluation of problem-solving skills and troubleshooting workflow'
         ];
         const personnelRoles = [
-            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, preparation, and CLIA-waived testing. Does not perform moderate- or high-complexity testing or QC review.', annualSalary: 43700, salary: 43700 / 365, onboardingFee: 500, unlockDay: 1 },
-            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Performs routine moderate-complexity testing and quality-control tasks across laboratory analyzers.', annualSalary: 63520, salary: 63520 / 365, onboardingFee: 3500, unlockDay: 1 },
-            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity bench testing and manual differentials, supports troubleshooting and QC review, and is eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, onboardingFee: 5000, unlockDay: 1 },
-            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Supports General Supervisor duties, instrument verification coordination, inspection preparation, and formal competency sign-off delegation.', annualSalary: 92000, salary: 92000 / 365, onboardingFee: 6500, unlockDay: 30 },
-            { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, onboardingFee: 7500, unlockDay: 45 },
-            { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, onboardingFee: 6500, unlockDay: 75 },
-            { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', description: 'Provides laboratory direction, approves procedures and verification, delegates competency supervision, and leads the compliance program.', annualSalary: 0, salary: 0, onboardingFee: 0, playerRole: true, unlockDay: 1 }
+            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, preparation, and CLIA-waived testing. Does not perform moderate- or high-complexity testing or QC review.', annualSalary: 43700, salary: 43700 / 365, unlockDay: 1 },
+            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Performs routine moderate-complexity testing and quality-control tasks across laboratory analyzers.', annualSalary: 63520, salary: 63520 / 365, unlockDay: 1 },
+            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity bench testing and manual differentials, supports troubleshooting and QC review, and is eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, unlockDay: 1 },
+            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Supports General Supervisor duties, instrument verification coordination, inspection preparation, and formal competency sign-off delegation.', annualSalary: 92000, salary: 92000 / 365, unlockDay: 30 },
+            { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, unlockDay: 45 },
+            { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, unlockDay: 75 },
+            { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', description: 'Provides laboratory direction, approves procedures and verification, delegates competency supervision, and leads the compliance program.', annualSalary: 0, salary: 0, playerRole: true, unlockDay: 1 }
         ];
         function personnelRoleSprite(roleId) {
             const roleDetails = {
@@ -2149,12 +2149,6 @@
         function hirePersonnel(roleId) {
             const role = personnelRoles.find(item => item.id === roleId);
             if (!role || role.playerRole || currentDay < role.unlockDay) return;
-            const fee = Number(role.onboardingFee) || 0;
-            if (currentBudget < fee) {
-                alert(`Insufficient funds. Onboarding a ${role.title} costs $${fee.toLocaleString()}.`);
-                return;
-            }
-            if (fee > 0) currentBudget -= fee;
             personnel.push({
                 id: `staff_${personnelIdCounter++}`,
                 roleId: role.id,
@@ -2168,7 +2162,7 @@
                 delegatedSupervisor: false,
                 delegatedDay: null
             });
-            recordTurnEvent({ category: 'event', severity: 'info', title: `Staff Hired: ${role.title}`, detail: `Onboarded ${role.title} ($${fee.toLocaleString()} upfront · $${role.salary.toFixed(2)}/day).` });
+            recordTurnEvent({ category: 'event', severity: 'info', title: `Staff Hired: ${role.title}`, detail: `Hired ${role.title} ($${role.salary.toFixed(2)}/day).` });
             renderPersonnelFloorDock();
             renderPersonnelModal();
             updateUI();
@@ -2437,10 +2431,8 @@
             }
             content.innerHTML = `<div class="personnel-list">${personnelRoles.filter(role => !role.playerRole).map(role => {
                 const unavailable = currentDay < role.unlockDay;
-                const fee = Number(role.onboardingFee) || 0;
-                const cannotAfford = !unavailable && currentBudget < fee;
                 const roleCount = personnel.filter(member => member.roleId === role.id).length;
-                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Onboarding · Pay</span><strong>$${fee.toLocaleString()} upfront<br>$${role.salary.toFixed(2)} / day · $${role.annualSalary.toLocaleString()}/yr</strong></div><button class="personnel-hire-btn" ${unavailable || cannotAfford ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : cannotAfford ? `Need $${fee.toLocaleString()} Upfront` : `Hire · $${fee.toLocaleString()}`}</button>${personnelRoleSprite(role.id)}</article>`;
+                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Daily pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : `Hire ${role.title}`}</button>${personnelRoleSprite(role.id)}</article>`;
             }).join('')}</div>`;
         }
         function openSopModal(instId) {

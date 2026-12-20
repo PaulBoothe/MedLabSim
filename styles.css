@@ -901,3 +901,30 @@
 
         .catalog-staffing-spec, .workstation-staffing-spec { margin-top: 6px; padding: 7px 9px; border-radius: 6px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.28); color: var(--text-muted); font-size: 0.72rem; line-height: 1.45; }
         .catalog-staffing-spec strong, .workstation-staffing-spec strong { color: var(--accent-color); }
+
+        /* --- CLICKABLE BUDGET PANEL & PROFITABILITY MATH MODAL --- */
+        .stat-panel-clickable { cursor: pointer; transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.14s ease; }
+        .stat-panel-clickable:hover, .stat-panel-clickable:focus-visible { border-color: var(--accent-color); background-color: rgba(56, 189, 248, 0.12); outline: none; transform: translateY(-1px); }
+        .stat-panel-hint { float: left; font-size: 0.65rem; font-weight: 800; color: var(--accent-color); letter-spacing: 0.06em; opacity: 0.85; }
+        .budget-modal-content { width: min(880px, 94vw); max-height: 88vh; }
+        .budget-rate-pill { padding: 4px 10px; border-radius: 999px; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45); color: #7dd3fc; font-size: 0.74rem; font-weight: 800; font-family: 'Courier New', Courier, monospace; }
+        .budget-math-list { display: flex; flex-direction: column; gap: 8px; }
+        .budget-expense-block { padding: 8px 10px; border-radius: 6px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(51, 65, 85, 0.7); display: flex; flex-direction: column; gap: 4px; }
+        .budget-math-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 0.86rem; color: var(--text-main); }
+        .budget-math-list > .budget-math-row { padding: 8px 10px; border-radius: 6px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(51, 65, 85, 0.7); }
+        .budget-math-row strong { font-family: 'Courier New', Courier, monospace; }
+        .budget-math-row > div > strong { font-family: inherit; }
+        .budget-formula { display: block; margin-top: 2px; font-size: 0.74rem; color: var(--text-muted); font-family: 'Courier New', Courier, monospace; }
+        .budget-math-subrow { display: flex; justify-content: space-between; gap: 12px; padding-left: 10px; font-size: 0.74rem; color: var(--text-muted); font-family: 'Courier New', Courier, monospace; }
+        .budget-zero { color: var(--text-muted); }
+        .budget-subtotal-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(148, 163, 184, 0.4); font-size: 0.84rem; color: var(--text-main); }
+        .budget-subtotal-row strong { font-family: 'Courier New', Courier, monospace; font-size: 0.96rem; }
+        .budget-bottom-line { padding: 16px 18px; border-radius: 10px; border: 2px solid var(--positive-color); background: linear-gradient(135deg, rgba(20, 83, 45, 0.34), rgba(15, 23, 42, 0.9)); display: flex; flex-direction: column; gap: 12px; }
+        .budget-bottom-line.unprofitable { border-color: var(--negative-color); background: linear-gradient(135deg, rgba(127, 29, 29, 0.34), rgba(15, 23, 42, 0.9)); }
+        .budget-equation { display: flex; flex-direction: column; gap: 4px; }
+        .budget-equation-label { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent-color); }
+        .budget-equation code { font-family: 'Courier New', Courier, monospace; font-size: 1.05rem; font-weight: 800; color: var(--text-main); }
+        .budget-bottom-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.25); }
+        .budget-bottom-metrics div { display: flex; flex-direction: column; gap: 2px; }
+        .budget-bottom-metrics span { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+        .budget-bottom-metrics strong { font-size: 1rem; font-family: 'Courier New', Courier, monospace; color: var(--text-main); }

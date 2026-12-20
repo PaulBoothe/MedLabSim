@@ -1101,6 +1101,7 @@
                     staffCapacity: staffCap,
                     volume,
                     revenue: instRevenue,
+                    unitReagent,
                     reagentCost: instReagent,
                     sendOutRate: sendRate,
                     sendOutCount: instSendOuts,
@@ -1112,10 +1113,12 @@
             const overheadKey = complianceState.complexity || 'none';
             const facilityOverhead = gameConfig.facilityOverhead[overheadKey] ?? 0;
             const payroll = getDailyPersonnelPayroll();
-            const dailyNet = Math.round((grossRevenue - reagentCost - sendOutCost - serviceCost - facilityOverhead - payroll) * 100) / 100;
+            const totalExpenses = Math.round((reagentCost + sendOutCost + serviceCost + facilityOverhead + payroll) * 100) / 100;
+            const dailyNet = Math.round((grossRevenue - totalExpenses) * 100) / 100;
 
             return {
                 cbcRate,
+                revenueBonus,
                 testingAllowed,
                 manualDiffActive,
                 totalVolume,
@@ -1126,6 +1129,7 @@
                 serviceCost: Math.round(serviceCost * 100) / 100,
                 facilityOverhead,
                 payroll,
+                totalExpenses,
                 dailyNet,
                 analyzerBreakdown
             };
@@ -1169,6 +1173,7 @@
             if (activeInstrumentDetailId && document.getElementById('instrument-detail-modal').style.display === 'flex') openInstrumentDetail(activeInstrumentDetailId);
             if (document.getElementById('clinical-services-modal')?.style.display === 'flex') renderClinicalServicesModal();
             if (document.getElementById('sendouts-modal')?.style.display === 'flex') renderSendOutsModal();
+            if (document.getElementById('budget-modal')?.style.display === 'flex') renderBudgetModal();
             if (!isMultiDayAdvancing && complianceState.capInspectionStatus !== 'results-ready' && pendingTurnEvents.length > 0) {
                 showDailyNotificationSummary();
             }
@@ -1212,6 +1217,156 @@
             updateCertificateFrame();
             updatePersonnelAlertBadge();
             scheduleGameSave();
+        }
+
+        /* --- LABORATORY BUDGET & PROFITABILITY MATH MODAL --- */
+        function openBudgetModal() {
+            if (activeInstrument) return;
+            renderBudgetModal();
+            document.getElementById('budget-modal').style.display = 'flex';
+        }
+        function closeBudgetModal() {
+            document.getElementById('budget-modal').style.display = 'none';
+        }
+        function formatSignedCurrency(amount) {
+            const abs = Math.abs(Number(amount) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return amount >= 0 ? `+$${abs}` : `-$${abs}`;
+        }
+        function renderBudgetModal() {
+            const container = document.getElementById('budget-modal-content');
+            if (!container) return;
+            const fin = calculateDailyFinancials();
+            const profitMarginPct = fin.grossRevenue > 0 ? ((fin.dailyNet / fin.grossRevenue) * 100).toFixed(1) : '0.0';
+            const monthlyProj = Math.round(fin.dailyNet * 30 * 100) / 100;
+            const annualProj = Math.round(fin.dailyNet * 365 * 100) / 100;
+            const cashFormatted = (currentBudget < 0 ? '-$' : '$') + Math.abs(currentBudget).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            // Group payroll by role for clean itemized math
+            const payrollByRole = new Map();
+            personnel.forEach(member => {
+                const key = member.roleId;
+                const existing = payrollByRole.get(key) || {
+                    title: member.title,
+                    count: 0,
+                    annualSalary: Number(member.annualSalary) || Math.round((Number(member.salary) || 0) * 365),
+                    dailyPerPerson: Math.round((Number(member.salary) || 0) * 100) / 100
+                };
+                existing.count++;
+                payrollByRole.set(key, existing);
+            });
+
+            const incomeRowsHtml = fin.analyzerBreakdown.length
+                ? fin.analyzerBreakdown.map(row => {
+                    const formula = row.volume > 0
+                        ? `min(Machine ${row.machineCapacity}, ${row.workerTitle} ${row.staffCapacity}) = <strong>${row.volume} CBCs</strong> × $${fin.cbcRate.toFixed(2)}`
+                        : (row.status !== 'Online'
+                            ? 'Offline (0 CBCs/day)'
+                            : !fin.testingAllowed
+                                ? 'Paused — CLIA certificate required / testing disabled'
+                                : 'No qualified staff assigned (0 CBCs/day)');
+                    return `<div class="budget-math-row"><div><strong>${row.name}</strong><span class="budget-formula">${formula}</span></div><strong class="${row.revenue > 0 ? 'net-positive' : 'budget-zero'}">+$${row.revenue.toFixed(2)}</strong></div>`;
+                }).join('')
+                : '<div class="budget-math-row"><div><strong>No Analyzers Installed</strong><span class="budget-formula">Purchase an analyzer and assign qualified staff to generate CBC revenue.</span></div><strong class="budget-zero">+$0.00</strong></div>';
+
+            const reagentRowsHtml = fin.analyzerBreakdown.filter(r => r.volume > 0).length
+                ? fin.analyzerBreakdown.filter(r => r.volume > 0).map(row => `
+                    <div class="budget-math-subrow">
+                        <span>${row.name}${row.isRental ? ' (Reagent Rental rate)' : ''}: ${row.volume} CBCs × $${row.unitReagent.toFixed(2)}</span>
+                        <span>-$${row.reagentCost.toFixed(2)}</span>
+                    </div>`).join('')
+                : '<div class="budget-math-subrow"><span>0 active CBCs × reagent rate</span><span>-$0.00</span></div>';
+
+            const sendOutRowsHtml = fin.analyzerBreakdown.filter(r => r.volume > 0).length
+                ? fin.analyzerBreakdown.filter(r => r.volume > 0).map(row => `
+                    <div class="budget-math-subrow">
+                        <span>${row.name}: round(${row.volume} × ${Math.round(row.sendOutRate * 100)}%) = ${row.sendOutCount} abnormal × $${gameConfig.sendOutCostPerSpecimen.toFixed(2)}</span>
+                        <span>-$${row.sendOutCost.toFixed(2)}</span>
+                    </div>`).join('')
+                : '<div class="budget-math-subrow"><span>0 active CBCs sent out</span><span>-$0.00</span></div>';
+
+            const serviceRowsHtml = fin.analyzerBreakdown.filter(r => r.serviceCost > 0).length
+                ? fin.analyzerBreakdown.filter(r => r.serviceCost > 0).map(row => `
+                    <div class="budget-math-subrow">
+                        <span>${row.name}: ${row.isRental ? 'Reagent Rental daily commitment' : 'Service contract'}</span>
+                        <span>-$${row.serviceCost.toFixed(2)}</span>
+                    </div>`).join('')
+                : '<div class="budget-math-subrow"><span>No active service contracts or rental fees</span><span>-$0.00</span></div>';
+
+            const payrollRowsHtml = payrollByRole.size
+                ? Array.from(payrollByRole.values()).map(item => `
+                    <div class="budget-math-subrow">
+                        <span>${item.count} × ${item.title} ($${item.annualSalary.toLocaleString()}/yr ÷ 365 = $${item.dailyPerPerson.toFixed(2)}/day)</span>
+                        <span>-$${(item.count * item.dailyPerPerson).toFixed(2)}</span>
+                    </div>`).join('')
+                : '<div class="budget-math-subrow"><span>No hired staff (Medical Director salary: $0/day)</span><span>-$0.00</span></div>';
+
+            container.innerHTML = `
+                <div class="scoreboard-summary">
+                    <div class="scoreboard-kpi"><span>Current Cash</span><strong style="color:${currentBudget >= 0 ? 'var(--positive-color)' : 'var(--negative-color)'}">${cashFormatted}</strong></div>
+                    <div class="scoreboard-kpi"><span>Daily Income</span><strong style="color:var(--positive-color)">+$${fin.grossRevenue.toFixed(2)}</strong></div>
+                    <div class="scoreboard-kpi"><span>Daily Expenses</span><strong style="color:var(--negative-color)">-$${fin.totalExpenses.toFixed(2)}</strong></div>
+                    <div class="scoreboard-kpi"><span>Daily Profit / Loss</span><strong style="color:${fin.dailyNet >= 0 ? 'var(--positive-color)' : 'var(--negative-color)'}">${formatSignedCurrency(fin.dailyNet)}</strong></div>
+                </div>
+
+                <div class="compliance-section">
+                    <div class="compliance-status" style="margin-bottom:10px;">
+                        <h3 style="margin:0;">1. Daily Income Mathematics</h3>
+                        <span class="budget-rate-pill">$${fin.cbcRate.toFixed(2)} / CBC${fin.revenueBonus > 1 ? ' (includes +10% CAP bonus)' : ''}</span>
+                    </div>
+                    <div class="budget-math-list">
+                        ${incomeRowsHtml}
+                    </div>
+                    <div class="budget-subtotal-row">
+                        <span>Total Daily Gross Income (${fin.totalVolume} CBCs × $${fin.cbcRate.toFixed(2)})</span>
+                        <strong class="net-positive">+$${fin.grossRevenue.toFixed(2)} / day</strong>
+                    </div>
+                </div>
+
+                <div class="compliance-section">
+                    <h3>2. Daily Expense Mathematics</h3>
+                    <div class="budget-math-list">
+                        <div class="budget-expense-block">
+                            <div class="budget-math-row"><div><strong>Reagents</strong></div><strong class="net-negative">-$${fin.reagentCost.toFixed(2)}</strong></div>
+                            ${reagentRowsHtml}
+                        </div>
+                        <div class="budget-expense-block">
+                            <div class="budget-math-row"><div><strong>Reference Lab Send-Outs</strong></div><strong class="net-negative">-$${fin.sendOutCost.toFixed(2)}</strong></div>
+                            ${sendOutRowsHtml}
+                        </div>
+                        <div class="budget-expense-block">
+                            <div class="budget-math-row"><div><strong>Service Contracts &amp; Reagent Rental Fees</strong></div><strong class="net-negative">-$${fin.serviceCost.toFixed(2)}</strong></div>
+                            ${serviceRowsHtml}
+                        </div>
+                        <div class="budget-expense-block">
+                            <div class="budget-math-row"><div><strong>Facility Overhead</strong><span class="budget-formula">CLIA Tier: ${complianceState.complexity ? complianceState.complexity.toUpperCase() : 'NONE'} (Waived $0 · Moderate $150 · High $300)</span></div><strong class="net-negative">-$${fin.facilityOverhead.toFixed(2)}</strong></div>
+                        </div>
+                        <div class="budget-expense-block">
+                            <div class="budget-math-row"><div><strong>Staff Payroll (${personnel.length} hired)</strong></div><strong class="net-negative">-$${fin.payroll.toFixed(2)}</strong></div>
+                            ${payrollRowsHtml}
+                        </div>
+                    </div>
+                    <div class="budget-subtotal-row">
+                        <span>Total Daily Expenses ($${fin.reagentCost.toFixed(2)} + $${fin.sendOutCost.toFixed(2)} + $${fin.serviceCost.toFixed(2)} + $${fin.facilityOverhead.toFixed(2)} + $${fin.payroll.toFixed(2)})</span>
+                        <strong class="net-negative">-$${fin.totalExpenses.toFixed(2)} / day</strong>
+                    </div>
+                </div>
+
+                <div class="budget-bottom-line ${fin.dailyNet >= 0 ? 'profitable' : 'unprofitable'}">
+                    <div class="budget-equation">
+                        <span class="budget-equation-label">Bottom Line Formula</span>
+                        <code>+$${fin.grossRevenue.toFixed(2)} (Income) − $${fin.totalExpenses.toFixed(2)} (Expenses) = ${formatSignedCurrency(fin.dailyNet)} / day</code>
+                    </div>
+                    <div class="budget-bottom-metrics">
+                        <div><span>Profit Margin</span><strong>${profitMarginPct}%</strong></div>
+                        <div><span>30-Day Projection</span><strong>${formatSignedCurrency(monthlyProj)}</strong></div>
+                        <div><span>Annual Run-Rate</span><strong>${formatSignedCurrency(annualProj)}</strong></div>
+                    </div>
+                </div>
+
+                <div class="cap-form-actions">
+                    <button class="quiz-back-btn" onclick="closeBudgetModal()">Close</button>
+                </div>
+            `;
         }
 
         /* --- CLINICAL SERVICES & SEND-OUTS MODALS --- */

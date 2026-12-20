@@ -178,6 +178,156 @@
             return (catalogData.allowedRoles || []).includes(roleId);
         }
         let pendingAcquisitionType = 'purchase';
+        let pendingTurnEvents = [];
+        let isMultiDayAdvancing = false;
+        let highlightQcOnDetailId = null;
+
+        function recordTurnEvent({ category = 'event', severity = 'info', title, detail = '', actionType = null, targetId = null, extraId = null }) {
+            if (!title) return;
+            const dedupeKey = `${category}|${title}|${targetId || ''}|${extraId || ''}`;
+            const existingIdx = pendingTurnEvents.findIndex(e => e.dedupeKey === dedupeKey);
+            const entry = {
+                id: `evt_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
+                dedupeKey,
+                category,
+                severity,
+                title,
+                detail,
+                day: currentDay,
+                actionType,
+                targetId,
+                extraId
+            };
+            if (existingIdx >= 0) pendingTurnEvents[existingIdx] = entry;
+            else pendingTurnEvents.push(entry);
+        }
+
+        function updatePersonnelAlertBadge() {
+            const badge = document.getElementById('personnel-alert-badge');
+            if (!badge) return;
+            let alertCount = 0;
+            ownedInstruments.forEach(inst => {
+                if (!inst.staffAssignmentId) return;
+                const worker = personnel.find(m => m.id === inst.staffAssignmentId);
+                if (!worker) return;
+                const comp = getStaffCompetencyStatus(worker, inst.catalogId);
+                if (comp.status === 'untrained' || comp.status === 'due-soon' || comp.status === 'overdue') {
+                    alertCount++;
+                }
+            });
+            badge.hidden = alertCount === 0;
+            badge.textContent = String(alertCount);
+        }
+
+        function collectCompetencyNotifications() {
+            ownedInstruments.forEach(inst => {
+                if (!inst.staffAssignmentId) return;
+                const worker = personnel.find(m => m.id === inst.staffAssignmentId);
+                const cat = getCatalogItem(inst.catalogId);
+                if (!worker || !cat) return;
+                const comp = getStaffCompetencyStatus(worker, cat.id);
+                if (comp.status === 'untrained' && inst.status === 'Online') {
+                    recordTurnEvent({
+                        category: 'competency',
+                        severity: 'warning',
+                        title: `Initial Training Needed: ${worker.title}`,
+                        detail: `${worker.title} is operating ${inst.name} without signed initial analyzer training.`,
+                        actionType: 'competency',
+                        targetId: worker.id,
+                        extraId: cat.id
+                    });
+                } else if (!cat.waived && Number.isFinite(comp.dueDay)) {
+                    const daysLeft = comp.dueDay - currentDay;
+                    if (daysLeft === 30 || daysLeft === 7 || daysLeft === 0) {
+                        recordTurnEvent({
+                            category: 'competency',
+                            severity: daysLeft === 0 ? 'critical' : 'warning',
+                            title: `${comp.nextLabel} Competency ${daysLeft === 0 ? 'Due Today' : `Due in ${daysLeft} Days`}: ${worker.title}`,
+                            detail: `Complete the 6-element CLIA ${comp.nextLabel.toLowerCase()} competency assessment for ${worker.title} on ${cat.name} (due Day ${comp.dueDay}).`,
+                            actionType: 'competency',
+                            targetId: worker.id,
+                            extraId: cat.id
+                        });
+                    } else if (daysLeft < 0 && (daysLeft === -1 || Math.abs(daysLeft) % 30 === 0)) {
+                        recordTurnEvent({
+                            category: 'competency',
+                            severity: 'critical',
+                            title: `${comp.nextLabel} Competency Overdue: ${worker.title}`,
+                            detail: `${worker.title}'s 6-element competency on ${cat.name} was due Day ${comp.dueDay} (${Math.abs(daysLeft)} day${Math.abs(daysLeft) === 1 ? '' : 's'} overdue). Overdue competencies trigger inspection deficiencies.`,
+                            actionType: 'competency',
+                            targetId: worker.id,
+                            extraId: cat.id
+                        });
+                    }
+                }
+            });
+        }
+
+        function showDailyNotificationSummary(rangeStartDay = null) {
+            if (!pendingTurnEvents.length) return;
+            const modal = document.getElementById('daily-summary-modal');
+            const content = document.getElementById('daily-summary-content');
+            const kicker = document.getElementById('daily-summary-kicker');
+            if (!modal || !content) return;
+
+            const items = [...pendingTurnEvents];
+            pendingTurnEvents = [];
+
+            const sevOrder = { critical: 0, warning: 1, info: 2 };
+            items.sort((a, b) => (sevOrder[a.severity] ?? 2) - (sevOrder[b.severity] ?? 2));
+
+            if (kicker) {
+                kicker.textContent = rangeStartDay && rangeStartDay < currentDay
+                    ? `Days ${rangeStartDay}–${currentDay} Summary · ${items.length} Notification${items.length === 1 ? '' : 's'}`
+                    : `Day ${currentDay} Summary · ${items.length} Notification${items.length === 1 ? '' : 's'}`;
+            }
+
+            const renderAction = item => {
+                if (item.actionType === 'troubleshoot_qc') {
+                    return `<button type="button" class="summary-action-btn summary-action-critical" onclick="openTroubleshootFromSummary('${item.targetId}')">Troubleshoot</button>`;
+                }
+                if (item.actionType === 'competency') {
+                    return `<button type="button" class="summary-action-btn summary-action-warning" onclick="openCompetencyFromSummary('${item.targetId}', '${item.extraId || ''}')">Open Competency</button>`;
+                }
+                if (item.actionType === 'compliance') {
+                    return `<button type="button" class="summary-action-btn" onclick="closeDailySummaryModal(); openComplianceModal()">Open Compliance</button>`;
+                }
+                return '';
+            };
+
+            const categoryTag = cat => cat === 'qc' ? 'Lab Event · QC Alert' : cat === 'competency' ? 'Personnel Competency' : 'Turn Activity';
+
+            content.innerHTML = `
+                <div class="daily-summary-list">
+                    ${items.map(item => `
+                        <article class="daily-summary-card severity-${item.severity}">
+                            <div class="daily-summary-card-body">
+                                <span class="daily-summary-tag">${categoryTag(item.category)} · Day ${item.day}</span>
+                                <h4>${item.title}</h4>
+                                ${item.detail ? `<p>${item.detail}</p>` : ''}
+                            </div>
+                            <div class="daily-summary-card-action">${renderAction(item)}</div>
+                        </article>
+                    `).join('')}
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+
+        function closeDailySummaryModal() {
+            const modal = document.getElementById('daily-summary-modal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function openTroubleshootFromSummary(instId) {
+            closeDailySummaryModal();
+            openInstrumentDetail(instId, true);
+        }
+
+        function openCompetencyFromSummary(personnelId, catalogId) {
+            closeDailySummaryModal();
+            openCompetencyModal(personnelId, catalogId || null);
+        }
 
         let ownedInstruments = []; let instrumentIdCounter = 0; let activeInstrument = null; let ghostElement = null; let isArrangeMode = false; let movingInstrumentId = null; let activeShopSegment = 'instruments';
         let verifyingInstrumentId = null; let activeStudyKey = null; let precisionRunCounter = 0; let accuracyRunCounter = 0; let referenceRunCounter = 0;
@@ -325,6 +475,8 @@
             currentBudget = gameConfig.startingBudget;
             cumulativeSendOutCount = 0;
             cumulativeSendOutCost = 0;
+            pendingTurnEvents = [];
+            highlightQcOnDetailId = null;
             Object.assign(complianceState, {
                 certificate: null,
                 certificationPath: null,
@@ -457,6 +609,7 @@
                 inst.maintenanceLog ||= [];
                 inst.nextMaintenanceDay ??= currentDay + 30;
                 inst.qcEnrolled ??= ['Verified', 'Pass'].includes(inst.qc);
+                inst.activeQcIssue ??= null;
                 inst.ptEnrolled ??= legacyPtEnrollment;
                 inst.ptEnrollmentDay ??= inst.ptEnrolled ? currentDay : null;
                 inst.lisMapping ||= { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' };
@@ -551,13 +704,15 @@
         function getDailyPersonnelPayroll() {
             return Math.round(personnel.reduce((total, member) => total + Math.round((Number(member.salary) || 0) * 100) / 100, 0) * 100) / 100;
         }
-        function openInstrumentDetail(instId) {
+        function openInstrumentDetail(instId, highlightQc = false) {
             const inst = ownedInstruments.find(item => item.id === instId);
             const catalogData = getCatalogItem(inst?.catalogId);
             if (!inst || !catalogData) return;
             activeInstrumentDetailId = instId;
+            highlightQcOnDetailId = highlightQc ? instId : null;
             inst.maintenanceLog ||= [];
             const waived = Boolean(catalogData.waived);
+            const hasQcIssue = Boolean(inst.activeQcIssue && !inst.activeQcIssue.resolved);
             const rentalTag = inst.acquisitionType === 'reagent_rental' ? ' · Reagent Rental' : '';
             document.getElementById('instrument-detail-title').textContent = inst.name;
             document.getElementById('instrument-detail-model').textContent = `${catalogData.tierLabel || catalogData.abv} · Max ${catalogData.machineCapacity}/day${rentalTag}`;
@@ -570,6 +725,7 @@
             onlineToggle.setAttribute('aria-checked', String(inst.status === 'Online'));
             onlineToggle.disabled = inst.status !== 'Online' && !assignedWorker;
             const readinessWarnings = [];
+            if (hasQcIssue) readinessWarnings.push(`ACTIVE QC FAILURE (${inst.activeQcIssue.ruleLabel} on ${inst.activeQcIssue.analyteLabel}): Click the highlighted Quality Control card below to inspect the graph and troubleshoot.`);
             if (!complianceState.certificate) readinessWarnings.push('File CMS-116 in Compliance to obtain a CLIA certificate before billing patient tests.');
             if (!waived) {
                 if (!inst.qcEnrolled) readinessWarnings.push('QC is not performing.');
@@ -588,13 +744,19 @@
             warningBox.textContent = readinessWarnings.length ? `Readiness notice: ${readinessWarnings.join(' ')}` : '';
             const workerThroughput = assignedWorker ? (catalogData.staffThroughput?.[assignedWorker.roleId] || 0) : 0;
             const effectiveThroughput = assignedWorker ? Math.min(catalogData.machineCapacity, workerThroughput) : 0;
+            const qcCardClass = hasQcIssue
+                ? `action-qc-alert${highlightQc ? ' qc-troubleshoot-highlight' : ''}`
+                : (inst.qcEnrolled ? 'action-active' : 'action-inactive');
+            const qcCardTitle = hasQcIssue
+                ? `QC FAILED (${inst.activeQcIssue.ruleLabel}) · Troubleshoot`
+                : (inst.qcEnrolled ? 'Performing' : 'Not Performing');
             document.getElementById('instrument-detail-actions').innerHTML = waived
                 ? `
                     <button class="instrument-action-card action-active" disabled><span class="instrument-action-label">CLIA Classification</span><strong>Waived (IFU Checks)</strong></button>
                     <button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openSendOutsModal()"><span class="instrument-action-label">Daily Throughput</span><strong>${effectiveThroughput} / ${catalogData.machineCapacity} CBCs/day</strong></button>
                     ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openCompetencyModal('${assignedWorker.id}', '${inst.catalogId}')"><span class="instrument-action-label">Assigned Staff</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLA+)</strong></button>'}`
                 : `
-                    <button class="instrument-action-card ${inst.qcEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handleQcButtonClick('${inst.id}')"><span class="instrument-action-label">Quality Control</span><strong>${inst.qcEnrolled ? 'Performing' : 'Not Performing'}</strong></button>
+                    <button class="instrument-action-card ${qcCardClass}" onclick="closeInstrumentDetail(); handleQcButtonClick('${inst.id}')"><span class="instrument-action-label">Quality Control</span><strong>${qcCardTitle}</strong></button>
                     <button class="instrument-action-card ${inst.ptEnrolled ? 'action-active' : 'action-inactive'}" onclick="closeInstrumentDetail(); handlePtButtonClick('${inst.id}')"><span class="instrument-action-label">Proficiency Testing</span><strong>${inst.ptEnrolled ? 'PT Enrolled' : 'PT Not Enrolled'}</strong></button>
                     ${assignedWorker ? `<button class="instrument-action-card action-active" onclick="closeInstrumentDetail(); openCompetencyModal('${assignedWorker.id}', '${inst.catalogId}')"><span class="instrument-action-label">Assigned (${effectiveThroughput}/day)</span><strong>${assignedWorker.title}</strong></button>` : '<button class="instrument-action-card action-inactive" onclick="closeInstrumentDetail(); openPersonnelModal()"><span class="instrument-action-label">Assigned Personnel</span><strong>Unoccupied (MLT+)</strong></button>'}`;
             const lastMaintenance = inst.maintenanceLog.length ? inst.maintenanceLog[inst.maintenanceLog.length - 1] : null;
@@ -612,11 +774,13 @@
         function discardInstrument() {
             const inst = ownedInstruments.find(item => item.id === activeInstrumentDetailId);
             if (!inst || !window.confirm(`Discard ${inst.name}? This will permanently remove it from the lab.`)) return;
+            const discardedName = inst.name;
             personnel.forEach(member => {
                 if (member.assignedInstrumentId === inst.id) member.assignedInstrumentId = null;
             });
             ownedInstruments = ownedInstruments.filter(item => item.id !== inst.id);
             renumberOwnedInstruments();
+            recordTurnEvent({ category: 'event', severity: 'info', title: `Analyzer Discarded: ${discardedName}`, detail: `${discardedName} was permanently removed from the laboratory floor.` });
             complianceState.ptEnrollment = ownedInstruments.length > 0 && ownedInstruments.every(item => item.ptEnrolled);
             closeInstrumentDetail();
             renderOwnedInstrumentSprites();
@@ -662,6 +826,7 @@
                 inst.maintenanceLog.push({ day: currentDay, label: 'Monthly preventive maintenance' });
                 inst.lastMaintenanceDay = currentDay;
                 inst.nextMaintenanceDay += 30;
+                recordTurnEvent({ category: 'event', severity: 'info', title: `Monthly Maintenance Completed: ${inst.name}`, detail: `Scheduled 30-day preventive maintenance was documented for ${inst.name}.` });
             });
         }
 
@@ -697,6 +862,14 @@
             workstationState.className = `instrument-workstation-status ${inst.status === 'Online' ? 'online' : 'offline'}`;
             workstationState.textContent = inst.status === 'Online' ? 'Online' : 'Offline';
             sprite.appendChild(workstationState);
+            sprite.querySelector('.instrument-qc-alert-pip')?.remove();
+            if (inst.activeQcIssue && !inst.activeQcIssue.resolved) {
+                const pip = document.createElement('span');
+                pip.className = 'instrument-qc-alert-pip';
+                pip.textContent = '! QC';
+                pip.title = `Failed QC (${inst.activeQcIssue.ruleLabel}) — Click analyzer to troubleshoot`;
+                sprite.appendChild(pip);
+            }
         }
         function updateInstrumentFloorStatus(inst) {
             const badge = document.getElementById(inst.id)?.querySelector('.instrument-workstation-status');
@@ -916,10 +1089,15 @@
                 complianceState.inspectionTimer--;
                 if (complianceState.inspectionTimer <= 0) runInspection();
             }
-            updateQCDataOnDayAdvance(); updateUI();
+            updateQCDataOnDayAdvance();
+            collectCompetencyNotifications();
+            updateUI();
             if (activeInstrumentDetailId && document.getElementById('instrument-detail-modal').style.display === 'flex') openInstrumentDetail(activeInstrumentDetailId);
             if (document.getElementById('clinical-services-modal')?.style.display === 'flex') renderClinicalServicesModal();
             if (document.getElementById('sendouts-modal')?.style.display === 'flex') renderSendOutsModal();
+            if (!isMultiDayAdvancing && complianceState.capInspectionStatus !== 'results-ready' && pendingTurnEvents.length > 0) {
+                showDailyNotificationSummary();
+            }
         }
         function advanceMultipleDays() {
             advanceDaysInput.value = '7';
@@ -934,7 +1112,18 @@
             if (!Number.isInteger(requestedDays) || requestedDays < 1) return;
             const daysToAdvance = Math.min(requestedDays, 3650);
             closeAdvanceDaysModal();
-            for (let day = 0; day < daysToAdvance; day++) advanceShift();
+            const startDay = currentDay + 1;
+            isMultiDayAdvancing = true;
+            for (let day = 0; day < daysToAdvance; day++) {
+                advanceShift();
+                const hasCriticalStop = complianceState.capInspectionStatus === 'results-ready' ||
+                    pendingTurnEvents.some(e => e.category === 'qc' && e.severity === 'critical');
+                if (hasCriticalStop) break;
+            }
+            isMultiDayAdvancing = false;
+            if (complianceState.capInspectionStatus !== 'results-ready' && pendingTurnEvents.length > 0) {
+                showDailyNotificationSummary(startDay);
+            }
         }
         function updateUI() {
             dayDisplay.textContent = currentDay;
@@ -947,6 +1136,7 @@
             if (shopModal.style.display === "flex") { renderShopSegment(); }
             if (complianceModal.style.display === 'flex') renderComplianceModal();
             updateCertificateFrame();
+            updatePersonnelAlertBadge();
             scheduleGameSave();
         }
 
@@ -1154,6 +1344,7 @@
             inst.ptEnrolled = true;
             inst.ptEnrollmentDay = currentDay;
             complianceState.ptEnrollment = ownedInstruments.filter(i => !isWaivedInstrument(i)).every(item => item.ptEnrolled);
+            recordTurnEvent({ category: 'event', severity: 'info', title: `PT Enrolled: ${inst.name}`, detail: `${inst.name} was enrolled in annual external proficiency testing ($2,500).` });
             updateUI(); renderShopSegment(); renderComplianceModal();
         }
         function purchaseQcService(instId) {
@@ -1162,6 +1353,7 @@
             currentBudget -= 1500;
             inst.qcEnrolled = true;
             inst.qcEnrollmentDay = currentDay;
+            recordTurnEvent({ category: 'event', severity: 'info', title: `QC Activated: ${inst.name}`, detail: `Daily quality-control monitoring started for ${inst.name} ($1,500).` });
             updateUI();
             renderShopSegment();
             if (rosterModal.style.display === 'flex') populateRoster();
@@ -1213,10 +1405,19 @@
                 const uniqueId = 'inst_' + instrumentIdCounter++; const perm = document.createElement('div'); perm.id = uniqueId; perm.className = 'instrument-sprite'; perm.style.backgroundColor = activeInstrument.color; perm.style.width = activeInstrument.w + 'px'; perm.style.height = activeInstrument.h + 'px'; perm.style.left = x + 'px'; perm.style.top = y + 'px'; perm.innerHTML = activeInstrument.icon ? activeInstrument.icon : activeInstrument.abv;
                 perm.onclick = (event) => handleInstrumentClick(event, uniqueId); labFloor.appendChild(perm);
                 const isWaived = Boolean(activeInstrument.waived);
-                const newInstrument = { id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, acquisitionType: pendingAcquisitionType || 'purchase', position: { x, y }, status: 'Offline', qc: isWaived ? 'Waived' : 'Not Verified', qcEnrolled: false, pt: isWaived ? 'Waived' : 'Not Verified', ptEnrolled: false, verification: isWaived ? 'Waived' : 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, staffAssignmentId: null, sopSigned: false, sopSignedDay: null, maintenanceLog: [], nextMaintenanceDay: currentDay + 30, lisMapping: { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' }, studies: Object.fromEntries(requiredVerificationStudies.map(key => [key, 'Not Started'])) };
+                const acqType = pendingAcquisitionType || 'purchase';
+                const newInstrument = { id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, acquisitionType: acqType, position: { x, y }, status: 'Offline', qc: isWaived ? 'Waived' : 'Not Verified', qcEnrolled: false, activeQcIssue: null, pt: isWaived ? 'Waived' : 'Not Verified', ptEnrolled: false, verification: isWaived ? 'Waived' : 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, staffAssignmentId: null, sopSigned: false, sopSignedDay: null, maintenanceLog: [], nextMaintenanceDay: currentDay + 30, lisMapping: { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' }, studies: Object.fromEntries(requiredVerificationStudies.map(key => [key, 'Not Started'])) };
                 pendingAcquisitionType = 'purchase';
                 ownedInstruments.push(newInstrument);
                 renumberOwnedInstruments();
+                recordTurnEvent({
+                    category: 'event',
+                    severity: 'info',
+                    title: `${acqType === 'reagent_rental' ? 'Analyzer Acquired (Reagent Rental)' : 'Analyzer Purchased'}: ${newInstrument.name}`,
+                    detail: acqType === 'reagent_rental'
+                        ? `Placed ${newInstrument.name} on the lab floor under a $0-upfront reagent rental agreement.`
+                        : `Purchased and placed ${newInstrument.name} on the lab floor ($${activeInstrument.price.toLocaleString()}).`
+                });
                 perm.title = newInstrument.name;
                 renderInstrumentAssignmentSlot(newInstrument, perm);
                 renderPersonnelFloorDock();
@@ -1359,6 +1560,7 @@
                 complianceState.cliaId ||= generateCliaId();
                 complianceState.inspectionTimer = 730;
                 complianceState.certificate = { title: 'Certificate of Waiver', grade: 'waiver', issuedDay: currentDay, expiresDay: currentDay + 730 };
+                recordTurnEvent({ category: 'event', severity: 'info', title: 'CLIA Certificate of Waiver Issued', detail: `Form CMS-116 approved ($${gameConfig.waiverFee}). CLIA ID ${complianceState.cliaId} is now active for waived POC testing.` });
                 closeComplianceModal(); updateUI();
                 return;
             }
@@ -1382,6 +1584,7 @@
             complianceState.capReinspectionScheduledDay = null;
             complianceState.capReinspectionWindowDaysRemaining = null;
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
+            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Registration Issued (${complexity} complexity)`, detail: `Form CMS-116 approved for ${certificationPath.toUpperCase()} pathway. CLIA ID: ${complianceState.cliaId}.` });
             closeComplianceModal(); updateUI();
         }
         function openComplexityUpgradeForm() {
@@ -1413,6 +1616,7 @@
             complianceState.inspectionTimer = 90;
             complianceState.capApplicationDeadlineDay = certificationPath === 'cap' ? currentDay + 330 : null;
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
+            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Certificate Upgraded (${complexity} complexity)`, detail: `Upgraded from Certificate of Waiver to ${complexity} complexity under the ${certificationPath.toUpperCase()} pathway.` });
             renderComplianceModal();
             updateUI();
         }
@@ -1429,6 +1633,7 @@
             currentBudget -= gameConfig.highComplexityUpgradeFee;
             complianceState.complexity = 'high';
             complianceState.manualDiffEnabled = true;
+            recordTurnEvent({ category: 'event', severity: 'info', title: 'Upgraded to High Complexity (Manual Diffs Enabled)', detail: 'In-house microscopic manual differentials are now active, reducing abnormal send-outs to 1–2%.' });
             renderComplianceModal();
             updateUI();
         }
@@ -1451,8 +1656,8 @@
                 }
             });
             activeAnalyzers.forEach(inst => {
-                if (getQcMonthStatus(inst, getCurrentQcMonthKey()) === 'Out of Control' && inst.qc !== 'Verified' && inst.qc !== 'Pass') {
-                    findings.push({ id: `qc-${inst.id}`, text: `${inst.name} has an out-of-control QC period without documented corrective action.`, fine: fee(7500), nonMonetary: isCap, action: 'QC review and corrective-action documentation required.' });
+                if ((inst.activeQcIssue && !inst.activeQcIssue.resolved) || (getQcMonthStatus(inst, getCurrentQcMonthKey()) === 'Out of Control' && inst.qc !== 'Verified' && inst.qc !== 'Pass')) {
+                    findings.push({ id: `qc-${inst.id}`, text: `${inst.name} has an unresolved out-of-control QC failure without documented corrective action.`, fine: fee(7500), nonMonetary: isCap, action: 'QC review and corrective-action documentation required.' });
                 }
             });
             activeAnalyzers.forEach(inst => {
@@ -1523,6 +1728,7 @@
             complianceState.capReinspectionWindowStartDay = null;
             complianceState.capReinspectionScheduledDay = null;
             complianceState.capReinspectionWindowDaysRemaining = null;
+            recordTurnEvent({ category: 'event', severity: 'info', title: `CAP Application Submitted (${complianceState.capNumber})`, detail: `Initial CAP accreditation inspection scheduled for Day ${complianceState.capInspectionScheduledDay}.` });
             renderComplianceModal();
             updateUI();
         }
@@ -1724,6 +1930,7 @@
                 delegatedSupervisor: false,
                 delegatedDay: null
             });
+            recordTurnEvent({ category: 'event', severity: 'info', title: `Staff Hired: ${role.title}`, detail: `Onboarded ${role.title} ($${fee.toLocaleString()} upfront · $${role.salary.toFixed(2)}/day).` });
             renderPersonnelFloorDock();
             renderPersonnelModal();
             updateUI();
@@ -1816,6 +2023,7 @@
 
             if (mode === 'training') {
                 member.training[cat.id] = { trainedDay: currentDay, signedBy: signerLabel };
+                recordTurnEvent({ category: 'event', severity: 'info', title: `Initial Training Signed: ${member.title}`, detail: `${cat.name} initial training signed off by ${signerLabel}.` });
             } else {
                 const checks = Array.from(document.querySelectorAll('.competency-element-check'));
                 if (!checks.length || !checks.every(cb => cb.checked)) {
@@ -1831,7 +2039,9 @@
                     signedBy: signerLabel,
                     elementsVerified: 6
                 });
+                recordTurnEvent({ category: 'event', severity: 'info', title: `${comp.nextLabel || 'Annual'} Competency Completed: ${member.title}`, detail: `All 6 CLIA competency elements on ${cat.name} verified by ${signerLabel}.` });
             }
+            updatePersonnelAlertBadge();
             renderCompetencyModal();
             if (document.getElementById('personnel-modal')?.style.display === 'flex') renderPersonnelModal();
             if (activeInstrumentDetailId && document.getElementById('instrument-detail-modal')?.style.display === 'flex') openInstrumentDetail(activeInstrumentDetailId);
@@ -1992,6 +2202,7 @@
             if (!inst || inst.sopSigned) return;
             inst.sopSigned = true;
             inst.sopSignedDay = currentDay;
+            recordTurnEvent({ category: 'event', severity: 'info', title: `SOP Signed: ${inst.name}`, detail: `Medical Director authorized the Standard Operating Procedure for ${inst.name}.` });
             updateSopSignOffUI(inst);
             if (rosterModal.style.display === 'flex') populateRoster();
             scheduleGameSave();
@@ -2068,6 +2279,7 @@
             if (!inst || !inst.lisMapping.rows.length || inst.lisMapping.errors.length) return;
             inst.lisMapping.signed = true;
             inst.lisMapping.signedDay = currentDay;
+            recordTurnEvent({ category: 'event', severity: 'info', title: `LIS Mapping Verified: ${inst.name}`, detail: `EHR/LIS 5-message result transmission verified and signed off for ${inst.name}.` });
             renderLisModal(inst);
             populateRoster();
             scheduleGameSave();
@@ -3009,6 +3221,332 @@
             openShop();
             openShopSegment('compliance');
         }
+        const QC_FAILURE_SCENARIOS = [
+            {
+                rule: '1_3s',
+                ruleLabel: '1₃ₛ Violation',
+                errorType: 'random',
+                title: 'Extreme Outlier (> 3 SD)',
+                description: 'Today’s control run spiked more than 3 standard deviations above the mean — classic random error (e.g., micro-bubble in sample probe or transient aspiration glitch).',
+                hint: 'Random outliers often resolve on a repeat QC run, or via probe maintenance / fresh control vial.',
+                offsets: [-0.3, 0.4, -0.5, 0.2, 0.6, -0.4, 0.1, -0.2, 0.5, -0.1, 0.3, 3.4],
+                violatingIndices: [11]
+            },
+            {
+                rule: '2_2s',
+                ruleLabel: '2₂ₛ Violation',
+                errorType: 'systematic',
+                title: 'Consecutive > 2 SD Shift',
+                description: 'Two consecutive control values exceeded +2 SD on the same side of the mean — classic systematic shift (calibration bias or reagent lot shift).',
+                hint: 'Systematic shifts rarely self-correct by simply re-running QC; recalibrating or replacing the reagent/control lot addresses the root cause.',
+                offsets: [0.2, -0.3, 0.4, 0.1, -0.2, 0.3, 0.5, 0.8, 1.1, 1.4, 2.3, 2.5],
+                violatingIndices: [10, 11]
+            },
+            {
+                rule: 'R_4s',
+                ruleLabel: 'R₄ₛ Violation',
+                errorType: 'mechanical',
+                title: 'Excessive Dispersion (> 4 SD Swing)',
+                description: 'Consecutive control measurements swung from -2.2 SD to +2.3 SD (4.5 SD range) — classic random precision failure caused by dirty aperture, worn tubing, or fluidics instability.',
+                hint: 'Precision/mechanical scatter requires unscheduled instrument maintenance (or field service) rather than calibration alone.',
+                offsets: [0.1, -0.4, 0.5, -0.3, 0.2, 0.6, -0.7, 0.8, -1.1, 1.3, -2.2, 2.3],
+                violatingIndices: [10, 11]
+            },
+            {
+                rule: '4_1s',
+                ruleLabel: '4₁ₛ Violation',
+                errorType: 'systematic',
+                title: 'Four Consecutive Runs > +1 SD',
+                description: 'Four consecutive control points landed above +1 SD — emerging systematic bias (reagent degradation, evaporating open control vial, or drifting calibration).',
+                hint: 'Recalibrating or loading a fresh reagent & control lot restores accuracy; re-running the same setup will likely repeat.',
+                offsets: [-0.2, 0.3, -0.1, 0.4, -0.3, 0.2, 0.6, 0.9, 1.3, 1.5, 1.7, 1.9],
+                violatingIndices: [8, 9, 10, 11]
+            },
+            {
+                rule: '10x',
+                ruleLabel: '10ₓ Trend / Drift',
+                errorType: 'systematic',
+                title: 'Calibration Drift (10 Points Above Mean)',
+                description: 'Ten consecutive control values plotted on the same side of the mean with an upward drift — classic calibration drift.',
+                hint: 'Recalibrate the analyzer to re-center the curve; re-running QC without intervention will continue drifting.',
+                offsets: [-0.4, -0.2, 0.3, 0.4, 0.6, 0.7, 0.9, 1.0, 1.2, 1.4, 1.7, 2.1],
+                violatingIndices: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+            }
+        ];
+
+        function buildQcTroubleshootChartSvg(issue) {
+            const width = 760;
+            const height = 280;
+            const margin = { top: 22, right: 64, bottom: 34, left: 60 };
+            const plotW = width - margin.left - margin.right;
+            const plotH = height - margin.top - margin.bottom;
+            const minVal = issue.target - (3.8 * issue.sd);
+            const maxVal = issue.target + (3.8 * issue.sd);
+            const yFor = val => margin.top + plotH - (((val - minVal) / (maxVal - minVal || 1)) * plotH);
+            const xFor = idx => margin.left + (idx / Math.max(issue.points.length - 1, 1)) * plotW;
+
+            const upper2Y = yFor(issue.target + 2 * issue.sd);
+            const upper3Y = yFor(issue.target + 3 * issue.sd);
+            const lower2Y = yFor(issue.target - 2 * issue.sd);
+            const lower3Y = yFor(issue.target - 3 * issue.sd);
+
+            const sdLines = [-3, -2, -1, 0, 1, 2, 3].map(offset => {
+                const v = issue.target + offset * issue.sd;
+                const y = yFor(v);
+                const stroke = offset === 0 ? '#f8fafc' : Math.abs(offset) === 3 ? '#f87171' : Math.abs(offset) === 2 ? '#fbbf24' : 'rgba(148,163,184,0.35)';
+                return `
+                    <line x1="${margin.left}" y1="${y}" x2="${width - margin.right}" y2="${y}" stroke="${stroke}" stroke-dasharray="${offset === 0 ? '' : '5 5'}" stroke-width="${offset === 0 ? 1.5 : 1}" />
+                    <text x="${width - margin.right + 6}" y="${y + 3}" fill="${stroke}" font-size="10" font-weight="${offset === 0 ? '700' : '400'}">${offset === 0 ? 'Mean' : `${offset > 0 ? '+' : ''}${offset}SD`}</text>
+                    <text x="${margin.left - 8}" y="${y + 3}" fill="#94a3b8" font-size="9" text-anchor="end">${v.toFixed(issue.digits)}</text>
+                `;
+            }).join('');
+
+            const pathD = issue.points.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i).toFixed(1)} ${yFor(pt.value).toFixed(1)}`).join(' ');
+            const violatingSet = new Set(issue.violatingIndices || []);
+            const firstViolIdx = Math.min(...(issue.violatingIndices || [issue.points.length - 1]));
+            const lastViolIdx = Math.max(...(issue.violatingIndices || [issue.points.length - 1]));
+            const zoneX = Math.max(margin.left, xFor(firstViolIdx) - 16);
+            const zoneW = Math.min(width - margin.right - zoneX, (xFor(lastViolIdx) - zoneX) + 18);
+
+            const dots = issue.points.map((pt, idx) => {
+                const cx = xFor(idx);
+                const cy = yFor(pt.value);
+                const bad = violatingSet.has(idx);
+                return `
+                    ${bad ? `<circle cx="${cx}" cy="${cy}" r="10" fill="rgba(248,113,113,0.25)" stroke="#f87171" stroke-width="1.5"/>` : ''}
+                    <circle cx="${cx}" cy="${cy}" r="${bad ? 5.5 : 4.2}" fill="${bad ? '#ef4444' : '#4ade80'}" stroke="#f8fafc" stroke-width="1.3" />
+                    <text x="${cx}" y="${height - 10}" fill="${bad ? '#fca5a5' : '#94a3b8'}" font-size="9" font-weight="${bad ? '700' : '400'}" text-anchor="middle">${pt.label}</text>
+                `;
+            }).join('');
+
+            return `
+                <svg viewBox="0 0 ${width} ${height}" class="qc-troubleshoot-svg" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="0" y="0" width="${width}" height="${height}" rx="8" fill="#0b1220"/>
+                    <rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${Math.max(0, upper2Y - margin.top)}" fill="rgba(248,113,113,0.1)"/>
+                    <rect x="${margin.left}" y="${lower2Y}" width="${plotW}" height="${Math.max(0, (margin.top + plotH) - lower2Y)}" fill="rgba(248,113,113,0.1)"/>
+                    <rect x="${zoneX}" y="${margin.top}" width="${Math.max(26, zoneW)}" height="${plotH}" rx="4" fill="rgba(248,113,113,0.12)" stroke="rgba(248,113,113,0.55)" stroke-dasharray="4 3"/>
+                    <text x="${zoneX + Math.max(26, zoneW) / 2}" y="${margin.top + 13}" fill="#fca5a5" font-size="9.5" font-weight="800" text-anchor="middle">PROBLEM AREA (${issue.ruleLabel})</text>
+                    ${sdLines}
+                    <path d="${pathD}" fill="none" stroke="#38bdf8" stroke-width="2" />
+                    ${dots}
+                </svg>
+            `;
+        }
+
+        function renderQcTroubleshootView(instData, feedback = null) {
+            const issue = instData.activeQcIssue;
+            if (!issue) {
+                openQcArchiveModal(instData.id);
+                return;
+            }
+            qcModalTitle.textContent = `${instData.name} — QC Failure Troubleshooting`;
+            const feedbackBanner = feedback
+                ? `<div class="qc-troubleshoot-feedback ${feedback.resolved ? 'resolved' : 'pending'}"><strong>${feedback.heading}</strong><p>${feedback.message}</p></div>`
+                : '';
+
+            qcModalContent.innerHTML = `
+                <div class="qc-troubleshoot-banner">
+                    <div>
+                        <span class="cap-form-kicker" style="color:#fca5a5;">Out-of-Control QC · Detected Day ${issue.day}</span>
+                        <h3>${issue.analyteLabel} — ${issue.ruleLabel}: ${issue.title}</h3>
+                        <p class="devtools-note">${issue.description}</p>
+                        <p class="qc-troubleshoot-hint"><strong>Clinical clue:</strong> ${issue.hint}</p>
+                    </div>
+                    <button type="button" class="quiz-back-btn" onclick="openQcArchiveModal('${instData.id}')">Full Monthly Archive</button>
+                </div>
+                ${feedbackBanner}
+                <div class="qc-troubleshoot-graph-wrap">
+                    ${buildQcTroubleshootChartSvg(issue)}
+                </div>
+                ${!issue.resolved ? `
+                    <div class="qc-troubleshoot-options">
+                        <h3>Director Decision — Choose Corrective Action</h3>
+                        <div class="qc-decision-grid">
+                            <button type="button" class="qc-decision-card" onclick="applyQcTroubleshootingAction('${instData.id}', 'rerun')">
+                                <span class="qc-decision-cost">$0 · Check Next Day</span>
+                                <strong>Re-run QC &amp; Monitor Tomorrow</strong>
+                                <small>Best for isolated random outliers (e.g., air bubble). If the error is systematic or mechanical, QC will fail again tomorrow.</small>
+                            </button>
+                            <button type="button" class="qc-decision-card" onclick="applyQcTroubleshootingAction('${instData.id}', 'calibrate')">
+                                <span class="qc-decision-cost">$350 · Calibrator Pack</span>
+                                <strong>Recalibrate Analyzer</strong>
+                                <small>Corrects calibration drift and systematic bias (2₂ₛ, 4₁ₛ, 10ₓ) and runs immediate post-calibration QC.</small>
+                            </button>
+                            <button type="button" class="qc-decision-card" onclick="applyQcTroubleshootingAction('${instData.id}', 'maintenance')">
+                                <span class="qc-decision-cost">$500 · Maintenance Kit</span>
+                                <strong>Perform Machine Maintenance</strong>
+                                <small>Cleans probes, aperture, and fluidics; logs unscheduled maintenance and resolves precision/mechanical errors (R₄ₛ, 1₃ₛ).</small>
+                            </button>
+                            <button type="button" class="qc-decision-card" onclick="applyQcTroubleshootingAction('${instData.id}', 'reagent')">
+                                <span class="qc-decision-cost">$450 · Fresh Reagents &amp; Controls</span>
+                                <strong>Replace Reagent &amp; Control Lot</strong>
+                                <small>Eliminates degraded reagents or evaporated control vials causing shifts (2₂ₛ, 4₁ₛ, 1₃ₛ).</small>
+                            </button>
+                            <button type="button" class="qc-decision-card qc-decision-service" onclick="applyQcTroubleshootingAction('${instData.id}', 'service')">
+                                <span class="qc-decision-cost">$1,200 · Field Service</span>
+                                <strong>Hold Testing &amp; Call Field Service</strong>
+                                <small>Takes analyzer offline for comprehensive vendor engineer repair — guaranteed resolution for any persistent QC failure.</small>
+                            </button>
+                        </div>
+                    </div>
+                ` : `
+                    <div class="cap-form-actions">
+                        <button type="button" class="compliance-action" onclick="document.getElementById('qc-modal').style.display='none'">Return to Lab</button>
+                    </div>
+                `}
+            `;
+            qcModal.style.display = 'flex';
+        }
+
+        function resolveActiveQcIssue(instData, note) {
+            const issue = instData.activeQcIssue;
+            if (!issue) return;
+            issue.resolved = true;
+            issue.rerunPending = false;
+            issue.resolutionNote = note;
+            instData.qc = 'Pass';
+            // Append an in-control verification QC point to the graph & history
+            const recoveredVal = Number((issue.target + ((Math.random() - 0.5) * issue.sd * 0.6)).toFixed(issue.digits));
+            issue.points.push({ label: 'Post-Fix', value: recoveredVal });
+            ensureQcHistory(instData);
+            const qcDate = getQcDateFromDay(currentDay);
+            instData.qcHistory[issue.analyteKey]?.push({
+                day: qcDate.dayOfMonth,
+                date: new Date(qcDate.year, qcDate.monthIndex, qcDate.dayOfMonth).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                monthKey: qcDate.monthKey,
+                value: recoveredVal
+            });
+            // Clear active issue object after showing resolved screen (keep resolved state until modal closes)
+            setTimeout(() => {
+                if (instData.activeQcIssue?.resolved) instData.activeQcIssue = null;
+                renderOwnedInstrumentSprites();
+                if (rosterModal.style.display === 'flex') populateRoster();
+                updateUI();
+            }, 0);
+        }
+
+        function applyQcTroubleshootingAction(instId, action) {
+            const instData = ownedInstruments.find(i => i.id === instId);
+            const issue = instData?.activeQcIssue;
+            if (!instData || !issue || issue.resolved) return;
+
+            if (action === 'rerun') {
+                issue.rerunPending = true;
+                recordTurnEvent({
+                    category: 'event',
+                    severity: 'info',
+                    title: `QC Re-run Scheduled: ${instData.name}`,
+                    detail: `Director elected to re-run ${issue.analyteLabel} QC and evaluate tomorrow's control run.`
+                });
+                renderQcTroubleshootView(instData, {
+                    resolved: false,
+                    heading: 'Re-run Scheduled for Next Day',
+                    message: issue.errorType === 'random'
+                        ? `You chose to repeat QC and monitor tomorrow. Because ${issue.ruleLabel} is often a random error, tomorrow's run has a strong chance of clearing cleanly.`
+                        : `You chose to repeat QC and monitor tomorrow. Note: ${issue.ruleLabel} typically reflects a ${issue.errorType} issue — if it does not clear tomorrow, you will be alerted again to intervene.`
+                });
+                updateUI();
+                return;
+            }
+
+            const costs = { calibrate: 350, maintenance: 500, reagent: 450, service: 1200 };
+            const cost = costs[action] || 0;
+            if (currentBudget < cost) {
+                alert(`Insufficient funds ($${cost.toLocaleString()} required).`);
+                return;
+            }
+            currentBudget -= cost;
+
+            if (action === 'calibrate') {
+                if (issue.errorType === 'systematic') {
+                    resolveActiveQcIssue(instData, 'Recalibrated analyzer');
+                    recordTurnEvent({ category: 'event', severity: 'info', title: `QC Resolved by Recalibration: ${instData.name}`, detail: `Recalibration ($350) corrected the ${issue.ruleLabel} on ${issue.analyteLabel}. Post-calibration QC passed within ±1 SD.` });
+                    renderQcTroubleshootView(instData, {
+                        resolved: true,
+                        heading: 'QC Resolved — Calibration Restored Accuracy!',
+                        message: `Recalibrating the analyzer ($350) corrected the ${issue.ruleLabel} systematic bias on ${issue.analyteLabel}. Post-calibration QC returned safely within ±1 SD.`
+                    });
+                } else {
+                    renderQcTroubleshootView(instData, {
+                        resolved: false,
+                        heading: 'Calibration Alone Did Not Clear the Error',
+                        message: `Post-calibration QC on ${issue.analyteLabel} is still unstable because ${issue.ruleLabel} reflects a ${issue.errorType} issue rather than calibration drift. Try performing machine maintenance or replacing reagents/controls.`
+                    });
+                }
+                updateUI();
+                return;
+            }
+
+            if (action === 'maintenance') {
+                instData.maintenanceLog ||= [];
+                instData.maintenanceLog.push({ day: currentDay, label: `Unscheduled QC maintenance (${issue.ruleLabel})` });
+                instData.lastMaintenanceDay = currentDay;
+                if (issue.errorType === 'mechanical' || issue.errorType === 'random') {
+                    resolveActiveQcIssue(instData, 'Performed unscheduled maintenance');
+                    recordTurnEvent({ category: 'event', severity: 'info', title: `QC Resolved by Maintenance: ${instData.name}`, detail: `Unscheduled maintenance ($500) cleared the ${issue.ruleLabel} on ${issue.analyteLabel} and was logged in Maintenance History.` });
+                    renderQcTroubleshootView(instData, {
+                        resolved: true,
+                        heading: 'QC Resolved — Maintenance Cleared Fluidics & Aperture!',
+                        message: `Cleaning the sample probe and aperture ($500) eliminated the ${issue.ruleLabel} on ${issue.analyteLabel} and was logged in Maintenance History. Follow-up QC passed within ±1 SD.`
+                    });
+                } else {
+                    renderQcTroubleshootView(instData, {
+                        resolved: false,
+                        heading: 'Maintenance Logged, But Bias Persists',
+                        message: `Maintenance ($500) was documented, but ${issue.ruleLabel} is a systematic shift/drift. Recalibrate the analyzer or replace the reagent & control lot to re-center ${issue.analyteLabel}.`
+                    });
+                }
+                updateUI();
+                return;
+            }
+
+            if (action === 'reagent') {
+                if (issue.errorType === 'systematic' || issue.errorType === 'random') {
+                    resolveActiveQcIssue(instData, 'Replaced reagent & control lot');
+                    recordTurnEvent({ category: 'event', severity: 'info', title: `QC Resolved with Fresh Reagents: ${instData.name}`, detail: `Loading a new reagent & control lot ($450) resolved ${issue.ruleLabel} on ${issue.analyteLabel}.` });
+                    renderQcTroubleshootView(instData, {
+                        resolved: true,
+                        heading: 'QC Resolved — Fresh Reagent & Control Lot Passed!',
+                        message: `Loading fresh reagents and freshly reconstituted controls ($450) resolved the ${issue.ruleLabel} on ${issue.analyteLabel}. Repeat QC is back in control.`
+                    });
+                } else {
+                    renderQcTroubleshootView(instData, {
+                        resolved: false,
+                        heading: 'Fresh Lot Still Showing Precision Scatter',
+                        message: `Even with fresh reagents ($450), ${issue.analyteLabel} still shows ${issue.ruleLabel} dispersion. Perform machine maintenance to clean the aperture/fluidics.`
+                    });
+                }
+                updateUI();
+                return;
+            }
+
+            if (action === 'service') {
+                instData.maintenanceLog ||= [];
+                instData.maintenanceLog.push({ day: currentDay, label: `Field service repair (${issue.ruleLabel})` });
+                instData.status = 'Offline';
+                resolveActiveQcIssue(instData, 'Field service repair completed');
+                recordTurnEvent({ category: 'event', severity: 'info', title: `Field Service Completed: ${instData.name}`, detail: `Vendor engineer resolved ${issue.ruleLabel} ($1,200). Switch ${instData.name} back Online from its workstation page when ready.` });
+                renderQcTroubleshootView(instData, {
+                    resolved: true,
+                    heading: 'Field Service Resolved QC Failure',
+                    message: `Vendor field service ($1,200) rebuilt the fluidics, recalibrated ${instData.name}, and confirmed passing QC. The analyzer is currently Offline — toggle it back Online from its workstation card when ready.`
+                });
+                updateUI();
+            }
+        }
+
+        function openQcArchiveModal(instId) {
+            const instData = ownedInstruments.find(i => i.id === instId);
+            if (!instData) return;
+            ensureQcHistory(instData);
+            const monthKeys = getQcMonthKeys(instData);
+            const defaultMonth = monthKeys.includes(getCurrentQcMonthKey()) ? getCurrentQcMonthKey() : (monthKeys.length ? monthKeys[monthKeys.length - 1] : getCurrentQcMonthKey());
+            const defaultKey = getInstrumentAnalytes(instData)[0].key;
+            qcModalTitle.textContent = `${instData.name} - Levy-Jennings QC`;
+            qcModalContent.innerHTML = `${buildQcMonthNav(instData, defaultMonth)}<div class="qc-chart-container">${renderQcMonthCards(instData, defaultMonth, defaultKey)}</div>`;
+            qcModal.style.display = 'flex';
+        }
+
         function openQcModal(instId) {
             const instData = ownedInstruments.find(i => i.id === instId);
             if (!instData) return;
@@ -3020,13 +3558,11 @@
                 alert(`${instData.name} must be marked as verified before QC can run.`);
                 return;
             }
-            ensureQcHistory(instData);
-            const monthKeys = getQcMonthKeys(instData);
-            const defaultMonth = monthKeys.includes(getCurrentQcMonthKey()) ? getCurrentQcMonthKey() : (monthKeys.length ? monthKeys[monthKeys.length - 1] : getCurrentQcMonthKey());
-            const defaultKey = getInstrumentAnalytes(instData)[0].key;
-            qcModalTitle.textContent = `${instData.name} - Levy-Jennings QC`;
-            qcModalContent.innerHTML = `${buildQcMonthNav(instData, defaultMonth)}<div class="qc-chart-container">${renderQcMonthCards(instData, defaultMonth, defaultKey)}</div>`;
-            qcModal.style.display = 'flex';
+            if (instData.activeQcIssue && !instData.activeQcIssue.resolved) {
+                renderQcTroubleshootView(instData);
+                return;
+            }
+            openQcArchiveModal(instId);
         }
         function isInstrumentVerified(inst) {
             if (!inst) return false;
@@ -3055,7 +3591,8 @@
                 if (inst.verification === 'Not Verified') {
                     verifHTML = `<button class="status-badge clickable ${getBadgeClass(inst.verification)}" onclick="openVerificationScreen('${inst.id}')">${inst.verification}</button>`;
                 }
-                const qcCell = `<button class="status-badge clickable ${inst.qcEnrolled ? 'green-action badge-pass' : 'badge-fail'}" onclick="handleQcButtonClick('${inst.id}')">${inst.qcEnrolled ? 'Performing' : 'Not Performing'}</button>`;
+                const hasQcFailure = Boolean(inst.activeQcIssue && !inst.activeQcIssue.resolved);
+                const qcCell = `<button class="status-badge clickable ${hasQcFailure ? 'badge-fail' : inst.qcEnrolled ? 'green-action badge-pass' : 'badge-fail'}" onclick="handleQcButtonClick('${inst.id}')">${hasQcFailure ? `QC Failed (${inst.activeQcIssue.ruleLabel})` : inst.qcEnrolled ? 'Performing' : 'Not Performing'}</button>`;
                 const ptState = getPtButtonState(inst);
                 const ptWarning = ptState.showWarning ? '<span class="pt-warning-mark">⚠</span>' : '';
                 const ptCell = `<button class="status-badge clickable ${ptState.actionClass} ${ptState.className}" onclick="handlePtButtonClick('${inst.id}')">${ptState.label}${ptWarning}</button>`;
@@ -3427,18 +3964,124 @@
             const instData = ownedInstruments.find(i => i.id === verifyingInstrumentId);
             instData.studies[activeStudyKey] = didAccept ? 'Pass' : 'Fail';
             const allPassed = requiredVerificationStudies.every(key => instData.studies[key] === 'Pass');
-            if (allPassed) { instData.verification = 'Complete'; instData.status = 'Offline'; renderOwnedInstrumentSprites(); alert(`${instData.name} has passed all verification studies. It remains OFFLINE until you switch it online from the workstation page.`); }
+            if (allPassed) {
+                instData.verification = 'Complete';
+                instData.status = 'Offline';
+                renderOwnedInstrumentSprites();
+                recordTurnEvent({ category: 'event', severity: 'info', title: `Method Verification Complete: ${instData.name}`, detail: `All 4 CLIA verification studies (Precision, Accuracy, AMR, Reference) passed for ${instData.name}.` });
+                alert(`${instData.name} has passed all verification studies. It remains OFFLINE until you switch it online from the workstation page.`);
+            }
             studyRunnerView.style.display = 'none';
             if (allPassed) { verifyingInstrumentId = null; } else { renderStudyButtons(instData); verificationView.style.display = 'flex'; }
             populateRoster();
             scheduleGameSave();
         }
+        function triggerQcFailureForInstrument(inst, scenario, analyte) {
+            const digits = analyte.key === 'Platelets' || analyte.key === 'Hemoglobin' ? 1 : 2;
+            const points = scenario.offsets.map((sdOffset, idx) => ({
+                label: idx === scenario.offsets.length - 1 ? `Day ${currentDay}` : `D-${scenario.offsets.length - 1 - idx}`,
+                value: Number((analyte.target + sdOffset * analyte.sd).toFixed(digits))
+            }));
+            inst.activeQcIssue = {
+                id: `qc_fail_${currentDay}_${inst.id}`,
+                day: currentDay,
+                analyteKey: analyte.key,
+                analyteLabel: analyte.label,
+                target: analyte.target,
+                sd: analyte.sd,
+                digits,
+                rule: scenario.rule,
+                ruleLabel: scenario.ruleLabel,
+                errorType: scenario.errorType,
+                title: scenario.title,
+                description: scenario.description,
+                hint: scenario.hint,
+                points,
+                violatingIndices: [...scenario.violatingIndices],
+                rerunPending: false,
+                resolved: false
+            };
+            inst.qc = 'Failed';
+            const qcDate = getQcDateFromDay(currentDay);
+            const lastVal = points[points.length - 1].value;
+            inst.qcHistory[analyte.key]?.push({
+                day: qcDate.dayOfMonth,
+                date: new Date(qcDate.year, qcDate.monthIndex, qcDate.dayOfMonth).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                monthKey: qcDate.monthKey,
+                value: lastVal
+            });
+            recordTurnEvent({
+                category: 'qc',
+                severity: 'critical',
+                title: `Failed QC on ${inst.name} (${scenario.ruleLabel} · ${analyte.label})`,
+                detail: `${scenario.title}: ${scenario.description}`,
+                actionType: 'troubleshoot_qc',
+                targetId: inst.id
+            });
+            renderOwnedInstrumentSprites();
+        }
+
         function updateQCDataOnDayAdvance() {
             ownedInstruments.forEach(inst => {
-                if (!isInstrumentVerified(inst)) return;
+                if (isWaivedInstrument(inst) || !isInstrumentVerified(inst)) return;
                 ensureQcHistory(inst);
                 const qcDate = getQcDateFromDay(currentDay);
                 const analytes = getInstrumentAnalytes(inst);
+
+                // Handle active QC failures & next-day re-runs
+                if (inst.activeQcIssue && !inst.activeQcIssue.resolved) {
+                    const issue = inst.activeQcIssue;
+                    if (issue.rerunPending) {
+                        issue.rerunPending = false;
+                        const clears = issue.errorType === 'random' ? Math.random() < 0.78 : false;
+                        if (clears) {
+                            inst.activeQcIssue = null;
+                            inst.qc = 'Pass';
+                            recordTurnEvent({
+                                category: 'event',
+                                severity: 'info',
+                                title: `Re-run QC Passed: ${inst.name}`,
+                                detail: `Today's repeat ${issue.analyteLabel} control returned within ±1 SD — the prior ${issue.ruleLabel} was an isolated random outlier.`
+                            });
+                            renderOwnedInstrumentSprites();
+                        } else {
+                            const repeatOffset = issue.errorType === 'mechanical' ? -2.4 : 2.5;
+                            const repeatVal = Number((issue.target + repeatOffset * issue.sd).toFixed(issue.digits));
+                            issue.points.push({ label: `Day ${currentDay}`, value: repeatVal });
+                            if (issue.points.length > 14) {
+                                issue.points.shift();
+                                issue.violatingIndices = issue.violatingIndices.map(i => i - 1).filter(i => i >= 0);
+                            }
+                            issue.violatingIndices.push(issue.points.length - 1);
+                            issue.day = currentDay;
+                            recordTurnEvent({
+                                category: 'qc',
+                                severity: 'critical',
+                                title: `Recurring Failed QC on ${inst.name} (${issue.ruleLabel} · ${issue.analyteLabel})`,
+                                detail: `Today's repeat QC failed again (${repeatVal}). Re-running alone did not fix this ${issue.errorType} issue — troubleshoot the analyzer now.`,
+                                actionType: 'troubleshoot_qc',
+                                targetId: inst.id
+                            });
+                            renderOwnedInstrumentSprites();
+                            return;
+                        }
+                    } else if (inst.status === 'Online') {
+                        recordTurnEvent({
+                            category: 'qc',
+                            severity: 'critical',
+                            title: `Unresolved Failed QC on ${inst.name} (${issue.ruleLabel} · ${issue.analyteLabel})`,
+                            detail: `${inst.name} is still running with an unresolved ${issue.ruleLabel}. Click Troubleshoot to inspect the graph and correct the issue.`,
+                            actionType: 'troubleshoot_qc',
+                            targetId: inst.id
+                        });
+                    }
+                } else if (inst.status === 'Online' && inst.qcEnrolled && Math.random() < 0.07) {
+                    const scenario = QC_FAILURE_SCENARIOS[Math.floor(Math.random() * QC_FAILURE_SCENARIOS.length)];
+                    const analyte = analytes[Math.floor(Math.random() * analytes.length)];
+                    triggerQcFailureForInstrument(inst, scenario, analyte);
+                    return;
+                }
+
                 analytes.forEach(analyte => {
                     const series = inst.qcHistory[analyte.key];
                     const variation = (Math.random() - 0.5) * analyte.sd * 1.2;
@@ -3450,7 +4093,8 @@
                         value: Number(value.toFixed(analyte.key === 'Platelets' || analyte.key === 'Hemoglobin' ? 1 : 2))
                     });
                 });
-                complianceState.ptEnrollment = ownedInstruments.length > 0 && ownedInstruments.every(inst => inst.ptEnrolled);
+                const nonWaived = ownedInstruments.filter(i => !isWaivedInstrument(i));
+                complianceState.ptEnrollment = nonWaived.length > 0 && nonWaived.every(i => i.ptEnrolled);
             });
         }
         /** --- TOOLBOX / HEMATOLOGY ANALYZER SIMULATOR --- */

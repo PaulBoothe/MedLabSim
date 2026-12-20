@@ -19,10 +19,10 @@
             'Evaluation of problem-solving skills and troubleshooting workflow'
         ];
         const personnelRoles = [
-            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, and CLIA-waived benchtop POC testing (up to 20 CBCs/day). Cannot operate moderate- or high-complexity analyzers.', annualSalary: 43700, salary: 43700 / 365, onboardingFee: 500, unlockDay: 1 },
-            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Operates moderate-complexity analyzers (85/day on Mid-Range, 250/day on Top-Tier autoloader) and performs routine QC.', annualSalary: 63520, salary: 63520 / 365, onboardingFee: 3500, unlockDay: 1 },
-            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity testing & manual differentials (110/day Mid-Range, 310/day Top-Tier). Eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, onboardingFee: 5000, unlockDay: 1 },
-            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Top bench throughput (120/day Mid-Range, 350/day Top-Tier) and eligible for formal General Supervisor delegation to sign off 6-element competency assessments.', annualSalary: 92000, salary: 92000 / 365, onboardingFee: 6500, unlockDay: 30 },
+            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, and CLIA-waived instrument testing (up to 20 CBCs/day on waived hematology analyzers). Cannot operate moderate- or high-complexity analyzers.', annualSalary: 43700, salary: 43700 / 365, onboardingFee: 500, unlockDay: 1 },
+            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Operates moderate-complexity analyzers (85/day on Mid-Range Hematology, 250/day on Top-Tier Hematology autoloader) and performs routine QC.', annualSalary: 63520, salary: 63520 / 365, onboardingFee: 3500, unlockDay: 1 },
+            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity testing & manual differentials (110/day Mid-Range Hematology, 310/day Top-Tier Hematology). Eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, onboardingFee: 5000, unlockDay: 1 },
+            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Top bench throughput (120/day Mid-Range Hematology, 350/day Top-Tier Hematology) and eligible for formal General Supervisor delegation to sign off 6-element competency assessments.', annualSalary: 92000, salary: 92000 / 365, onboardingFee: 6500, unlockDay: 30 },
             { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, onboardingFee: 7500, unlockDay: 45 },
             { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, onboardingFee: 6500, unlockDay: 75 },
             { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', description: 'Provides laboratory direction, approves procedures and verification, delegates competency supervision, and leads the compliance program.', annualSalary: 0, salary: 0, onboardingFee: 0, playerRole: true, unlockDay: 1 }
@@ -88,13 +88,13 @@
         const instrumentCatalog = [
             {
                 id: 'benchtop_poc_analyzer',
-                tierLabel: 'Tier 1 · CLIA-Waived Starter',
-                name: 'Benchtop POC Analyzer',
+                tierLabel: 'Tier 1 · Hematology · CLIA-Waived',
+                name: 'Benchtop POC Hematology Analyzer',
                 price: 15000,
                 color: '#0f172a',
                 w: 72,
                 h: 72,
-                abv: 'POC',
+                abv: 'POC-H',
                 waived: true,
                 requiredComplexity: 'waived',
                 machineCapacity: 20,
@@ -104,20 +104,20 @@
                 abnormalSendOutRate: 0.25,
                 manualDiffSendOutRate: 0.25,
                 dailyServiceContract: 0,
-                summary: 'CLIA-waived compact CBC analyzer (20 samples/day, MLA-staffed). High 25% abnormal send-out rate; no method verification or PT required.',
+                summary: 'CLIA-waived benchtop hematology analyzer for starter CBC testing (20 samples/day, MLA-staffed). High 25% abnormal send-out rate; no method verification or PT required.',
                 ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Point-of-Care Hematology</h3>
                     <ul><li>Follow manufacturer instructions for use (IFU) and run built-in electronic checks.</li><li>Flagged abnormal specimens (25%) require referral send-out to a moderate/high-complexity laboratory.</li></ul>`,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="18" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="66" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="14" y="20" width="68" height="62" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.8"/><path d="M14 27a7 7 0 0 1 7-7h54a7 7 0 0 1 7 7v5H14v-5Z" fill="#0d9488"/><rect x="20" y="24.5" width="22" height="3" rx="1.2" fill="#ccfbf1"/><circle cx="71" cy="26" r="2" fill="#4ade80"/><rect x="20" y="37" width="32" height="22" rx="3" fill="#061626" stroke="#475569" stroke-width="1.5"/><rect x="24" y="41" width="14" height="2.4" rx="1" fill="#2dd4bf"/><rect x="24" y="46" width="11" height="2.4" rx="1" fill="#38bdf8"/><rect x="24" y="51" width="16" height="2.4" rx="1" fill="#f87171"/><path d="M40 53c1.5-5 3.5-5 5-1 1-2.5 2-2.5 3.5 1" fill="none" stroke="#4ade80" stroke-width="1.5" stroke-linecap="round"/><rect x="57" y="37" width="19" height="32" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="66.5" y1="39" x2="66.5" y2="48" stroke="#cbd5e1" stroke-width="2"/><rect x="62" y="48" width="9" height="3.8" rx="1.2" fill="#a855f7"/><rect x="63" y="51.8" width="7" height="12" rx="1.2" fill="#dc2626"/><rect x="63.8" y="54" width="5.4" height="4.5" fill="#f8fafc" opacity="0.92"/><rect x="20" y="64" width="32" height="12" rx="2.5" fill="#cbd5e1"/><circle cx="28" cy="70" r="3.4" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="36" y="68" width="12" height="4" rx="1.5" fill="#0f172a"/></svg>`
             },
             {
                 id: 'mid_range_analyzer',
-                tierLabel: 'Tier 2 · Moderate Complexity',
+                tierLabel: 'Tier 2 · Hematology · Moderate Complexity',
                 name: 'Mid-Range Hematology Analyzer',
                 price: 38000,
                 color: '#1e293b',
                 w: 82,
                 h: 82,
-                abv: 'MID',
+                abv: 'MID-H',
                 waived: false,
                 requiredComplexity: 'moderate',
                 machineCapacity: 120,
@@ -127,19 +127,19 @@
                 abnormalSendOutRate: 0.10,
                 manualDiffSendOutRate: 0.02,
                 dailyServiceContract: 18,
-                summary: '5-part differential benchtop analyzer (85–120 samples/day per tech, MLT/MLS/Lead Tech). Cuts abnormal send-outs to 10% (2% w/ manual diff).',
+                summary: '5-part differential benchtop hematology analyzer (85–120 CBCs/day per tech, MLT/MLS/Lead Tech). Cuts abnormal send-outs to 10% (2% w/ manual diff).',
                 ifu: hematologyIfuHtml,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="73" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="8" y="10" width="50" height="47" rx="5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><path d="M8 15a5 5 0 0 1 5-5h40a5 5 0 0 1 5 5v4H8v-4Z" fill="#0284c7"/><rect x="12" y="13" width="16" height="2.5" rx="1" fill="#e0f2fe"/><circle cx="48" cy="14.2" r="1.6" fill="#4ade80"/><circle cx="53" cy="14.2" r="1.6" fill="#38bdf8"/><rect x="12" y="22" width="30" height="29" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/><path d="M14 24h9l-9 11V24Z" fill="#ffffff" opacity="0.06"/><path d="M16 25c4 0 5 3 8 3" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><path d="M38 25c-4 0-5 3-8 3" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-linecap="round"/><rect x="24" y="23" width="6" height="9" rx="1.5" fill="#94a3b8"/><rect x="25.5" y="25" width="3" height="5" fill="#e2e8f0"/><line x1="27" y1="32" x2="27" y2="39" stroke="#cbd5e1" stroke-width="1.6"/><rect x="23" y="38" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="24" y="41.2" width="6" height="8" rx="1" fill="#dc2626"/><rect x="24.5" y="42.5" width="5" height="3.2" fill="#f8fafc" opacity="0.9"/><rect x="22" y="48.5" width="10" height="2" rx="1" fill="#475569"/><rect x="45" y="22" width="9" height="29" rx="2" fill="#cbd5e1"/><circle cx="49.5" cy="27.5" r="3" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="47" y="33" width="5" height="2" rx="1" fill="#38bdf8"/><rect x="46.5" y="38" width="6" height="10" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="1"/><rect x="57" y="37" width="6" height="8" rx="1" fill="#475569"/><rect x="60" y="13" width="31" height="32" rx="3.5" fill="#0f172a" stroke="#64748b" stroke-width="1.8"/><rect x="62.5" y="15.5" width="26" height="24" rx="2" fill="#061626"/><line x1="65" y1="32" x2="77" y2="32" stroke="#334155" stroke-width="1"/><line x1="65" y1="18" x2="65" y2="32" stroke="#334155" stroke-width="1"/><circle cx="67.5" cy="29.5" r="1.2" fill="#38bdf8"/><circle cx="69.5" cy="28.5" r="1.1" fill="#38bdf8"/><circle cx="68.5" cy="27" r="1" fill="#38bdf8"/><circle cx="71" cy="25.5" r="1.2" fill="#4ade80"/><circle cx="72.5" cy="26.5" r="1" fill="#4ade80"/><circle cx="73" cy="22" r="1.4" fill="#a855f7"/><circle cx="74.8" cy="23.2" r="1.2" fill="#a855f7"/><circle cx="71.5" cy="21" r="1.1" fill="#a855f7"/><circle cx="75.2" cy="20" r="1" fill="#fbbf24"/><rect x="79" y="18.5" width="8" height="1.8" rx="0.8" fill="#38bdf8"/><rect x="79" y="21.8" width="6.5" height="1.8" rx="0.8" fill="#4ade80"/><rect x="79" y="25.1" width="7.5" height="1.8" rx="0.8" fill="#f87171"/><path d="M78.5 32c1.5-5 3.5-5 5-1.5 1.2-2.5 2.5-2.5 3.8 1.5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/><rect x="64" y="35.5" width="16" height="2" rx="1" fill="#1e3a5f"/><circle cx="85" cy="36.5" r="1.5" fill="#4ade80"/><rect x="6" y="54" width="84" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="6" y="54" width="84" height="4" rx="2" fill="#cbd5e1"/><rect x="11" y="59" width="74" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="13" y="76" width="70" height="3.5" rx="1" fill="#1e293b"/><rect x="17" y="67.5" width="58" height="11" rx="2" fill="#0284c7" stroke="#38bdf8" stroke-width="1"/><rect x="19" y="73.5" width="54" height="3.5" rx="1" fill="#0369a1"/><g><rect x="21" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="21.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="21.8" y="62.5" width="4.9" height="8.5" rx="0.8" fill="#dc2626"/><rect x="22.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="32" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="32.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="32.8" y="62" width="4.9" height="9" rx="0.8" fill="#dc2626"/><rect x="33.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="43" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="43.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="43.8" y="63" width="4.9" height="8" rx="0.8" fill="#dc2626"/><rect x="44.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="54" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="54.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="54.8" y="62.2" width="4.9" height="8.8" rx="0.8" fill="#dc2626"/><rect x="55.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="65" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="65.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="65.8" y="62.8" width="4.9" height="8.2" rx="0.8" fill="#dc2626"/><rect x="66.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/></g><rect x="78" y="63" width="4.5" height="13" rx="1.5" fill="#1e293b" stroke="#475569" stroke-width="1"/><circle cx="80.2" cy="66.5" r="1.2" fill="#4ade80"/><rect x="79.2" y="70" width="2" height="4" rx="0.8" fill="#38bdf8"/></svg>`
             },
             {
                 id: 'top_tier_analyzer',
-                tierLabel: 'Tier 3 · High-Throughput Autoloader',
+                tierLabel: 'Tier 3 · Hematology · High-Throughput',
                 name: 'Top-Tier Hematology Analyzer',
                 price: 125000,
                 color: '#1e1b4b',
                 w: 92,
                 h: 86,
-                abv: 'TOP',
+                abv: 'TOP-H',
                 waived: false,
                 requiredComplexity: 'moderate',
                 supportsReagentRental: true,
@@ -153,7 +153,7 @@
                 reagentRentalDailyFee: 55,
                 abnormalSendOutRate: 0.06,
                 manualDiffSendOutRate: 0.01,
-                summary: 'Autoloader-boosted flagship analyzer (250–350 samples/day per tech). Available via capital purchase or $0-upfront Reagent Rental (Day 30+).',
+                summary: 'Autoloader-boosted flagship hematology analyzer (250–350 CBCs/day per tech). Available via capital purchase or $0-upfront Reagent Rental (Day 30+).',
                 ifu: hematologyIfuHtml,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="86" width="12" height="5" rx="2" fill="#334155"/><rect x="76" y="86" width="12" height="5" rx="2" fill="#334155"/><rect x="5" y="8" width="54" height="48" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/><path d="M5 13a5 5 0 0 1 5-5h44a5 5 0 0 1 5 5v5H5v-5Z" fill="#4f46e5"/><rect x="9" y="11.5" width="20" height="2.8" rx="1" fill="#e0e7ff"/><rect x="33" y="11.5" width="10" height="2.8" rx="1" fill="#fbbf24"/><circle cx="50" cy="13" r="1.7" fill="#4ade80"/><circle cx="55" cy="13" r="1.7" fill="#38bdf8"/><rect x="9" y="21" width="22" height="30" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="20" y1="23" x2="20" y2="36" stroke="#cbd5e1" stroke-width="1.8"/><rect x="16" y="36" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="17" y="39.2" width="6" height="9" rx="1" fill="#dc2626"/><rect x="34" y="21" width="21" height="30" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="44.5" y1="23" x2="44.5" y2="36" stroke="#cbd5e1" stroke-width="1.8"/><rect x="40.5" y="36" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="41.5" y="39.2" width="6" height="9" rx="1" fill="#dc2626"/><rect x="61" y="10" width="31" height="36" rx="3.5" fill="#0f172a" stroke="#a78bfa" stroke-width="1.8"/><rect x="63.5" y="12.5" width="26" height="27" rx="2" fill="#061626"/><circle cx="67.5" cy="27" r="1.4" fill="#38bdf8"/><circle cx="70" cy="25" r="1.4" fill="#4ade80"/><circle cx="73" cy="21" r="1.6" fill="#a855f7"/><circle cx="75.5" cy="18.5" r="1.3" fill="#fbbf24"/><rect x="79" y="16" width="8" height="2" rx="0.8" fill="#38bdf8"/><rect x="79" y="20" width="7" height="2" rx="0.8" fill="#4ade80"/><rect x="79" y="24" width="8" height="2" rx="0.8" fill="#f43f5e"/><path d="M66 34c3-5 6-5 9-1 2-3 5-3 9 1" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round"/><rect x="4" y="54" width="88" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="4" y="54" width="88" height="4" rx="2" fill="#c7d2fe"/><rect x="8" y="59" width="80" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="11" y="67.5" width="74" height="11" rx="2" fill="#4338ca" stroke="#818cf8" stroke-width="1"/><g><rect x="14" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="14.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="24" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="24.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="34" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="34.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="44" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="44.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="54" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="54.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="64" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="64.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="74" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="74.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/></g></svg>`
             }
@@ -763,7 +763,7 @@
             document.getElementById('instrument-last-maintenance').textContent = lastMaintenance ? `Day ${lastMaintenance.day} · ${lastMaintenance.label}` : 'Not yet performed';
             document.getElementById('instrument-maintenance-schedule').textContent = waived ? 'Per IFU · Electronic checks' : 'Monthly · every 30 in-game days';
             document.getElementById('instrument-maintenance-note').textContent = waived
-                ? 'CLIA-waived benchtop analyzer: follow manufacturer IFU and route abnormal flags (25%) as send-outs.'
+                ? 'CLIA-waived hematology analyzer: follow manufacturer IFU and route abnormal flags (25%) as send-outs.'
                 : 'Preventive maintenance is recorded automatically every 30 in-game days.';
             document.getElementById('instrument-detail-modal').style.display = 'flex';
         }
@@ -945,7 +945,7 @@
             const catalogData = getCatalogItem(target?.catalogId);
             if (!member || !target || !catalogData || target.staffAssignmentId && target.staffAssignmentId !== personnelId) return;
             if (!canRoleOperateCatalog(member.roleId, catalogData)) {
-                alert(`${member.title} cannot operate ${target.name}. MLAs may only operate CLIA-waived benchtop POC analyzers; assign an MLT, MLS, or Lead Tech to moderate/high-complexity analyzers.`);
+                alert(`${member.title} cannot operate ${target.name}. MLAs may only operate CLIA-waived instruments; assign an MLT, MLS, or Lead Tech to moderate- or high-complexity analyzers.`);
                 return;
             }
             const previous = ownedInstruments.find(item => item.staffAssignmentId === personnelId);
@@ -1219,7 +1219,7 @@
                                 </tbody>
                             </table>
                         </div>
-                    ` : '<p class="devtools-note">No analyzers purchased yet. Open Purchase Catalogue to buy your starter Benchtop POC Analyzer.</p>'}
+                    ` : '<p class="devtools-note">No analyzers purchased yet. Open Purchase Catalogue to buy your starter Benchtop POC Hematology Analyzer.</p>'}
                 </div>
             `;
         }
@@ -1247,9 +1247,9 @@
                     <h3>Why Abnormal Send-Outs Hurt Starter Margins</h3>
                     <p class="devtools-note">Every abnormal CBC that exceeds your analyzer's capability costs <strong>$${gameConfig.sendOutCostPerSpecimen.toFixed(2)}</strong> in reference-lab send-out fees:</p>
                     <ul class="sendout-tier-list">
-                        <li><strong>Tier 1 · Benchtop POC Analyzer (CLIA-Waived):</strong> <strong>25%</strong> abnormal send-out rate (no 5-part diff or slide review).</li>
-                        <li><strong>Tier 2 · Mid-Range Analyzer (Moderate):</strong> Cuts send-outs to <strong>10%</strong> (drops to <strong>2%</strong> with High Complexity in-house manual differentials).</li>
-                        <li><strong>Tier 3 · Top-Tier Autoloader (Moderate/High):</strong> Cuts send-outs to <strong>6%</strong> (drops to <strong>1%</strong> with High Complexity in-house manual differentials).</li>
+                        <li><strong>Tier 1 · Benchtop POC Hematology Analyzer (CLIA-Waived):</strong> <strong>25%</strong> abnormal send-out rate (no 5-part diff or slide review).</li>
+                        <li><strong>Tier 2 · Mid-Range Hematology Analyzer (Moderate):</strong> Cuts send-outs to <strong>10%</strong> (drops to <strong>2%</strong> with High Complexity in-house manual differentials).</li>
+                        <li><strong>Tier 3 · Top-Tier Hematology Analyzer (Moderate/High):</strong> Cuts send-outs to <strong>6%</strong> (drops to <strong>1%</strong> with High Complexity in-house manual differentials).</li>
                     </ul>
                 </div>
                 <div class="cap-form-actions">
@@ -1280,7 +1280,7 @@
                 return;
             }
             if (!nonWaived.length) {
-                catalogContainer.innerHTML = '<p class="devtools-note">CLIA-waived Benchtop POC Analyzers do not require external PT or daily moderate-complexity QC enrollment. Upgrade to a Mid-Range or Top-Tier analyzer to enroll in QC &amp; PT services.</p>';
+                catalogContainer.innerHTML = '<p class="devtools-note">CLIA-waived instruments do not require external PT or daily moderate-complexity QC enrollment. Upgrade to a non-waived instrument (such as a Mid-Range or Top-Tier Hematology Analyzer) to enroll in QC &amp; PT services.</p>';
                 return;
             }
             nonWaived.forEach(inst => {
@@ -1382,7 +1382,7 @@
             }
             const rentalUnlocked = currentDay >= (inst.reagentRentalMinDay || 30) || ownedInstruments.some(o => !isWaivedInstrument(o));
             if (!rentalUnlocked) {
-                alert(`Reagent rental agreements unlock on Day ${inst.reagentRentalMinDay} (or after acquiring a Mid-Range analyzer).`);
+                alert(`Reagent rental agreements unlock on Day ${inst.reagentRentalMinDay} (or after acquiring a Mid-Range Hematology Analyzer).`);
                 return;
             }
             if (!window.confirm(`Enter a $0-upfront Reagent Rental agreement for ${inst.name}? Reagent cost is $${inst.reagentRentalCostPerTest.toFixed(2)}/CBC plus $${inst.reagentRentalDailyFee}/day (includes service contract).`)) return;
@@ -1568,7 +1568,7 @@
                 complianceState.cliaId ||= generateCliaId();
                 complianceState.inspectionTimer = 730;
                 complianceState.certificate = { title: 'Certificate of Waiver', grade: 'waiver', issuedDay: currentDay, expiresDay: currentDay + 730 };
-                recordTurnEvent({ category: 'event', severity: 'info', title: 'CLIA Certificate of Waiver Issued', detail: `Form CMS-116 approved ($${gameConfig.waiverFee}). CLIA ID ${complianceState.cliaId} is now active for waived POC testing.` });
+                recordTurnEvent({ category: 'event', severity: 'info', title: 'CLIA Certificate of Waiver Issued', detail: `Form CMS-116 approved ($${gameConfig.waiverFee}). CLIA ID ${complianceState.cliaId} is now active for CLIA-waived testing.` });
                 closeComplianceModal(); updateUI();
                 return;
             }
@@ -1597,11 +1597,11 @@
         }
         function openComplexityUpgradeForm() {
             complianceContent.innerHTML = `
-                <div class="compliance-section registration-intro"><span class="cap-form-kicker">Updated CMS-116</span><h3>Upgrade from Certificate of Waiver</h3><p class="devtools-note">Upgrade your CLIA certificate to Moderate or High Complexity ($${gameConfig.registrationFee.toLocaleString()}) to unlock Mid-Range &amp; Top-Tier analyzers and pursue CMS Compliance or CAP Accreditation.</p></div>
+                <div class="compliance-section registration-intro"><span class="cap-form-kicker">Updated CMS-116</span><h3>Upgrade from Certificate of Waiver</h3><p class="devtools-note">Upgrade your CLIA certificate to Moderate or High Complexity ($${gameConfig.registrationFee.toLocaleString()}) to perform non-waived testing and pursue CMS Compliance or CAP Accreditation.</p></div>
                 <div class="compliance-section"><h3>Target Complexity</h3>
                     <div class="compliance-grid">
-                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="moderate" checked><strong>Moderate Complexity</strong><span>Unlocks Mid-Range &amp; Top-Tier hematology analyzers (requires MLT/MLS/Lead Tech staff, verification, QC, PT, SOP, LIS, and 6-element competencies).</span></label>
-                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="high"><strong>High Complexity</strong><span>Includes Moderate Complexity plus in-house microscopic manual differentials (requires MLS/Lead Tech) to slash send-out losses to 1–2%.</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="moderate" checked><strong>Moderate Complexity</strong><span>Covers waived and moderate-complexity instruments (requires qualified testing staff, method verification, QC, PT, SOP, LIS, and 6-element competencies).</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="high"><strong>High Complexity</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity staff such as MLS or Lead Tech).</span></label>
                     </div>
                 </div>
                 <div class="compliance-section"><h3>Certificate Pathway</h3>
@@ -1842,12 +1842,12 @@
             if (!complianceContent) return;
             if (!complianceState.certificate) {
                 complianceContent.innerHTML = `
-                    <div class="compliance-section registration-intro"><span class="cap-form-kicker">Step 1 · Form CMS-116</span><h3>CLIA Laboratory Application</h3><p class="devtools-note">File Form CMS-116 on Day 1. Starter laboratories with a tight budget begin with a <strong>Certificate of Waiver ($${gameConfig.waiverFee})</strong> for the Benchtop POC Analyzer, then upgrade to Moderate/High Complexity ($${gameConfig.registrationFee.toLocaleString()}) when ready to scale.</p></div>
+                    <div class="compliance-section registration-intro"><span class="cap-form-kicker">Step 1 · Form CMS-116</span><h3>CLIA Laboratory Application</h3><p class="devtools-note">File Form CMS-116 on Day 1. Laboratories performing only CLIA-waived testing begin with a <strong>Certificate of Waiver ($${gameConfig.waiverFee})</strong>, and can upgrade to Moderate or High Complexity ($${gameConfig.registrationFee.toLocaleString()}) whenever ready to add non-waived instruments.</p></div>
                     <div class="compliance-section"><h3>Laboratory Complexity</h3><p class="devtools-note">Choose the complexity level for testing performed by this laboratory.</p>
                         <div class="compliance-grid">
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="waived" checked onchange="onRegistrationComplexityChange()"><strong>Waived · $${gameConfig.waiverFee}</strong><span>Issues a Certificate of Waiver for the starter Benchtop POC Analyzer (MLA-staffed, no routine CMS/CAP survey).</span></label>
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="moderate" onchange="onRegistrationComplexityChange()"><strong>Moderate · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Issues a Certificate of Registration for Mid-Range &amp; Top-Tier analyzers (requires MLT/MLS staff, verification, QC, PT, SOP, LIS).</span></label>
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high" onchange="onRegistrationComplexityChange()"><strong>High · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Includes Moderate Complexity plus in-house microscopic manual differentials (requires MLS/Lead Tech).</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="waived" checked onchange="onRegistrationComplexityChange()"><strong>Waived · $${gameConfig.waiverFee}</strong><span>Issues a Certificate of Waiver covering all CLIA-waived tests and instruments. Follow manufacturer instructions for use (IFU) with no routine CMS/CAP survey.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="moderate" onchange="onRegistrationComplexityChange()"><strong>Moderate · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Issues a Certificate of Registration covering waived and moderate-complexity instruments (requires qualified testing staff, verification, QC, PT, SOP, and LIS verification).</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high" onchange="onRegistrationComplexityChange()"><strong>High · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity staff such as MLS or Lead Tech).</span></label>
                         </div>
                     </div>
                     <div class="compliance-section" id="registration-pathway-section" hidden><h3>Certificate Pathway</h3><p class="devtools-note">Choose the inspection pathway you plan to pursue after initial registration.</p>
@@ -1862,7 +1862,7 @@
             const findings = complianceState.deficiencies.length ? `<div class="compliance-section"><h3>Plan of Correction <strong>${complianceState.pocTimer} days</strong></h3>${complianceState.deficiencies.map(item => `<div class="compliance-finding"><div><p>${item.text}</p><span class="compliance-fine">${item.nonMonetary || !item.fine ? 'Non-monetary CAP deficiency · Submit documented Plan of Correction' : `Corrective action fine: $${item.fine.toLocaleString()}`} | Preventive action: ${item.action}</span></div><button class="compliance-action ${item.nonMonetary || !item.fine ? '' : 'danger'}" onclick="resolveDeficiency('${item.id}')">${item.nonMonetary || !item.fine ? 'Submit CAP Response' : 'Resolve'}</button></div>`).join('')}</div>` : '';
             let upgradeSection = '';
             if (complianceState.complexity === 'waived') {
-                upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Scale Your Laboratory</span><h3>Upgrade to Moderate or High Complexity</h3><p class="devtools-note">File an updated CMS-116 ($${gameConfig.registrationFee.toLocaleString()}) when you are ready to acquire Mid-Range or Top-Tier analyzers and pursue CMS Compliance or CAP Accreditation.</p><button class="compliance-action" onclick="openComplexityUpgradeForm()">Upgrade CLIA Complexity · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
+                upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Scale Your Laboratory</span><h3>Upgrade to Moderate or High Complexity</h3><p class="devtools-note">File an updated CMS-116 ($${gameConfig.registrationFee.toLocaleString()}) when you are ready to acquire moderate- or high-complexity instruments and pursue CMS Compliance or CAP Accreditation.</p><button class="compliance-action" onclick="openComplexityUpgradeForm()">Upgrade CLIA Complexity · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
             } else if (complianceState.complexity === 'moderate') {
                 upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">High Complexity Option</span><h3>Add In-House Manual Differentials</h3><p class="devtools-note">Upgrade to High Complexity ($${gameConfig.highComplexityUpgradeFee}, requires an MLS or Lead Tech on staff) to perform microscopic manual differentials in-house and slash abnormal send-out losses to 1–2%.</p><button class="compliance-action" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="upgradeModerateToHighComplexity()">${hasQualifiedHighComplexityStaff() ? `Upgrade to High Complexity · $${gameConfig.highComplexityUpgradeFee}` : 'Hire an MLS or Lead Tech First'}</button></div>`;
             }
@@ -2113,7 +2113,7 @@
                             <button class="compliance-action" onclick="signOffTrainingOrCompetency('competency')">Sign Off ${comp.nextLabel} Competency (Day ${currentDay})</button>
                         </div>
                     </div>
-                ` : '<div class="compliance-section"><p class="devtools-note">CLIA-waived Benchtop POC Analyzer requires documented initial training per IFU; 6-element non-waived competency assessments apply once operating Mid-Range or Top-Tier analyzers.</p></div>'}
+                ` : '<div class="compliance-section"><p class="devtools-note">CLIA-waived instruments require documented initial training per manufacturer IFU; 6-element non-waived competency assessments apply once operating moderate- or high-complexity analyzers.</p></div>'}
                 ${history.length ? `
                     <div class="compliance-section">
                         <h3>Competency History</h3>

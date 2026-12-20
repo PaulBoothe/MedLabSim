@@ -2432,7 +2432,7 @@
             content.innerHTML = `<div class="personnel-list">${personnelRoles.filter(role => !role.playerRole).map(role => {
                 const unavailable = currentDay < role.unlockDay;
                 const roleCount = personnel.filter(member => member.roleId === role.id).length;
-                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Daily pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : `Hire ${role.title}`}</button>${personnelRoleSprite(role.id)}</article>`;
+                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Daily pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : 'Hire'}</button>${personnelRoleSprite(role.id)}</article>`;
             }).join('')}</div>`;
         }
         function openSopModal(instId) {

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lab Director Simulator - Main View</title>
-    <link rel="stylesheet" href="styles.css?v=12">
+    <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 
@@ -49,6 +49,7 @@
     <div class="modal-overlay" id="personnel-modal"><div class="modal-content wide-modal personnel-modal-content"><div class="modal-header"><div><h2>Laboratory Personnel</h2><p class="devtools-note" id="personnel-summary">Manage the laboratory team.</p></div><button class="close-btn" onclick="closePersonnelModal()">&times;</button></div><div class="personnel-folder-tabs"><button class="personnel-folder-btn active" id="personnel-existing-tab" onclick="openPersonnelFolder('existing')">Existing Personnel <span id="personnel-existing-count">0</span></button><button class="personnel-folder-btn" id="personnel-hire-tab" onclick="openPersonnelFolder('hire')">Hire</button></div><div id="personnel-content"></div></div></div>
     <div class="modal-overlay board-modal-overlay" id="clinical-services-modal" role="dialog" aria-modal="true" aria-labelledby="clinical-services-title"><div class="modal-content wide-modal"><div class="modal-header"><div><h2 id="clinical-services-title">Clinical Services &amp; Daily P&amp;L</h2><p class="devtools-note">Sample volume fills to the lower of analyzer capacity or assigned staff throughput.</p></div><button class="close-btn" onclick="closeClinicalServicesModal()">&times;</button></div><div id="clinical-services-content"></div></div></div>
     <div class="modal-overlay board-modal-overlay" id="budget-modal" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title"><div class="modal-content wide-modal budget-modal-content"><div class="modal-header"><div><span class="cap-form-kicker">Financial Ledger · Daily Breakdown</span><h2 id="budget-modal-title">Laboratory Budget &amp; Daily Profitability</h2></div><button class="close-btn" onclick="closeBudgetModal()">&times;</button></div><div id="budget-modal-content"></div></div></div>
+    <div class="modal-overlay board-modal-overlay" id="workcell-modal" role="dialog" aria-modal="true" aria-labelledby="workcell-modal-title"><div class="modal-content wide-modal workcell-modal-content"><div class="modal-header"><div><span class="cap-form-kicker">Shared Workcell · Shift Load &amp; Throughput</span><h2 id="workcell-modal-title">Workcell Shift Breakdown</h2></div><button class="close-btn" onclick="closeWorkcellModal()">&times;</button></div><div id="workcell-modal-content"></div></div></div>
     <div class="modal-overlay board-modal-overlay" id="sendouts-modal" role="dialog" aria-modal="true" aria-labelledby="sendouts-title"><div class="modal-content wide-modal"><div class="modal-header"><div><h2 id="sendouts-title">Reference Lab Send-Outs</h2><p class="devtools-note">Abnormal CBCs and manual differentials that cannot be completed in-house are routed to a reference laboratory.</p></div><button class="close-btn" onclick="closeSendOutsModal()">&times;</button></div><div id="sendouts-content"></div></div></div>
     <div class="modal-overlay board-modal-overlay" id="competency-modal" role="dialog" aria-modal="true" aria-labelledby="competency-title"><div class="modal-content wide-modal"><div class="modal-header"><div><h2 id="competency-title">Training &amp; Competency Assessment</h2><p class="devtools-note" id="competency-subtitle">Document per-analyzer initial training and CLIA 6-element competency assessments.</p></div><button class="close-btn" onclick="closeCompetencyModal()">&times;</button></div><div id="competency-content"></div></div></div>
     <div class="modal-overlay board-modal-overlay" id="daily-summary-modal" role="dialog" aria-modal="true" aria-labelledby="daily-summary-title"><div class="modal-content wide-modal daily-summary-modal-content"><div class="modal-header"><div><span class="cap-form-kicker" id="daily-summary-kicker">End-of-Day Report</span><h2 id="daily-summary-title">Daily Notification Summary</h2></div><button class="close-btn" onclick="closeDailySummaryModal()">&times;</button></div><div id="daily-summary-content"></div><div class="cap-form-actions"><button class="compliance-action" onclick="closeDailySummaryModal()">Continue to Lab</button></div></div></div>
@@ -249,7 +250,7 @@
 
     <div id="achievement-toast-stack" class="achievement-toast-stack" aria-live="polite"></div>
 
-    <script src="app.js?v=18"></script>
+    <script src="app.js?v=19"></script>
     <script type="module" src="firebase-features.js?v=4"></script>
 </body>
 </html>

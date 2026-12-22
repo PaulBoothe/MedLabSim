@@ -1017,13 +1017,151 @@
                     slot.append(`Drop 1 staff (${cluster.members.length} units)`);
                 }
 
-                const meta = document.createElement('span');
+                const meta = document.createElement('button');
+                meta.type = 'button';
                 meta.className = `cluster-load-pill ${loadClass}`;
-                meta.textContent = `Workcell · ${loadPct}% shift`;
+                meta.textContent = `Workcell · ${loadPct}% shift ⓘ`;
+                meta.title = 'Click to see how this workcell shift percentage affects staffing and daily output';
+                meta.onclick = event => {
+                    event.stopPropagation();
+                    openWorkcellModal(cluster.hubInstrumentId);
+                };
                 dock.appendChild(meta);
                 dock.appendChild(slot);
                 labFloor.appendChild(dock);
             });
+        }
+
+        function closeWorkcellModal() {
+            const modal = document.getElementById('workcell-modal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function openWorkcellModal(hubInstrumentId) {
+            if (activeInstrument) return;
+            const modal = document.getElementById('workcell-modal');
+            const container = document.getElementById('workcell-modal-content');
+            if (!modal || !container) return;
+
+            const clusters = getWorkcellClusters();
+            const cluster = clusters.find(c => c.hubInstrumentId === hubInstrumentId || c.members.some(m => m.id === hubInstrumentId));
+            if (!cluster) return;
+
+            const assignedMember = personnel.find(m => m.id === cluster.workerId);
+            const fin = calculateDailyFinancials();
+            const totalLoad = cluster.totalShiftLoad;
+            const loadPct = Math.round(totalLoad * 100);
+            const isOverloaded = loadPct > 100;
+            const shiftScale = totalLoad > 1 ? (1 / totalLoad) : 1;
+            const efficiencyPct = Math.round(shiftScale * 100);
+            const sparePct = Math.max(0, 100 - loadPct);
+            const overloadPct = Math.max(0, loadPct - 100);
+            const barFillPct = Math.min(100, Math.round((loadPct / Math.max(100, loadPct)) * 100));
+            const capMarkerPct = isOverloaded ? Math.round((100 / loadPct) * 100) : 100;
+
+            let totalBaseTests = 0;
+            let totalActualTests = 0;
+            let totalDailyRev = 0;
+
+            const rowsHtml = cluster.members.map(inst => {
+                const cat = getCatalogItem(inst.catalogId);
+                if (!cat) return '';
+                const instLoadPct = Math.round((cat.shiftLoad ?? 0.5) * 100);
+                const workerCap = assignedMember && canRoleOperateCatalog(assignedMember.roleId, cat)
+                    ? (cat.staffThroughput?.[assignedMember.roleId] || 0)
+                    : 0;
+                const baseCap = assignedMember ? Math.min(cat.machineCapacity, workerCap) : cat.machineCapacity;
+                const scaledCap = Math.round(baseCap * shiftScale);
+                const rowFin = fin.analyzerBreakdown.find(r => r.id === inst.id);
+                const actualVol = rowFin ? rowFin.volume : 0;
+                const actualRev = rowFin ? rowFin.revenue : 0;
+                totalBaseTests += baseCap;
+                totalActualTests += actualVol;
+                totalDailyRev += actualRev;
+
+                const testLabel = cat.testLabel || 'tests';
+                const statusNote = inst.status !== 'Online'
+                    ? 'Offline (switch Online in workstation)'
+                    : !assignedMember
+                        ? 'Needs 1 staff dropped in workcell slot'
+                        : !canRoleOperateCatalog(assignedMember.roleId, cat)
+                            ? `${assignedMember.title} is not qualified for this tier`
+                            : isOverloaded
+                                ? `Scaled from ${baseCap} → ${scaledCap} ${testLabel}/day (${efficiencyPct}% speed)`
+                                : `Full speed: ${scaledCap} ${testLabel}/day`;
+
+                return `
+                    <div class="workcell-unit-row">
+                        <div class="workcell-unit-main">
+                            <div class="workcell-unit-title">
+                                <strong>${inst.name}</strong>
+                                <span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span>
+                            </div>
+                            <span class="budget-formula">${statusNote}</span>
+                        </div>
+                        <div class="workcell-unit-metrics">
+                            <span class="workcell-share-chip">${instLoadPct}% shift</span>
+                            <strong class="${actualVol > 0 ? 'net-positive' : 'budget-zero'}">${actualVol} ${testLabel}/day</strong>
+                            <button type="button" class="personnel-inline-link" onclick="closeWorkcellModal(); openInstrumentDetail('${inst.id}')">Workstation ▸</button>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            const calloutHtml = isOverloaded
+                ? `<div class="workcell-callout overloaded">
+                        <strong>Overloaded by ${overloadPct}% — Throughput Scaled to ${efficiencyPct}%</strong>
+                        <p>One worker is stretched across <strong>${loadPct}%</strong> of a shift, so every machine in this workcell runs at <strong>${efficiencyPct}%</strong> speed (<code>100% ÷ ${loadPct}%</code>). Use <strong>Arrange Instruments</strong> to drag a bench away onto its own worker if you want full 100% output.</p>
+                   </div>`
+                : `<div class="workcell-callout healthy">
+                        <strong>Running at 100% Full Speed — ${sparePct}% Spare Shift Capacity</strong>
+                        <p>One ${assignedMember ? `<strong>${assignedMember.title}</strong>` : 'assigned worker'} comfortably operates all <strong>${cluster.members.length}</strong> linked benches at full daily throughput with <strong>no slowdown</strong> and only <strong>1 daily salary</strong>. You can snap up to <strong>${sparePct}%</strong> more shift load into this workcell before any slowdown begins.</p>
+                   </div>`;
+
+            container.innerHTML = `
+                <div class="scoreboard-summary">
+                    <div class="scoreboard-kpi"><span>Linked Benches</span><strong>${cluster.members.length} units</strong></div>
+                    <div class="scoreboard-kpi"><span>Shared Worker</span><strong>${assignedMember ? getPersonnelShortLabel(assignedMember) : 'Unassigned'}</strong></div>
+                    <div class="scoreboard-kpi"><span>Shift Load</span><strong style="color:${isOverloaded ? 'var(--warning-color)' : 'var(--accent-color)'}">${loadPct}%</strong></div>
+                    <div class="scoreboard-kpi"><span>Machine Speed</span><strong style="color:${isOverloaded ? 'var(--warning-color)' : 'var(--positive-color)'}">${efficiencyPct}%</strong></div>
+                </div>
+
+                <div class="compliance-section">
+                    <div class="compliance-status" style="margin-bottom:8px;">
+                        <h3 style="margin:0;">Shift Capacity Meter</h3>
+                        <span class="budget-rate-pill">${loadPct}% / 100% shift</span>
+                    </div>
+                    <div class="workcell-bar-wrap">
+                        <div class="workcell-bar-track">
+                            <div class="workcell-bar-fill ${isOverloaded ? 'overload' : 'ok'}" style="width:${isOverloaded ? barFillPct : Math.min(100, loadPct)}%"></div>
+                            ${isOverloaded ? `<div class="workcell-bar-marker" style="left:${capMarkerPct}%" title="100% single-shift threshold"><span>100%</span></div>` : ''}
+                        </div>
+                    </div>
+                    ${calloutHtml}
+                </div>
+
+                <div class="compliance-section">
+                    <h3>Linked Instruments in This Workcell</h3>
+                    <div class="workcell-unit-list">${rowsHtml}</div>
+                    <div class="budget-subtotal-row">
+                        <span>Workcell Active Output (${totalActualTests} tests/day${assignedMember && isOverloaded ? ` vs ${totalBaseTests} full capacity` : ''})</span>
+                        <strong class="${totalDailyRev > 0 ? 'net-positive' : 'budget-zero'}">+$${totalDailyRev.toFixed(2)} / day</strong>
+                    </div>
+                </div>
+
+                <div class="compliance-section">
+                    <h3>How Workcell Shift Percentages Work</h3>
+                    <ul class="sendout-tier-list">
+                        <li><strong>100% or under:</strong> One shared staff member runs every linked bench at <strong>100% full speed</strong>, letting you add tests without hiring another full-time employee.</li>
+                        <li><strong>Over 100%:</strong> The worker is split too thin, so each linked machine's daily volume scales down proportionally (<code>100% ÷ shift load</code>).</li>
+                        <li><strong>How to reorganize:</strong> Click <strong>Arrange Instruments</strong> in the sidebar to snap additional benches into the pipes or drag a bench apart to give it its own worker slot.</li>
+                    </ul>
+                </div>
+
+                <div class="cap-form-actions">
+                    <button class="quiz-back-btn" onclick="closeWorkcellModal()">Close</button>
+                </div>
+            `;
+            modal.style.display = 'flex';
         }
 
         function computeSnapCandidate(rawX, rawY, catalogData, excludeId = null) {

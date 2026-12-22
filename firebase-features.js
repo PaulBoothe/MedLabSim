@@ -515,6 +515,9 @@ function renderAccountPanel() {
             </div>
         `;
     }
+    if (typeof window.refreshPersonnelViews === 'function') {
+        window.refreshPersonnelViews();
+    }
 }
 
 async function syncToCloud(snapshot) {
@@ -1334,6 +1337,10 @@ window.labCloud = {
     setAvatarOption,
     randomizeAvatar: randomizeAvatarDraft,
     saveAvatarSelection,
+    getDirectorAvatarSvg: (className = 'pixel-avatar-svg') => renderAvatarSvg(currentAvatar, {
+        className,
+        label: 'Medical Director avatar'
+    }),
     openScoreboardModal,
     closeScoreboardModal,
     sortScoreboardBy,

@@ -102,6 +102,9 @@
         let delegationFeedback = null;
         let pendingDelegationApproval = null;
         function personnelRoleSprite(roleId) {
+            if (roleId === 'medical_director' && window.labCloud && typeof window.labCloud.getDirectorAvatarSvg === 'function') {
+                return `<div class="personnel-role-sprite director-custom-avatar" aria-hidden="true">${window.labCloud.getDirectorAvatarSvg('pixel-avatar-svg')}</div>`;
+            }
             const roleDetails = {
                 mla: { shirt: '#22d3ee', hair: '#713f12', accessory: '<rect x="43" y="33" width="6" height="15" fill="#f8fafc"/><rect x="44" y="35" width="4" height="4" fill="#fb7185"/><rect x="44" y="42" width="4" height="3" fill="#7dd3fc"/><rect x="12" y="39" width="6" height="8" fill="#67e8f9"/>' },
                 mlt: { shirt: '#1e40af', hair: '#3f2a1d', accessory: '<path d="M29 27v7l5 4 5-4v-7" fill="none" stroke="#38bdf8" stroke-width="2"/><rect x="44" y="35" width="8" height="10" fill="#fbbf24"/><rect x="46" y="37" width="4" height="2" fill="#7c2d12"/>' },
@@ -822,6 +825,11 @@
         window.getGameSaveSnapshot = getGameSaveSnapshot;
         window.loadSimulatorFromSnapshot = loadSimulatorFromSnapshot;
         window.resetSimulatorStateInMemory = resetSimulatorStateInMemory;
+        window.refreshPersonnelViews = () => {
+            if (document.getElementById('personnel-modal')?.style.display === 'flex') {
+                renderPersonnelModal();
+            }
+        };
 
         function getLabFloorSafeBounds(w = 72, h = 72) {
             const floorW = labFloor?.clientWidth || 0;

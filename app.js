@@ -2472,6 +2472,7 @@
                 else if (complianceState.capInspectionWindowDaysRemaining !== null) floorInspection.textContent = `NOW · ${complianceState.capInspectionWindowDaysRemaining} days left`;
                 else if (complianceState.agency === 'CAP' && getCapReinspectionTimeline()) floorInspection.textContent = getCapReinspectionTimeline().shortText;
                 else if (complianceState.capInspectionStatus === 'results-ready') floorInspection.textContent = 'CAP inspection results ready';
+                else if (complianceState.capInspectionStatus === 'withheld') floorInspection.textContent = 'Accreditation withheld';
                 else if (complianceState.capInspectionStatus === 'complete') floorInspection.textContent = 'CAP inspection complete';
                 else if (complianceState.capInspectionStatus === 'poc') floorInspection.textContent = `Plan of Correction · ${complianceState.pocTimer ?? 0} days`;
                 else if (complianceState.certificate.grade === 'gold') floorInspection.textContent = 'Inspection complete';
@@ -2593,12 +2594,144 @@
             renderComplianceModal();
             updateUI();
         }
+        function getActualLabComplexity() {
+            const activeNonWaived = ownedInstruments.filter(inst => inst.status === 'Online' && !isWaivedInstrument(inst));
+            const activeWaived = ownedInstruments.filter(inst => inst.status === 'Online' && isWaivedInstrument(inst));
+            const hasActiveHigh = Boolean(activeNonWaived.length && complianceState.manualDiffEnabled && hasQualifiedHighComplexityStaff());
+            if (hasActiveHigh) return { level: 'high', label: 'High Complexity', activeNonWaived, activeWaived };
+            if (activeNonWaived.length) return { level: 'moderate', label: 'Moderate Complexity', activeNonWaived, activeWaived };
+            if (activeWaived.length) return { level: 'waived', label: 'CLIA-Waived Only', activeNonWaived, activeWaived };
+            return { level: 'none', label: 'No Active Testing', activeNonWaived, activeWaived };
+        }
+        function downgradeToCertificateOfWaiver() {
+            complianceState.complexity = 'waived';
+            complianceState.certificationPath = 'waiver';
+            complianceState.agency = 'CMS';
+            complianceState.manualDiffEnabled = false;
+            complianceState.deficiencies = [];
+            complianceState.pocTimer = null;
+            complianceState.testingDisabled = false;
+            complianceState.capApplication = null;
+            complianceState.capApplicationSubmittedDay = null;
+            complianceState.capApplicationDeadlineDay = null;
+            complianceState.capInspectionWindowDaysRemaining = null;
+            complianceState.capInspectionScheduledDay = null;
+            complianceState.capInspectionStatus = null;
+            complianceState.capInspectionCycle = null;
+            complianceState.capLastInspectionCycle = null;
+            complianceState.capAccreditationDay = null;
+            complianceState.capNextReinspectionDueDay = null;
+            complianceState.capReinspectionWindowStartDay = null;
+            complianceState.capReinspectionScheduledDay = null;
+            complianceState.capReinspectionWindowDaysRemaining = null;
+            complianceState.certificate = { title: 'Certificate of Waiver', grade: 'waiver', issuedDay: currentDay, expiresDay: currentDay + 730 };
+            recordTurnEvent({
+                category: 'event',
+                severity: 'info',
+                title: 'CLIA Certificate Amended to Certificate of Waiver',
+                detail: 'Laboratory downgraded from non-waived registration/accreditation to a CLIA Certificate of Waiver matching its waived-only testing menu.'
+            });
+            closeCapInspectionResults();
+            renderComplianceModal();
+            updateUI();
+        }
+        function deferCapForNonWaivedSetup() {
+            complianceState.deficiencies = [];
+            complianceState.pocTimer = null;
+            complianceState.testingDisabled = false;
+            complianceState.capApplicationSubmittedDay = null;
+            complianceState.capInspectionWindowDaysRemaining = null;
+            complianceState.capInspectionScheduledDay = null;
+            complianceState.capInspectionStatus = null;
+            complianceState.capInspectionCycle = null;
+            complianceState.capApplicationDeadlineDay = Math.max(complianceState.capApplicationDeadlineDay || 0, currentDay + 180);
+            complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: complianceState.certificate?.issuedDay ?? currentDay, expiresDay: currentDay + 730 };
+            recordTurnEvent({
+                category: 'event',
+                severity: 'warning',
+                title: 'CAP Accreditation Deferred Pending Non-Waived Testing',
+                detail: 'Place verified Moderate- or High-Complexity testing Online (with QC, PT, SOP, and LIS mapping) and reapply for CAP Accreditation.'
+            });
+            closeCapInspectionResults();
+            renderComplianceModal();
+            updateUI();
+        }
+        function amendComplexityToModerate() {
+            complianceState.complexity = 'moderate';
+            complianceState.manualDiffEnabled = false;
+            complianceState.permanentActions.push('Amended CLIA Form CMS-116 complexity from High Complexity to Moderate Complexity to match active testing scope.');
+            complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== 'complexity-mismatch' && item.id !== 'staff');
+            recordTurnEvent({
+                category: 'event',
+                severity: 'info',
+                title: 'CLIA Complexity Amended to Moderate',
+                detail: 'Updated Form CMS-116 to Moderate Complexity so certificate scope matches active automated testing.'
+            });
+            if (!complianceState.deficiencies.length && complianceState.pocTimer !== null) {
+                if (complianceState.capInspectionStatus === 'poc') complianceState.agency = 'CAP';
+                awardGoldCertificate();
+            }
+            renderComplianceModal();
+            updateUI();
+        }
+        function enableHighComplexityFromPoc() {
+            if (!hasQualifiedHighComplexityStaff()) {
+                alert('Hire an MLS or Lead Tech first to perform High-Complexity in-house manual differentials.');
+                return;
+            }
+            complianceState.manualDiffEnabled = true;
+            complianceState.permanentActions.push('Activated High-Complexity in-house microscopic manual differentials with qualified MLS/Lead Tech staffing.');
+            complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== 'complexity-mismatch' && item.id !== 'staff');
+            recordTurnEvent({
+                category: 'event',
+                severity: 'info',
+                title: 'High-Complexity Testing Activated (Manual Diffs)',
+                detail: 'In-house microscopic manual differentials are now active, satisfying High-Complexity inspection scope.'
+            });
+            if (!complianceState.deficiencies.length && complianceState.pocTimer !== null) {
+                if (complianceState.capInspectionStatus === 'poc') complianceState.agency = 'CAP';
+                awardGoldCertificate();
+            }
+            renderComplianceModal();
+            updateUI();
+        }
         function getInspectionDeficiencies(isCap = false) {
             const findings = [];
-            const activeAnalyzers = ownedInstruments.filter(inst => inst.status === 'Online' && !isWaivedInstrument(inst));
-            if (!activeAnalyzers.length) return findings;
+            const actual = getActualLabComplexity();
+            const activeAnalyzers = actual.activeNonWaived;
             const fee = amount => (isCap ? 0 : amount);
-            if (complianceState.complexity === 'high' && (!complianceState.staffQualified || !hasQualifiedHighComplexityStaff())) {
+            const targetComplexity = complianceState.complexity || 'moderate';
+
+            if ((targetComplexity === 'moderate' || targetComplexity === 'high') && !activeAnalyzers.length) {
+                const actualDesc = actual.level === 'waived'
+                    ? 'only CLIA-waived testing'
+                    : 'no active Online non-waived analyzers';
+                findings.push({
+                    id: 'no-nonwaived-testing',
+                    blocksAccreditation: true,
+                    requiresActualFix: true,
+                    text: `Applied for ${targetComplexity.toUpperCase()} Complexity ${isCap ? 'CAP Accreditation' : 'CMS Certificate of Compliance'}, but the laboratory currently has ${actualDesc}. ${isCap ? 'CAP only accredits active non-waived (Moderate or High Complexity) testing and cannot award accreditation to a waived-only laboratory.' : 'CMS cannot award a Certificate of Compliance without active non-waived testing to survey.'}`,
+                    fine: 0,
+                    nonMonetary: true,
+                    action: 'Either downgrade your CLIA certificate to a Certificate of Waiver (for waived-only testing) or bring a verified non-waived analyzer Online and reapply.'
+                });
+                if (targetComplexity === 'high' && (!complianceState.staffQualified || !hasQualifiedHighComplexityStaff())) {
+                    findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS/Lead Tech testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
+                }
+                return findings;
+            }
+
+            if (targetComplexity === 'high' && actual.level !== 'high') {
+                findings.push({
+                    id: 'complexity-mismatch',
+                    requiresActualFix: true,
+                    text: `Applied for High Complexity ${isCap ? 'CAP Accreditation' : 'CMS Certificate of Compliance'}, but only Moderate-Complexity automated testing is currently active (no High-Complexity testing such as in-house manual differentials is being performed).`,
+                    fine: 0,
+                    nonMonetary: true,
+                    action: 'Amend Form CMS-116 to Moderate Complexity, or activate High-Complexity in-house manual differentials with qualified MLS/Lead Tech staff.'
+                });
+            }
+            if (targetComplexity === 'high' && (!complianceState.staffQualified || !hasQualifiedHighComplexityStaff())) {
                 findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS/Lead Tech testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
             }
             const activeAnalyzersVerified = activeAnalyzers.every(inst => requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass') && isInstrumentVerified(inst));
@@ -2640,8 +2773,12 @@
         }
         function runInspection() {
             if (!complianceState.certificate || complianceState.certificate.grade === 'gold') return;
-            complianceState.deficiencies = getInspectionDeficiencies(true);
-            if (!complianceState.deficiencies.length) {
+            complianceState.deficiencies = getInspectionDeficiencies(false);
+            const blockedForNoNonWaived = complianceState.deficiencies.some(item => item.blocksAccreditation);
+            if (blockedForNoNonWaived) {
+                complianceState.pocTimer = 30;
+                alert('CMS Survey Withheld: You registered for non-waived testing, but your lab has no active non-waived analyzers Online. Open Compliance to either downgrade to a Certificate of Waiver or place verified non-waived testing Online.');
+            } else if (!complianceState.deficiencies.length) {
                 awardGoldCertificate();
                 alert('The Inspector has arrived. The laboratory passed inspection with no deficiencies.');
             } else {
@@ -2652,8 +2789,13 @@
         }
         function openCapApplicationForm() {
             if (!complianceState.certificate || complianceState.certificationPath !== 'cap' || currentDay > complianceState.capApplicationDeadlineDay || complianceState.capApplicationSubmittedDay !== null) return;
+            const actual = getActualLabComplexity();
+            const mismatchWarning = actual.level !== complianceState.complexity
+                ? `<div class="instrument-readiness-warning"><strong>Complexity readiness warning:</strong> Your CLIA registration is <strong>${(complianceState.complexity || '').toUpperCase()} Complexity</strong>, but your lab currently has <strong>${actual.label}</strong> Online. If CAP inspects before you have active ${complianceState.complexity}-complexity testing running, accreditation will be <strong>withheld</strong> (or cited for complexity mismatch).</div>`
+                : '';
             complianceContent.innerHTML = `
                 <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">Simulated Accreditation Pathway · CAP Model</span><h3>Simulated Laboratory Accreditation Application</h3><p class="devtools-note">Complete this simulated application profile to schedule the initial accreditation inspection 90–180 days from submission. <em>Educational simulation only — not an official CAP form or submission.</em></p></div>
+                ${mismatchWarning}
                 <div class="cap-application-form">
                     <label>Laboratory name<input id="cap-lab-name" type="text" autocomplete="organization" placeholder="e.g. Northstar Community Laboratory" required></label>
                     <label>Laboratory director<input id="cap-director-name" type="text" autocomplete="name" placeholder="Director name" required></label>
@@ -2720,7 +2862,11 @@
         function showCapInspectionResults() {
             if (capInspectionAlertModal) capInspectionAlertModal.style.display = 'none';
             if (complianceState.capInspectionStatus === 'results-ready') {
-                if (!complianceState.deficiencies.length) {
+                const blockedNoNonWaived = (complianceState.deficiencies || []).some(item => item.blocksAccreditation);
+                if (blockedNoNonWaived) {
+                    complianceState.capInspectionStatus = 'withheld';
+                    complianceState.pocTimer = null;
+                } else if (!complianceState.deficiencies.length) {
                     complianceState.agency = 'CAP';
                     awardGoldCertificate();
                 } else {
@@ -2736,16 +2882,40 @@
         function renderCapInspectionResults() {
             if (!capInspectionResultsContent) return;
             const passed = complianceState.capInspectionStatus === 'complete';
+            const withheld = complianceState.capInspectionStatus === 'withheld';
             const inspectionCycle = passed ? complianceState.capLastInspectionCycle : complianceState.capInspectionCycle;
             const wasReaccreditation = inspectionCycle === 'reaccreditation';
             const findings = complianceState.deficiencies || [];
+            const labelForFinding = item => {
+                if (item.id === 'no-nonwaived-testing') return 'Ineligible testing complexity (Accreditation Withheld)';
+                if (item.id === 'complexity-mismatch') return 'Complexity scope mismatch';
+                if (item.id.startsWith('verification-')) return 'Instrument verification';
+                if (item.id.startsWith('qc-')) return 'Quality control';
+                if (item.id.startsWith('competency-')) return 'Personnel competency';
+                return item.id;
+            };
             const resultRows = findings.length
-                ? `<div class="cap-results-list">${findings.map((item, index) => `<article class="cap-results-finding"><strong>Finding ${index + 1} · ${item.id.startsWith('verification-') ? 'Instrument verification' : item.id.startsWith('qc-') ? 'Quality control' : item.id.startsWith('competency-') ? 'Personnel competency' : item.id}</strong><p>${item.text}</p><small>Corrective action: ${item.action} · ${item.nonMonetary || !item.fine ? 'Non-monetary CAP deficiency (30-day POC response required)' : `Fine: $${item.fine.toLocaleString()}`}</small></article>`).join('')}</div>`
+                ? `<div class="cap-results-list">${findings.map((item, index) => `<article class="cap-results-finding"><strong>Finding ${index + 1} · ${labelForFinding(item)}</strong><p>${item.text}</p><small>Corrective action: ${item.action}${item.blocksAccreditation ? '' : ` · ${item.nonMonetary || !item.fine ? 'Non-monetary CAP deficiency (30-day POC response required)' : `Fine: $${item.fine.toLocaleString()}`}`}</small></article>`).join('')}</div>`
                 : '<p class="devtools-note">No deficiencies were identified during the CAP inspection.</p>';
+            const bannerTitle = passed
+                ? (wasReaccreditation ? 'Accreditation renewed' : 'Accreditation awarded')
+                : withheld
+                    ? 'Accreditation withheld — Testing complexity mismatch'
+                    : 'Plan of Correction required';
+            const bannerDesc = passed
+                ? (wasReaccreditation ? 'The laboratory passed its CAP reaccreditation inspection and its accreditation has been renewed for another two-year cycle.' : 'The laboratory passed its initial CAP inspection and has been awarded a Certificate of Accreditation.')
+                : withheld
+                    ? 'CAP Accreditation cannot be awarded because this laboratory has no active non-waived testing Online. Choose below whether to downgrade to a Certificate of Waiver (for waived-only testing) or defer CAP until you bring verified non-waived testing Online.'
+                    : `The ${wasReaccreditation ? 'CAP reaccreditation' : 'initial CAP'} inspection identified ${findings.length} finding(s). Resolve them within ${complianceState.pocTimer} days.`;
+            const actionsHtml = passed
+                ? '<button class="quiz-back-btn" onclick="closeCapInspectionResults()">Return to Lab</button>'
+                : withheld
+                    ? `<button class="compliance-action" onclick="downgradeToCertificateOfWaiver()">Downgrade to Certificate of Waiver ($0)</button><button class="quiz-back-btn" onclick="deferCapForNonWaivedSetup()">Defer &amp; Reapply After Adding Non-Waived Testing</button>`
+                    : '<button class="compliance-action" onclick="closeCapInspectionResults(); openComplianceModal()">Open Plan of Correction</button><button class="quiz-back-btn" onclick="closeCapInspectionResults()">Return to Lab</button>';
             capInspectionResultsContent.innerHTML = `
-                <section class="cap-results-banner ${passed ? '' : 'fail'}"><div class="cap-results-status-mark" aria-hidden="true">${passed ? '✓' : '!'}</div><div><h3>${passed ? wasReaccreditation ? 'Accreditation renewed' : 'Accreditation awarded' : 'Plan of Correction required'}</h3><p>${passed ? wasReaccreditation ? 'The laboratory passed its CAP reaccreditation inspection and its accreditation has been renewed for another two-year cycle.' : 'The laboratory passed its initial CAP inspection and has been awarded a Certificate of Accreditation.' : `The ${wasReaccreditation ? 'CAP reaccreditation' : 'initial CAP'} inspection identified ${findings.length} finding(s). Resolve them within ${complianceState.pocTimer} days.`}</p></div></section>
+                <section class="cap-results-banner ${passed ? '' : 'fail'}"><div class="cap-results-status-mark" aria-hidden="true">${passed ? '✓' : '!'}</div><div><h3>${bannerTitle}</h3><p>${bannerDesc}</p></div></section>
                 <div class="compliance-section"><h3>Inspection findings</h3>${resultRows}</div>
-                <div class="cap-results-actions">${passed ? '' : '<button class="compliance-action" onclick="closeCapInspectionResults(); openComplianceModal()">Open Plan of Correction</button>'}<button class="quiz-back-btn" onclick="closeCapInspectionResults()">Return to Lab</button></div>`;
+                <div class="cap-results-actions">${actionsHtml}</div>`;
         }
         function closeCapInspectionResults() {
             if (capInspectionResultsModal) capInspectionResultsModal.style.display = 'none';
@@ -2807,7 +2977,16 @@
                     <div class="cap-form-actions"><button class="compliance-action" id="registration-submit-btn" onclick="submitRegistration()">Submit CMS-116 (Certificate of Waiver) · $${gameConfig.waiverFee}</button></div>`;
                 return;
             }
-            const findings = complianceState.deficiencies.length ? `<div class="compliance-section"><h3>Plan of Correction <strong>${complianceState.pocTimer} days</strong></h3>${complianceState.deficiencies.map(item => `<div class="compliance-finding"><div><p>${item.text}</p><span class="compliance-fine">${item.nonMonetary || !item.fine ? 'Non-monetary CAP deficiency · Submit documented Plan of Correction' : `Corrective action fine: $${item.fine.toLocaleString()}`} | Preventive action: ${item.action}</span></div><button class="compliance-action ${item.nonMonetary || !item.fine ? '' : 'danger'}" onclick="resolveDeficiency('${item.id}')">${item.nonMonetary || !item.fine ? 'Submit CAP Response' : 'Resolve'}</button></div>`).join('')}</div>` : '';
+            const renderFindingButtons = item => {
+                if (item.id === 'no-nonwaived-testing') {
+                    return `<div style="display:flex; flex-direction:column; gap:6px;"><button class="compliance-action" onclick="downgradeToCertificateOfWaiver()">Downgrade to Waiver ($0)</button><button class="quiz-back-btn" onclick="deferCapForNonWaivedSetup()">Defer &amp; Add Non-Waived Lab</button></div>`;
+                }
+                if (item.id === 'complexity-mismatch') {
+                    return `<div style="display:flex; flex-direction:column; gap:6px;"><button class="compliance-action" onclick="amendComplexityToModerate()">Amend to Moderate ($0)</button><button class="quiz-back-btn" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="enableHighComplexityFromPoc()">${hasQualifiedHighComplexityStaff() ? 'Enable Manual Diffs (High)' : 'Hire MLS/Lead Tech for High'}</button></div>`;
+                }
+                return `<button class="compliance-action ${item.nonMonetary || !item.fine ? '' : 'danger'}" onclick="resolveDeficiency('${item.id}')">${item.nonMonetary || !item.fine ? 'Submit CAP Response' : 'Resolve'}</button>`;
+            };
+            const findings = complianceState.deficiencies.length ? `<div class="compliance-section"><h3>${complianceState.capInspectionStatus === 'withheld' ? 'Accreditation Withheld — Required Action' : `Plan of Correction <strong>${complianceState.pocTimer ?? 0} days</strong>`}</h3>${complianceState.deficiencies.map(item => `<div class="compliance-finding"><div><p>${item.text}</p><span class="compliance-fine">${item.blocksAccreditation ? 'Accreditation cannot be awarded without active non-waived testing' : item.nonMonetary || !item.fine ? 'Non-monetary CAP deficiency · Submit documented Plan of Correction' : `Corrective action fine: $${item.fine.toLocaleString()}`} | Preventive action: ${item.action}</span></div>${renderFindingButtons(item)}</div>`).join('')}</div>` : '';
             let upgradeSection = '';
             if (complianceState.complexity === 'waived') {
                 upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Scale Your Laboratory</span><h3>Upgrade to Moderate or High Complexity</h3><p class="devtools-note">File an updated CMS-116 ($${gameConfig.registrationFee.toLocaleString()}) when you are ready to acquire moderate- or high-complexity instruments and pursue CMS Compliance or CAP Accreditation.</p><button class="compliance-action" onclick="openComplexityUpgradeForm()">Upgrade CLIA Complexity · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
@@ -2824,6 +3003,8 @@
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP reaccreditation</span><h3>Inspection window: NOW</h3><p class="devtools-note">${complianceState.capReinspectionWindowDaysRemaining} days remain before the two-year reaccreditation due date. Inspection may occur on any day in this 90-day window.</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'results-ready' && complianceState.capInspectionCycle === 'reaccreditation') {
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP reaccreditation</span><h3>Inspection results are ready</h3><p class="devtools-note">Review the reaccreditation inspection results to continue.</p></div>`;
+                } else if (complianceState.capInspectionStatus === 'withheld') {
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP accreditation withheld</span><h3>No active non-waived testing to inspect</h3><p class="devtools-note">CAP cannot award accreditation to a waived-only laboratory. Downgrade to a Certificate of Waiver (if only performing waived testing) or defer CAP and reapply once you have verified non-waived testing Online.</p><div class="cap-form-actions"><button class="compliance-action" onclick="downgradeToCertificateOfWaiver()">Downgrade to Certificate of Waiver ($0)</button><button class="quiz-back-btn" onclick="deferCapForNonWaivedSetup()">Defer &amp; Reapply Later</button></div></div>`;
                 } else if (complianceState.capInspectionStatus === 'poc') {
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP inspection</span><h3>Plan of Correction in progress</h3><p class="devtools-note">Resolve non-monetary findings within ${complianceState.pocTimer} days.</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'complete') {

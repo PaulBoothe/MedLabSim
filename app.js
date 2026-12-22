@@ -188,6 +188,171 @@
         let delegationState = createDefaultDelegationState();
         let delegationFeedback = null;
         let pendingDelegationApproval = null;
+        const STAFF_NAME_POOLS = [
+            {
+                group: 'east_asian',
+                female: ['Mei', 'Ji-yeon', 'Hana', 'Linh', 'Yuki', 'Soo-jin', 'Wei', 'Min-ji', 'Haruka', 'Trang'],
+                male: ['Kenji', 'Min-ho', 'Chen', 'Hiroshi', 'Tuan', 'Jae-won', 'Jun', 'Koji', 'Duc', 'Bo'],
+                neutral: ['Sora', 'Ren', 'Kai', 'Anh', 'Haneul'],
+                last: ['Chen', 'Kim', 'Tanaka', 'Nguyen', 'Park', 'Wang', 'Sato', 'Tran', 'Lin', 'Cho', 'Yamamoto', 'Le'],
+                skins: ['porcelain', 'fair', 'warm', 'olive'],
+                hairColors: ['black', 'black', 'dark_brown'],
+                femaleHair: ['bob', 'long', 'ponytail', 'bun', 'side_part'],
+                maleHair: ['short', 'side_part', 'spiky', 'short']
+            },
+            {
+                group: 'south_asian',
+                female: ['Priya', 'Ananya', 'Nadia', 'Kavita', 'Aisha', 'Meera', 'Deepa', 'Sana', 'Divya', 'Farah'],
+                male: ['Arjun', 'Rohan', 'Tariq', 'Vikram', 'Sanjay', 'Bilal', 'Nikhil', 'Rajesh', 'Imran', 'Dev'],
+                neutral: ['Kiran', 'Ari', 'Noor', 'Devan'],
+                last: ['Patel', 'Sharma', 'Khan', 'Nair', 'Singh', 'Desai', 'Rao', 'Mehta', 'Choudhury', 'Iyer', 'Ahmed', 'Reddy'],
+                skins: ['tan', 'olive', 'brown', 'deep'],
+                hairColors: ['black', 'black', 'dark_brown'],
+                femaleHair: ['long', 'bun', 'ponytail', 'bob', 'curly'],
+                maleHair: ['short', 'side_part', 'curly', 'short']
+            },
+            {
+                group: 'hispanic',
+                female: ['Sofia', 'Camila', 'Elena', 'Valeria', 'Lucia', 'Gabriela', 'Marisol', 'Carmen', 'Isabella', 'Rosa'],
+                male: ['Mateo', 'Diego', 'Carlos', 'Javier', 'Alejandro', 'Luis', 'Rafael', 'Miguel', 'Andres', 'Hector'],
+                neutral: ['Cruz', 'Ariel', 'Gael', 'Sol'],
+                last: ['Garcia', 'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez', 'Ramirez', 'Torres', 'Morales', 'Castillo', 'Vargas', 'Reyes'],
+                skins: ['fair', 'warm', 'tan', 'olive', 'brown'],
+                hairColors: ['black', 'dark_brown', 'dark_brown', 'brown'],
+                femaleHair: ['long', 'ponytail', 'bun', 'bob', 'curly'],
+                maleHair: ['short', 'side_part', 'curly', 'spiky']
+            },
+            {
+                group: 'african_diaspora',
+                female: ['Amara', 'Nia', 'Zuri', 'Tasha', 'Simone', 'Aaliyah', 'Kendra', 'Imani', 'Chidinma', 'Maya'],
+                male: ['Marcus', 'Darius', 'Kwame', 'Malik', 'Devon', 'Isaiah', 'Tunde', 'Andre', 'Caleb', 'Jalen'],
+                neutral: ['Jordan', 'Kendall', 'Taylor', 'Avery', 'Morgan'],
+                last: ['Washington', 'Okafor', 'Brooks', 'Mensah', 'Robinson', 'Baptiste', 'Coleman', 'Adeyemi', 'Jenkins', 'Pierre', 'Banks', 'Freeman'],
+                skins: ['tan', 'brown', 'brown', 'deep', 'deep'],
+                hairColors: ['black', 'black', 'dark_brown'],
+                femaleHair: ['curly', 'curly', 'bun', 'ponytail', 'bob', 'long'],
+                maleHair: ['curly', 'short', 'bald', 'short', 'curly']
+            },
+            {
+                group: 'middle_eastern',
+                female: ['Layla', 'Yasmin', 'Samira', 'Dina', 'Salma', 'Rania', 'Mariam', 'Huda'],
+                male: ['Omar', 'Karim', 'Youssef', 'Samir', 'Rami', 'Zaid', 'Hassan', 'Nabil'],
+                neutral: ['Nour', 'Rayan', 'Sami'],
+                last: ['Haddad', 'Mansour', 'Farah', 'Khoury', 'Nassar', 'Al-Mansoor', 'Saleh', 'Boulos', 'Darwish'],
+                skins: ['fair', 'warm', 'tan', 'olive', 'brown'],
+                hairColors: ['black', 'dark_brown', 'brown'],
+                femaleHair: ['long', 'bun', 'ponytail', 'bob', 'curly'],
+                maleHair: ['short', 'side_part', 'curly', 'short']
+            },
+            {
+                group: 'european_na',
+                female: ['Hannah', 'Claire', 'Katarina', 'Rachel', 'Emily', 'Nora', 'Olivia', 'Freya', 'Megan', 'Giulia', 'Tessa', 'Natasha'],
+                male: ['Liam', 'Nathan', 'Owen', 'Lukas', 'Ethan', 'Patrick', 'Marco', 'Daniel', 'Tomasz', 'Samuel', 'Ben', 'Henrik'],
+                neutral: ['Alex', 'Casey', 'Quinn', 'Riley', 'Sam', 'Jamie', 'Rowan'],
+                last: ['Anderson', 'O’Connor', 'Kowalski', 'Miller', 'Rossi', 'Novak', 'Sullivan', 'Bennett', 'Lindqvist', 'Campbell', 'Fischer', 'Murphy', 'Reed'],
+                skins: ['porcelain', 'fair', 'warm', 'olive'],
+                hairColors: ['dark_brown', 'brown', 'auburn', 'ginger', 'blonde', 'black', 'silver'],
+                femaleHair: ['long', 'bob', 'ponytail', 'bun', 'side_part', 'curly'],
+                maleHair: ['short', 'side_part', 'spiky', 'curly', 'bald']
+            }
+        ];
+
+        function pickRandomFrom(list) {
+            return list[Math.floor(Math.random() * list.length)];
+        }
+
+        function generateStaffIdentity(roleId, existingNames = new Set()) {
+            const roleShirts = {
+                mla: ['sky', 'emerald'],
+                mlt: ['navy', 'sky'],
+                mls: ['emerald', 'purple', 'navy'],
+                lead_tech: ['gold', 'emerald'],
+                lis_specialist: ['navy', 'sky'],
+                qa_officer: ['purple', 'navy']
+            };
+            const headShapes = ['oval', 'round', 'square', 'heart', 'long'];
+            const profGlasses = ['none', 'none', 'none', 'round', 'square', 'safety'];
+            const maleBeards = ['none', 'none', 'none', 'stubble', 'stubble', 'goatee', 'full_beard', 'mustache'];
+            const femaleEarrings = ['none', 'none', 'studs', 'hoops', 'silver_drops', 'gem_studs'];
+
+            let pool = pickRandomFrom(STAFF_NAME_POOLS);
+            let gender = Math.random() < 0.46 ? 'female' : Math.random() < 0.90 ? 'male' : 'neutral';
+            let fullName = '';
+            for (let attempt = 0; attempt < 24; attempt++) {
+                pool = pickRandomFrom(STAFF_NAME_POOLS);
+                gender = Math.random() < 0.46 ? 'female' : Math.random() < 0.90 ? 'male' : 'neutral';
+                const firstList = pool[gender] || pool.female;
+                const candidateName = `${pickRandomFrom(firstList)} ${pickRandomFrom(pool.last)}`;
+                if (!existingNames.has(candidateName)) {
+                    fullName = candidateName;
+                    break;
+                }
+            }
+            if (!fullName) {
+                const firstList = pool[gender] || pool.female;
+                fullName = `${pickRandomFrom(firstList)} ${pickRandomFrom(pool.last)}`;
+            }
+
+            const neutralHair = ['short', 'side_part', 'bob', 'curly', 'bun', 'ponytail'];
+            const hairStyle = gender === 'female'
+                ? pickRandomFrom(pool.femaleHair)
+                : gender === 'male'
+                    ? pickRandomFrom(pool.maleHair)
+                    : pickRandomFrom(neutralHair);
+
+            const beard = gender === 'male'
+                ? pickRandomFrom(maleBeards)
+                : gender === 'neutral'
+                    ? (Math.random() < 0.14 ? 'stubble' : 'none')
+                    : 'none';
+
+            const earrings = gender === 'female'
+                ? pickRandomFrom(femaleEarrings)
+                : gender === 'neutral'
+                    ? (Math.random() < 0.25 ? 'studs' : 'none')
+                    : (Math.random() < 0.08 ? 'studs' : 'none');
+
+            // Professional clinical lab headwear only: mostly no hat, occasional scrub cap (never silly hats)
+            const hat = Math.random() < 0.12 ? 'scrub_cap' : 'none';
+
+            const avatar = {
+                gender,
+                skin: pickRandomFrom(pool.skins),
+                headShape: pickRandomFrom(headShapes),
+                hairStyle,
+                hairColor: pickRandomFrom(pool.hairColors),
+                shirtColor: pickRandomFrom(roleShirts[roleId] || ['sky', 'navy', 'emerald']),
+                glasses: pickRandomFrom(profGlasses),
+                beard,
+                earrings,
+                hat
+            };
+            return { name: fullName, gender, avatar };
+        }
+
+        function getPersonnelDisplayName(member) {
+            if (!member) return 'Unknown Staff';
+            if (member.playerRole) return 'Medical Director (You)';
+            return member.name || member.title;
+        }
+
+        function getPersonnelFirstName(member) {
+            if (!member) return '';
+            if (member.playerRole) return 'Director';
+            return (member.name || '').split(/\s+/)[0] || getPersonnelShortLabel(member);
+        }
+
+        function getPersonnelAvatarHtml(member) {
+            if (!member) return personnelRoleSprite('mls');
+            if (member.playerRole || member.roleId === 'medical_director') {
+                return personnelRoleSprite('medical_director');
+            }
+            if (member.avatar && window.labCloud && typeof window.labCloud.renderStaffAvatarSvg === 'function') {
+                return `<div class="personnel-role-sprite staff-custom-avatar" aria-hidden="true">${window.labCloud.renderStaffAvatarSvg(member.avatar, 'pixel-avatar-svg', `${getPersonnelDisplayName(member)} avatar`)}</div>`;
+            }
+            return personnelRoleSprite(member.roleId);
+        }
+
         function personnelRoleSprite(roleId) {
             if (roleId === 'medical_director' && window.labCloud && typeof window.labCloud.getDirectorAvatarSvg === 'function') {
                 return `<div class="personnel-role-sprite director-custom-avatar" aria-hidden="true">${window.labCloud.getDirectorAvatarSvg('pixel-avatar-svg')}</div>`;
@@ -796,11 +961,18 @@
             }
             ownedInstruments = save.ownedInstruments;
             personnel = Array.isArray(save.personnel) ? save.personnel : [];
+            const usedStaffNames = new Set(personnel.map(m => m.name).filter(Boolean));
             personnel.forEach(member => {
                 const role = personnelRoles.find(item => item.id === member.roleId);
                 if (role && !role.playerRole && role.annualSalary) {
                     member.annualSalary = role.annualSalary;
                     member.salary = role.salary;
+                }
+                if (!member.name || !member.avatar) {
+                    const identity = generateStaffIdentity(member.roleId, usedStaffNames);
+                    member.name ||= identity.name;
+                    member.avatar ||= identity.avatar;
+                    usedStaffNames.add(member.name);
                 }
                 member.assignedInstrumentId ??= null;
                 member.training = member.training && typeof member.training === 'object' ? member.training : {};
@@ -914,8 +1086,12 @@
         window.loadSimulatorFromSnapshot = loadSimulatorFromSnapshot;
         window.resetSimulatorStateInMemory = resetSimulatorStateInMemory;
         window.refreshPersonnelViews = () => {
+            renderOwnedInstrumentSprites();
             if (document.getElementById('personnel-modal')?.style.display === 'flex') {
                 renderPersonnelModal();
+            }
+            if (activeStaffProfileId && document.getElementById('staff-profile-modal')?.style.display === 'flex') {
+                openStaffProfileModal(activeStaffProfileId);
             }
         };
 
@@ -1204,12 +1380,12 @@
                     const worker = document.createElement('span');
                     worker.className = 'assigned-worker-sprite';
                     worker.dataset.draggablePersonnelId = assignedMember.id;
-                    worker.title = `${assignedMember.title} · Runs all ${cluster.members.length} linked machines · Drag back to dock to unassign`;
-                    worker.innerHTML = personnelRoleSprite(assignedMember.roleId);
+                    worker.title = `${getPersonnelDisplayName(assignedMember)} (${getPersonnelShortLabel(assignedMember)}) · Runs all ${cluster.members.length} linked machines · Drag back to dock to unassign`;
+                    worker.innerHTML = getPersonnelAvatarHtml(assignedMember);
                     worker.onclick = event => event.stopPropagation();
                     slot.appendChild(worker);
                     const label = document.createElement('span');
-                    label.textContent = `${getPersonnelShortLabel(assignedMember)} · ${cluster.members.length} units`;
+                    label.textContent = `${getPersonnelFirstName(assignedMember)} (${getPersonnelShortLabel(assignedMember)}) · ${cluster.members.length} units`;
                     slot.appendChild(label);
                 } else {
                     slot.append(`Drop 1 staff (${cluster.members.length} units)`);
@@ -1541,10 +1717,10 @@
                     trainingPanel.innerHTML = `
                         <div class="instrument-training-header">
                             <div class="workstation-staff-summary">
-                                <span class="workstation-staff-avatar">${personnelRoleSprite(assignedWorker.roleId)}</span>
+                                <span class="workstation-staff-avatar">${getPersonnelAvatarHtml(assignedWorker)}</span>
                                 <div>
                                     <span class="instrument-detail-kicker">Workstation Staff Training</span>
-                                    <h3>${assignedWorker.title}</h3>
+                                    <h3>${getPersonnelDisplayName(assignedWorker)} <small style="color:var(--text-muted); font-weight:600;">(${getPersonnelShortLabel(assignedWorker)})</small></h3>
                                 </div>
                             </div>
                             <span class="status-badge ${badgeClass}">${comp.label}</span>
@@ -1642,12 +1818,12 @@
                     const worker = document.createElement('span');
                     worker.className = 'assigned-worker-sprite';
                     worker.dataset.draggablePersonnelId = assignedMember.id;
-                    worker.title = `${assignedMember.title} · Drag to another analyzer or back to the personnel dock`;
-                    worker.innerHTML = personnelRoleSprite(assignedMember.roleId);
+                    worker.title = `${getPersonnelDisplayName(assignedMember)} (${assignedMember.title}) · Drag to another analyzer or back to the personnel dock`;
+                    worker.innerHTML = getPersonnelAvatarHtml(assignedMember);
                     worker.onclick = event => event.stopPropagation();
                     slot.appendChild(worker);
                     const label = document.createElement('span');
-                    label.textContent = getPersonnelShortLabel(assignedMember);
+                    label.textContent = `${getPersonnelFirstName(assignedMember)} (${getPersonnelShortLabel(assignedMember)})`;
                     slot.appendChild(label);
                 } else {
                     slot.append('Drop staff here');
@@ -1692,8 +1868,8 @@
                 token.type = 'button';
                 token.className = 'floor-personnel-token';
                 token.dataset.draggablePersonnelId = member.id;
-                token.innerHTML = `${personnelRoleSprite(member.roleId)}<span>${getPersonnelShortLabel(member)}</span>`;
-                token.title = `${member.title} · Drag to an analyzer staff slot`;
+                token.innerHTML = `${getPersonnelAvatarHtml(member)}<span>${getPersonnelFirstName(member)} · ${getPersonnelShortLabel(member)}</span>`;
+                token.title = `${getPersonnelDisplayName(member)} (${member.title}) · Drag to an analyzer staff slot`;
                 workerContainer.appendChild(token);
             });
         }
@@ -3137,9 +3313,13 @@
         function hirePersonnel(roleId) {
             const role = personnelRoles.find(item => item.id === roleId);
             if (!role || role.playerRole || currentDay < role.unlockDay) return;
+            const usedNames = new Set(personnel.map(m => m.name).filter(Boolean));
+            const identity = generateStaffIdentity(role.id, usedNames);
             personnel.push({
                 id: `staff_${personnelIdCounter++}`,
                 roleId: role.id,
+                name: identity.name,
+                avatar: identity.avatar,
                 title: role.title,
                 salary: role.salary,
                 annualSalary: role.annualSalary,
@@ -3151,7 +3331,7 @@
                 delegatedSupervisor: false,
                 delegatedDay: null
             });
-            recordTurnEvent({ category: 'event', severity: 'info', title: `Staff Hired: ${role.title}`, detail: `Hired ${role.title} ($${role.salary.toFixed(2)}/day).` });
+            recordTurnEvent({ category: 'event', severity: 'info', title: `Staff Hired: ${identity.name} (${getPersonnelShortLabel({ roleId: role.id, title: role.title })})`, detail: `Hired ${identity.name} as ${role.title} ($${role.salary.toFixed(2)}/day).` });
             renderPersonnelFloorDock();
             renderPersonnelModal();
             updateUI();
@@ -3299,10 +3479,10 @@
             body.innerHTML = `
                 <div class="delegation-letter-card">
                     <div class="delegation-letter-header">
-                        <span class="delegation-letter-avatar">${personnelRoleSprite(candidate.roleId)}</span>
+                        <span class="delegation-letter-avatar">${getPersonnelAvatarHtml(candidate)}</span>
                         <div>
-                            <strong>${candidate.title}</strong>
-                            <span class="delegation-cred-line">${role?.degree || ''} · ${exp.toFixed(1)} yrs experience</span>
+                            <strong>${getPersonnelDisplayName(candidate)}</strong>
+                            <span class="delegation-cred-line">${candidate.title} · ${role?.degree || ''} · ${exp.toFixed(1)} yrs experience</span>
                             <span class="delegation-citation-pill">${pos.citation}</span>
                         </div>
                     </div>
@@ -3310,7 +3490,7 @@
                     <div class="delegation-letter-statement">
                         <h4>Written Delegation Authorization</h4>
                         <p>Under CLIA (42 CFR §493.1407 / §493.1445) and CAP accreditation standards, delegating <strong>${pos.title}</strong> duties to a non-Director requires documented <strong>written permission</strong> from the Laboratory Director:</p>
-                        <p class="delegation-quote">“I, as Laboratory Director, hereby delegate the duties of <strong>${pos.title}</strong> (${pos.scope}) to <strong>${candidate.title}</strong>, effective Day ${currentDay}, having verified their CLIA credentials. I acknowledge that ultimate regulatory responsibility remains with the Laboratory Director.”</p>
+                        <p class="delegation-quote">“I, as Laboratory Director, hereby delegate the duties of <strong>${pos.title}</strong> (${pos.scope}) to <strong>${getPersonnelDisplayName(candidate)} (${candidate.title})</strong>, effective Day ${currentDay}, having verified their CLIA credentials. I acknowledge that ultimate regulatory responsibility remains with the Laboratory Director.”</p>
                         <p class="devtools-note"><strong>Delegated scope:</strong> ${pos.dutiesText}</p>
                     </div>
                 </div>
@@ -3344,13 +3524,13 @@
             delegationFeedback = {
                 type: 'success',
                 title: `Written Permission Issued · ${pos.title}`,
-                text: `${candidate.title} is formally authorized in writing as ${pos.title} (Day ${currentDay}).`
+                text: `${getPersonnelDisplayName(candidate)} (${candidate.title}) is formally authorized in writing as ${pos.title} (Day ${currentDay}).`
             };
             recordTurnEvent({
                 category: 'event',
                 severity: 'info',
                 title: `Written Delegation Issued: ${pos.title}`,
-                detail: `Laboratory Director issued written permission delegating ${pos.title} duties to ${candidate.title} (${pos.citation}).`
+                detail: `Laboratory Director issued written permission delegating ${pos.title} duties to ${getPersonnelDisplayName(candidate)} (${candidate.title}, ${pos.citation}).`
             });
             closeDelegationPermissionModal();
             renderPersonnelModal();
@@ -3382,7 +3562,7 @@
                 const pos = DELEGATION_POSITIONS.find(p => p.id === posId);
                 if (member && pos) {
                     seen.add(member.id);
-                    signers.push({ id: member.id, label: `${member.title} (${pos.title} · Written Permission Day ${slot.issuedDay ?? 1})` });
+                    signers.push({ id: member.id, label: `${getPersonnelDisplayName(member)} · ${pos.title} (Written Permission Day ${slot.issuedDay ?? 1})` });
                 }
             });
             return signers;
@@ -3683,9 +3863,9 @@
 
                 const assignedHtml = assignee
                     ? `<div class="delegation-slot-assigned ${assignee.playerRole ? 'director-filled' : 'delegate-filled'}">
-                            <span class="delegation-mini-avatar">${personnelRoleSprite(assignee.roleId)}</span>
+                            <span class="delegation-mini-avatar">${getPersonnelAvatarHtml(assignee)}</span>
                             <div class="delegation-assigned-meta">
-                                <strong>${assignee.title}${assignee.playerRole ? ' (You)' : ''}</strong>
+                                <strong>${getPersonnelDisplayName(assignee)}${assignee.playerRole ? '' : ` · ${getPersonnelShortLabel(assignee)}`}</strong>
                                 <small>${assigneeRole?.degree || ''} · ${assigneeExp.toFixed(1)} yrs exp.</small>
                                 <span class="delegation-perm-badge ${assignee.playerRole ? 'native' : 'written'}">${assignee.playerRole ? 'Inherent Director Authority (No Written Permission Needed)' : `✓ Written Permission Issued · Day ${slotState.issuedDay ?? 1}`}</span>
                             </div>
@@ -3717,14 +3897,14 @@
                     : '';
                 return `
                     <div class="delegation-person-card" data-delegation-staff-id="${member.id}" title="Drag onto a CLIA/CAP position slot on the left">
-                        <span class="delegation-person-avatar">${personnelRoleSprite(member.roleId)}</span>
+                        <span class="delegation-person-avatar">${getPersonnelAvatarHtml(member)}</span>
                         <div class="delegation-person-info">
                             <div class="delegation-person-name">
-                                <strong>${member.title}${member.playerRole ? ' (You)' : ''}</strong>
+                                <strong>${getPersonnelDisplayName(member)}</strong>
                                 <span class="delegation-drag-hint">⋮⋮ Drag</span>
                             </div>
-                            <span class="delegation-cred-line">${role?.degree || ''}</span>
-                            <span class="delegation-exp-line">${member.playerRole ? '10+ yrs · All CLIA roles eligible' : `${exp.toFixed(1)} yrs ${role?.nonwaivedExperience ? 'nonwaived' : role?.id === 'lis_specialist' ? 'LIS/IT' : 'waived'} exp.`}</span>
+                            <span class="delegation-cred-line">${member.playerRole ? role?.degree || '' : `${member.title}`}</span>
+                            <span class="delegation-exp-line">${member.playerRole ? '10+ yrs · All CLIA roles eligible' : `${role?.degree || ''} · ${exp.toFixed(1)} yrs exp.`}</span>
                             ${roleChips}
                         </div>
                     </div>`;
@@ -3798,6 +3978,116 @@
             const modal = document.getElementById('role-info-modal');
             if (modal) modal.style.display = 'none';
         }
+        let activeStaffProfileId = null;
+        function closeStaffProfileModal() {
+            const modal = document.getElementById('staff-profile-modal');
+            if (modal) modal.style.display = 'none';
+            activeStaffProfileId = null;
+        }
+        function openStaffProfileModal(memberId) {
+            const member = getAllDelegationCandidates().find(c => c.id === memberId);
+            const modal = document.getElementById('staff-profile-modal');
+            const titleEl = document.getElementById('staff-profile-title');
+            const body = document.getElementById('staff-profile-body');
+            if (!member || !modal || !body) return;
+            activeStaffProfileId = memberId;
+            const role = personnelRoles.find(r => r.id === member.roleId);
+            const displayName = getPersonnelDisplayName(member);
+            const expTotal = getStaffExperienceYears(member);
+            const priorExp = Number.isFinite(member.priorExperienceYears) ? member.priorExperienceYears : (role?.baseExperienceYears ?? 0);
+            const inLabDays = Math.max(0, currentDay - (member.hiredDay ?? 1));
+            const assignedInsts = !member.playerRole ? ownedInstruments.filter(inst => inst.staffAssignmentId === member.id) : [];
+
+            if (titleEl) titleEl.textContent = displayName;
+
+            const delegatedPositions = DELEGATION_POSITIONS.filter(pos => {
+                if (pos.lockedToDirector) return Boolean(member.playerRole);
+                const slot = delegationState[pos.id];
+                return slot?.assigneeId === member.id && (member.playerRole || slot.writtenPermission);
+            });
+
+            const delegationsHtml = delegatedPositions.length
+                ? `<div class="staff-profile-list">${delegatedPositions.map(pos => {
+                    const slot = delegationState[pos.id];
+                    const badgeText = pos.lockedToDirector
+                        ? 'Permanent Director Authority'
+                        : member.playerRole
+                            ? 'Inherent Director Authority'
+                            : `✓ Written Permission · Day ${slot?.issuedDay ?? 1}`;
+                    return `
+                        <div class="staff-profile-item">
+                            <div>
+                                <strong>${pos.title}</strong>
+                                <span class="budget-formula">${pos.citation} · ${pos.scope}</span>
+                            </div>
+                            <span class="delegation-perm-badge ${member.playerRole ? 'native' : 'written'}">${badgeText}</span>
+                        </div>`;
+                }).join('')}</div>`
+                : `<div class="staff-profile-empty"><span>No active CLIA/CAP delegations assigned.</span><button type="button" class="personnel-inline-link" onclick="closeStaffProfileModal(); openPersonnelFolder('delegation')">Open Delegation Tab ▸</button></div>`;
+
+            const trainingEntries = !member.playerRole
+                ? Object.entries(member.training || {}).map(([catId, info]) => {
+                    const cat = getCatalogItem(catId);
+                    const history = Array.isArray(member.competencies?.[catId]) ? member.competencies[catId] : [];
+                    const comp = getStaffCompetencyStatus(member, catId);
+                    return { cat, info, history, comp };
+                }).filter(e => e.cat)
+                : [];
+
+            const trainingHtml = member.playerRole
+                ? `<p class="devtools-note" style="margin:0;">As Laboratory Director, you authorize initial staff training, 6-element competency assessments, SOPs, and written CLIA delegations across the laboratory.</p>`
+                : trainingEntries.length
+                    ? `<div class="staff-profile-list">${trainingEntries.map(({ cat, info, history, comp }) => `
+                        <div class="staff-profile-item">
+                            <div>
+                                <strong>${cat.name}</strong>
+                                <span class="budget-formula">Initial training completed Day ${info.trainedDay} · Signed by ${info.signedBy}${history.length ? ` · ${history.length} competency assessment${history.length === 1 ? '' : 's'} logged` : ''}</span>
+                            </div>
+                            <span class="status-badge ${comp.status === 'current' ? 'badge-pass' : comp.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${comp.label}</span>
+                        </div>`).join('')}</div>`
+                    : `<div class="staff-profile-empty"><span>No analyzer training completed yet. Drag ${getPersonnelFirstName(member)} onto an analyzer on the lab floor and open its workstation to sign off initial training.</span></div>`;
+
+            const assignmentHtml = member.playerRole
+                ? '<strong>Laboratory-Wide Oversight</strong><small>Medical Director</small>'
+                : assignedInsts.length
+                    ? `<strong>${assignedInsts.map(i => i.name).join(' + ')}</strong><button type="button" class="personnel-inline-link" style="margin-left:0; padding-left:0;" onclick="closeStaffProfileModal(); closePersonnelModal(); openInstrumentDetail('${assignedInsts[0].id}')">Open Workstation ▸</button>`
+                    : '<strong>Unassigned</strong><small>Available in Personnel Dock</small>';
+
+            body.innerHTML = `
+                <div class="staff-profile-hero">
+                    <span class="staff-profile-avatar">${getPersonnelAvatarHtml(member)}</span>
+                    <div class="staff-profile-identity">
+                        <span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>
+                        <h3>${displayName}</h3>
+                        <button type="button" class="role-title-link staff-profile-role-btn" onclick="openRoleInfoModal('${member.roleId}')">${member.title} <span class="role-title-info-icon">ⓘ Schooling &amp; CLIA Rules</span></button>
+                        <span class="delegation-cred-line">${role?.degree || ''}</span>
+                    </div>
+                </div>
+
+                <div class="scoreboard-summary staff-profile-kpis">
+                    <div class="scoreboard-kpi"><span>Hire Date</span><strong>Day ${member.hiredDay ?? 1}</strong><small class="staff-kpi-sub">${inLabDays} day${inLabDays === 1 ? '' : 's'} on staff</small></div>
+                    <div class="scoreboard-kpi"><span>Experience</span><strong>${member.playerRole ? '10+ yrs' : `${expTotal.toFixed(1)} yrs`}</strong><small class="staff-kpi-sub">${member.playerRole ? 'Board-Certified' : `${priorExp} yrs prior + ${(expTotal - priorExp).toFixed(1)} in-lab`}</small></div>
+                    <div class="scoreboard-kpi"><span>Compensation</span><strong>${member.playerRole ? 'Director' : `$${Number(member.salary).toFixed(2)}/day`}</strong><small class="staff-kpi-sub">${member.playerRole ? '$0 payroll' : `$${Number(member.annualSalary || 0).toLocaleString()}/year`}</small></div>
+                    <div class="scoreboard-kpi"><span>Assignment</span><div class="staff-kpi-assign">${assignmentHtml}</div></div>
+                </div>
+
+                <div class="compliance-section">
+                    <h3>Active CLIA &amp; CAP Delegations</h3>
+                    ${delegationsHtml}
+                </div>
+
+                <div class="compliance-section">
+                    <h3>Training &amp; Competency Completed</h3>
+                    ${trainingHtml}
+                </div>
+
+                <div class="cap-form-actions">
+                    ${member.playerRole ? '<button type="button" class="quiz-back-btn" onclick="closeStaffProfileModal(); window.labCloud && window.labCloud.openAvatarModal(false)">Customize Avatar</button>' : `<button type="button" class="personnel-fire-btn" style="margin-right:auto; width:auto; padding:9px 14px;" onclick="closeStaffProfileModal(); firePersonnel('${member.id}')">Fire Employee</button>`}
+                    <button type="button" class="compliance-action" onclick="closeStaffProfileModal()">Close</button>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
         function renderPersonnelModal() {
             const content = document.getElementById('personnel-content');
             const existingTab = document.getElementById('personnel-existing-tab');
@@ -3826,6 +4116,7 @@
             if (activePersonnelFolder === 'existing') {
                 content.innerHTML = `<div class="personnel-list">${existingPersonnel.map(member => {
                     const role = personnelRoles.find(item => item.id === member.roleId);
+                    const displayName = getPersonnelDisplayName(member);
                     const assignedInsts = !member.playerRole ? ownedInstruments.filter(inst => inst.staffAssignmentId === member.id) : [];
                     const primaryInst = assignedInsts[0] || null;
                     const delegatedTitles = !member.playerRole ? getMemberDelegatedPositionTitles(member.id) : [];
@@ -3850,7 +4141,7 @@
                         <div class="personnel-card-actions">
                             <button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>
                         </div>`;
-                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3><button type="button" class="role-title-link" onclick="openRoleInfoModal('${member.roleId}')" title="Click for schooling and CLIA delegation eligibility">${member.title} <span class="role-title-info-icon">ⓘ</span></button></h3><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
+                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}"><button type="button" class="existing-avatar-btn" onclick="openStaffProfileModal('${member.id}')" title="View ${displayName}'s profile">${getPersonnelAvatarHtml(member)}</button><div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><div class="existing-name-block"><button type="button" class="existing-name-btn" onclick="openStaffProfileModal('${member.id}')" title="View ${displayName}'s employee profile"><strong>${displayName}</strong> <span class="role-title-info-icon">▸</span></button><span class="existing-role-sub">${member.title}</span></div><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
                 }).join('')}</div>`;
                 return;
             }

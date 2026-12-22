@@ -1341,6 +1341,10 @@ window.labCloud = {
         className,
         label: 'Medical Director avatar'
     }),
+    renderStaffAvatarSvg: (avatarConfig, className = 'pixel-avatar-svg', label = 'Staff avatar') => renderAvatarSvg(sanitizeAvatar(avatarConfig), {
+        className,
+        label
+    }),
     openScoreboardModal,
     closeScoreboardModal,
     sortScoreboardBy,

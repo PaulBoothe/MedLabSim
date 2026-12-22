@@ -3827,6 +3827,41 @@
             updateUI();
             scheduleGameSave();
         }
+        function openDelegationPositionModal(positionId) {
+            const pos = DELEGATION_POSITIONS.find(p => p.id === positionId);
+            const modal = document.getElementById('role-info-modal');
+            const titleEl = document.getElementById('role-info-title');
+            const body = document.getElementById('role-info-body');
+            if (!pos || !modal || !body) return;
+            if (titleEl) titleEl.textContent = pos.title;
+
+            const permSummary = pos.lockedToDirector
+                ? 'Non-delegable — must be held permanently by the Laboratory Director.'
+                : 'Written permission signed by the Laboratory Director is required whenever delegated to non-Director staff. No written permission is needed if held directly by the Medical Director.';
+
+            body.innerHTML = `
+                <div class="delegation-pos-modal-meta">
+                    <span class="delegation-scope-tag ${pos.lockedToDirector ? 'locked' : ''}">${pos.scope}</span>
+                    <span class="delegation-citation-pill">${pos.citation}</span>
+                </div>
+                <div class="compliance-section">
+                    <h3>Complexity &amp; Scope</h3>
+                    <p class="devtools-note" style="margin:0; color:var(--text-main); line-height:1.5;"><strong>${pos.scope}</strong> — ${pos.dutiesText}</p>
+                </div>
+                <div class="compliance-section">
+                    <h3>CLIA Qualifications Required</h3>
+                    <p class="devtools-note" style="margin:0; color:var(--text-main); line-height:1.5;">${pos.requirementsText}</p>
+                </div>
+                <div class="compliance-section">
+                    <h3>Written Permission Rule</h3>
+                    <p class="devtools-note" style="margin:0; color:var(--text-main); line-height:1.5;">${permSummary}</p>
+                </div>
+                <div class="cap-form-actions">
+                    <button type="button" class="quiz-back-btn" onclick="closeRoleInfoModal()">Close</button>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
         function renderDelegationTab(content) {
             const candidates = getAllDelegationCandidates();
             const feedbackHtml = delegationFeedback
@@ -3836,21 +3871,17 @@
             const slotsHtml = DELEGATION_POSITIONS.map(pos => {
                 if (pos.lockedToDirector) {
                     return `
-                        <article class="delegation-slot-card locked-director" data-delegation-slot-id="${pos.id}">
-                            <div class="delegation-slot-top">
-                                <div>
-                                    <span class="delegation-scope-tag locked">${pos.scope}</span>
-                                    <h4>${pos.title}</h4>
-                                </div>
-                                <span class="delegation-citation-pill">${pos.citation}</span>
-                            </div>
-                            <p class="delegation-slot-req"><strong>CLIA Rule:</strong> ${pos.requirementsText}</p>
-                            <p class="delegation-slot-duties">${pos.dutiesText}</p>
-                            <div class="delegation-slot-assigned director-locked-badge">
-                                <span class="delegation-mini-avatar">${personnelRoleSprite('medical_director')}</span>
-                                <div>
-                                    <strong>Medical Director (You) · Non-Delegable</strong>
-                                    <small>MD/DO · Ultimate accountability stays with the Director</small>
+                        <article class="delegation-slot-card delegation-slot-row locked-director" data-delegation-slot-id="${pos.id}">
+                            <button type="button" class="delegation-pos-title-btn" onclick="openDelegationPositionModal('${pos.id}')" title="Click to view complexity and qualifications">
+                                <span>${pos.title}</span><span class="role-title-info-icon">ⓘ</span>
+                            </button>
+                            <div class="delegation-row-slot">
+                                <div class="delegation-slot-assigned director-locked-badge">
+                                    <span class="delegation-mini-avatar">${personnelRoleSprite('medical_director')}</span>
+                                    <div class="delegation-assigned-meta">
+                                        <strong>Medical Director (You)</strong>
+                                        <span class="delegation-perm-badge native">Non-Delegable</span>
+                                    </div>
                                 </div>
                             </div>
                         </article>`;
@@ -3858,54 +3889,38 @@
 
                 const slotState = delegationState[pos.id] || { assigneeId: null, writtenPermission: false, issuedDay: null };
                 const assignee = candidates.find(c => c.id === slotState.assigneeId) || null;
-                const assigneeRole = assignee ? personnelRoles.find(r => r.id === assignee.roleId) : null;
-                const assigneeExp = assignee ? getStaffExperienceYears(assignee) : 0;
 
                 const assignedHtml = assignee
                     ? `<div class="delegation-slot-assigned ${assignee.playerRole ? 'director-filled' : 'delegate-filled'}">
                             <span class="delegation-mini-avatar">${getPersonnelAvatarHtml(assignee)}</span>
                             <div class="delegation-assigned-meta">
                                 <strong>${getPersonnelDisplayName(assignee)}${assignee.playerRole ? '' : ` · ${getPersonnelShortLabel(assignee)}`}</strong>
-                                <small>${assigneeRole?.degree || ''} · ${assigneeExp.toFixed(1)} yrs exp.</small>
-                                <span class="delegation-perm-badge ${assignee.playerRole ? 'native' : 'written'}">${assignee.playerRole ? 'Inherent Director Authority (No Written Permission Needed)' : `✓ Written Permission Issued · Day ${slotState.issuedDay ?? 1}`}</span>
+                                <span class="delegation-perm-badge ${assignee.playerRole ? 'native' : 'written'}">${assignee.playerRole ? 'Director Authority' : `✓ Written Permission (D${slotState.issuedDay ?? 1})`}</span>
                             </div>
-                            <button type="button" class="delegation-clear-btn" onclick="clearDelegationSlot('${pos.id}')">Remove</button>
+                            <button type="button" class="delegation-clear-btn" onclick="clearDelegationSlot('${pos.id}')" title="Remove from slot">&times;</button>
                        </div>`
-                    : `<div class="delegation-drop-placeholder">Drag a qualified person here to assign${pos.requiresWrittenPermission ? ' (written permission required for non-Director staff)' : ''}</div>`;
+                    : `<div class="delegation-drop-placeholder">Drop qualified staff here</div>`;
 
                 return `
-                    <article class="delegation-slot-card ${assignee ? 'occupied' : 'vacant'}" data-delegation-slot-id="${pos.id}">
-                        <div class="delegation-slot-top">
-                            <div>
-                                <span class="delegation-scope-tag">${pos.scope}</span>
-                                <h4>${pos.title}</h4>
-                            </div>
-                            <span class="delegation-citation-pill">${pos.citation}</span>
-                        </div>
-                        <p class="delegation-slot-req"><strong>Qualifications:</strong> ${pos.requirementsText}</p>
-                        <p class="delegation-slot-duties">${pos.dutiesText}</p>
-                        ${assignedHtml}
+                    <article class="delegation-slot-card delegation-slot-row ${assignee ? 'occupied' : 'vacant'}" data-delegation-slot-id="${pos.id}">
+                        <button type="button" class="delegation-pos-title-btn" onclick="openDelegationPositionModal('${pos.id}')" title="Click to view complexity and qualifications">
+                            <span>${pos.title}</span><span class="role-title-info-icon">ⓘ</span>
+                        </button>
+                        <div class="delegation-row-slot">${assignedHtml}</div>
                     </article>`;
             }).join('');
 
             const candidatesHtml = candidates.map(member => {
-                const role = personnelRoles.find(r => r.id === member.roleId);
                 const exp = getStaffExperienceYears(member);
-                const activeRoles = getMemberDelegatedPositionTitles(member.id);
-                const roleChips = activeRoles.length
-                    ? `<div class="delegation-member-roles">${activeRoles.map(t => `<span class="delegation-role-chip">★ ${t}</span>`).join('')}</div>`
-                    : '';
                 return `
-                    <div class="delegation-person-card" data-delegation-staff-id="${member.id}" title="Drag onto a CLIA/CAP position slot on the left">
+                    <div class="delegation-person-card" data-delegation-staff-id="${member.id}" title="Drag onto a position slot on the left">
                         <span class="delegation-person-avatar">${getPersonnelAvatarHtml(member)}</span>
                         <div class="delegation-person-info">
                             <div class="delegation-person-name">
                                 <strong>${getPersonnelDisplayName(member)}</strong>
-                                <span class="delegation-drag-hint">⋮⋮ Drag</span>
+                                <span class="delegation-drag-hint">⋮⋮</span>
                             </div>
-                            <span class="delegation-cred-line">${member.playerRole ? role?.degree || '' : `${member.title}`}</span>
-                            <span class="delegation-exp-line">${member.playerRole ? '10+ yrs · All CLIA roles eligible' : `${role?.degree || ''} · ${exp.toFixed(1)} yrs exp.`}</span>
-                            ${roleChips}
+                            <span class="delegation-exp-line">${member.playerRole ? 'MD/DO · Director' : `${getPersonnelShortLabel(member)} · ${exp.toFixed(1)} yrs exp.`}</span>
                         </div>
                     </div>`;
             }).join('');
@@ -3915,17 +3930,16 @@
                 <div class="delegation-workspace">
                     <div class="delegation-slots-column">
                         <div class="delegation-col-header">
-                            <h3>CLIA &amp; CAP Position Slots</h3>
-                            <span>Drag qualified staff into a slot · Eligible slots glow green</span>
+                            <h3>Delegation Positions</h3>
+                            <span>Click any title for complexity &amp; qualifications</span>
                         </div>
                         <div class="delegation-slots-list">${slotsHtml}</div>
                     </div>
                     <aside class="delegation-roster-column">
                         <div class="delegation-col-header">
                             <h3>Available Personnel</h3>
-                            <span>${candidates.length} on roster</span>
+                            <span>${candidates.length}</span>
                         </div>
-                        <p class="devtools-note" style="margin:0 0 10px;">One qualified person may hold multiple CLIA slots. Non-Director delegations require Director-signed <strong>written permission</strong>.</p>
                         <div class="delegation-roster-list">${candidatesHtml}</div>
                     </aside>
                 </div>

@@ -19,13 +19,100 @@
             'Evaluation of problem-solving skills and troubleshooting workflow'
         ];
         const personnelRoles = [
-            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', degree: 'High School / Phlebotomy Cert.', degreeLevel: 'cert', clinicalLabScience: false, nonwaivedExperience: false, baseExperienceYears: 1, description: 'Supports specimen receipt, labeling, preparation, and CLIA-waived testing. Does not perform moderate- or high-complexity testing or QC review.', annualSalary: 43700, salary: 43700 / 365, unlockDay: 1 },
-            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', degree: 'Associate Degree (MLT)', degreeLevel: 'associate', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 2, description: 'Performs routine moderate-complexity testing and quality-control tasks across laboratory analyzers.', annualSalary: 63520, salary: 63520 / 365, unlockDay: 1 },
-            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', degree: 'Bachelor’s Degree (MLS/CLS)', degreeLevel: 'bachelor', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 2, description: 'Performs high-complexity bench testing and manual differentials, supports troubleshooting and QC review, and is eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, unlockDay: 1 },
-            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', degree: 'Bachelor’s Degree (MLS/CLS)', degreeLevel: 'bachelor', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 5, description: 'Supports General Supervisor duties, instrument verification coordination, inspection preparation, and formal competency sign-off delegation.', annualSalary: 92000, salary: 92000 / 365, unlockDay: 30 },
-            { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', degree: 'Bachelor’s Degree (Health IT)', degreeLevel: 'bachelor_it', clinicalLabScience: false, nonwaivedExperience: false, baseExperienceYears: 3, description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, unlockDay: 45 },
-            { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', degree: 'Bachelor’s Degree (MLS / QA)', degreeLevel: 'bachelor', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 4, description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, unlockDay: 75 },
-            { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', degree: 'MD/DO (Board-Certified Pathologist)', degreeLevel: 'md', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 10, description: 'Provides laboratory direction, approves procedures and verification, delegates competency supervision, and leads the compliance program.', annualSalary: 0, salary: 0, playerRole: true, unlockDay: 1 }
+            {
+                id: 'mla',
+                tier: 'Tier 1 · Entry',
+                title: 'Medical Laboratory Assistant (MLA)',
+                hireable: true,
+                degree: 'High School Diploma / Phlebotomy or Lab Assistant Certificate',
+                schoolingSummary: 'High school diploma or GED plus phlebotomy / laboratory assistant certificate or structured on-the-job training. No college clinical laboratory degree required.',
+                degreeLevel: 'cert',
+                clinicalLabScience: false,
+                nonwaivedExperience: false,
+                baseExperienceYears: 1,
+                description: 'Supports specimen receipt, labeling, preparation, and CLIA-waived testing. Does not perform moderate- or high-complexity testing or QC review.',
+                annualSalary: 43700,
+                salary: 43700 / 365,
+                unlockDay: 1,
+                delegationEligibility: [
+                    { role: 'CLIA-Waived Testing (IFU)', eligible: true, timing: 'Day 1 (after IFU training)', note: 'May perform CLIA-waived tests under a Certificate of Waiver following manufacturer instructions.' },
+                    { role: 'Technical Consultant (Moderate · §493.1411)', eligible: false, timing: 'Not Eligible', note: 'Requires at least an Associate degree in MLT (+ 4 yrs) or Bachelor’s in MLS (+ 2 yrs).' },
+                    { role: 'General Supervisor (High · §493.1461)', eligible: false, timing: 'Not Eligible', note: 'Requires at least an Associate degree in lab science (+ 2 yrs) or Bachelor’s (+ 1 yr).' },
+                    { role: 'Technical Supervisor (High · §493.1449)', eligible: false, timing: 'Not Eligible', note: 'Requires at least a Bachelor’s degree in lab science (+ 4 yrs) or Master’s/MD/DO/PhD.' },
+                    { role: 'QC Troubleshooting & Monthly Review Designee', eligible: false, timing: 'Not Eligible', note: 'Nonwaived QC review delegation requires qualified supervisory technical personnel.' },
+                    { role: 'Clinical Consultant (§493.1417 / §493.1455)', eligible: false, timing: 'Not Eligible', note: 'Requires MD/DO/DPM or board-certified doctoral scientist.' }
+                ]
+            },
+            {
+                id: 'mlt',
+                tier: 'Tier 2 · Technical',
+                title: 'Medical Laboratory Technician (MLT)',
+                hireable: true,
+                degree: 'Associate Degree (MLT)',
+                schoolingSummary: '2-year Associate of Applied Science (AAS) degree in Medical Laboratory Technology from a NAACLS-accredited program (plus clinical rotations; typically ASCP MLT certified). Starts in-game with 2.0 years of nonwaived lab experience and gains experience as days pass.',
+                degreeLevel: 'associate',
+                clinicalLabScience: true,
+                nonwaivedExperience: true,
+                baseExperienceYears: 2,
+                description: 'Performs routine moderate-complexity testing, bench QC troubleshooting, and analyzer operations.',
+                annualSalary: 63520,
+                salary: 63520 / 365,
+                unlockDay: 1,
+                delegationEligibility: [
+                    { role: 'General Supervisor (High · §493.1461)', eligible: true, timing: 'After 2 years (high-complexity exp.)', note: 'Eligible with written permission from the Director for day-to-day high-complexity supervision and 6-element competency assessments.' },
+                    { role: 'QC Troubleshooting & Monthly Review Designee', eligible: true, timing: 'After 2 years (nonwaived exp.)', note: 'Bench QC troubleshooting is part of normal duties; formal monthly QC review oversight can be delegated in writing once qualified as a supervisor.' },
+                    { role: 'Technical Consultant (Moderate · §493.1411(b)(5))', eligible: true, timing: 'After 4 years (nonwaived exp.)', note: 'Under the Dec 28, 2024 CLIA Final Rule (CMS-3326-F), an Associate-degree MLT qualifies with ≥ 4 years of nonwaived specialty experience and written Director permission.' },
+                    { role: 'Technical Supervisor (High · §493.1449)', eligible: false, timing: 'Not Eligible (Associate Degree)', note: 'CLIA requires at least a Bachelor’s degree (+ 4 yrs), Master’s (+ 2 yrs), or MD/DO/PhD for High-Complexity Technical Supervisor.' },
+                    { role: 'Clinical Consultant (§493.1417 / §493.1455)', eligible: false, timing: 'Not Eligible', note: 'Requires MD/DO/DPM or board-certified doctoral scientist.' }
+                ]
+            },
+            {
+                id: 'mls',
+                tier: 'Tier 3 · Advanced Technical',
+                title: 'Medical Laboratory Scientist (MLS)',
+                hireable: true,
+                degree: 'Bachelor’s Degree (MLS/CLS)',
+                schoolingSummary: '4-year Bachelor of Science (BS) degree in Medical Laboratory Science / Clinical Laboratory Science from an accredited program (plus clinical practicum; typically ASCP MLS certified). Starts in-game with 2.0 years of nonwaived experience and accrues experience as days pass.',
+                degreeLevel: 'bachelor',
+                clinicalLabScience: true,
+                nonwaivedExperience: true,
+                baseExperienceYears: 2,
+                description: 'Performs high-complexity bench testing and manual differentials, leads troubleshooting, and advances into CLIA supervisory roles via Delegation.',
+                annualSalary: 81330,
+                salary: 81330 / 365,
+                unlockDay: 1,
+                delegationEligibility: [
+                    { role: 'General Supervisor (High · §493.1461)', eligible: true, timing: 'After 1 year (high-complexity exp.)', note: 'Eligible with written permission for day-to-day bench supervision and high-complexity 6-element competency assessments.' },
+                    { role: 'QC Troubleshooting & Monthly Review Designee', eligible: true, timing: 'After 1 year (nonwaived exp.)', note: 'Eligible with written permission from the Director for QC troubleshooting oversight and monthly QC review.' },
+                    { role: 'Technical Consultant (Moderate · §493.1411)', eligible: true, timing: 'After 2 years (nonwaived exp.)', note: 'Eligible with written permission for moderate-complexity technical oversight and 6-element competency assessments.' },
+                    { role: 'Technical Supervisor (High · §493.1449)', eligible: true, timing: 'After 4 years (high-complexity exp.)', note: 'Eligible with written permission once reaching 4.0 years of high-complexity experience in the specialty.' },
+                    { role: 'Clinical Consultant (§493.1417 / §493.1455)', eligible: false, timing: 'Not Eligible', note: 'Requires MD/DO/DPM or board-certified doctoral scientist.' }
+                ]
+            },
+            { id: 'lead_tech', tier: 'Tier 4 · Legacy Leadership', title: 'Lead Tech / Supervisor', hireable: false, degree: 'Bachelor’s Degree (MLS/CLS)', schoolingSummary: '4-year Bachelor’s degree in MLS/CLS with 5+ years of high-complexity laboratory experience.', degreeLevel: 'bachelor', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 5, description: 'Legacy supervisory hire; leadership positions are now delegated to qualified MLTs and MLSs in the Delegation tab.', annualSalary: 92000, salary: 92000 / 365, unlockDay: 30 },
+            { id: 'lis_specialist', tier: 'Tier 5 · Legacy Systems', title: 'LIS Specialist', hireable: false, degree: 'Bachelor’s Degree (Health IT)', schoolingSummary: 'Bachelor’s degree in Health Information Technology / Informatics (non-clinical degree).', degreeLevel: 'bachelor_it', clinicalLabScience: false, nonwaivedExperience: false, baseExperienceYears: 3, description: 'Supports interface verification, result mapping, and auto-verification rules.', annualSalary: 105000, salary: 105000 / 365, unlockDay: 45 },
+            { id: 'qa_officer', tier: 'Tier 6 · Legacy Quality', title: 'QA / Compliance Officer', hireable: false, degree: 'Bachelor’s Degree (MLS / QA)', schoolingSummary: 'Bachelor’s degree in MLS with 4+ years of nonwaived laboratory QA experience.', degreeLevel: 'bachelor', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 4, description: 'Coordinates QC and PT review tracking and inspection readiness.', annualSalary: 90000, salary: 90000 / 365, unlockDay: 75 },
+            {
+                id: 'medical_director',
+                tier: 'Laboratory Director',
+                title: 'Medical Director',
+                hireable: false,
+                degree: 'MD/DO (Board-Certified Pathologist)',
+                schoolingSummary: 'Doctor of Medicine (MD) or Doctor of Osteopathic Medicine (DO) with AP/CP or CP Pathology board certification (or CLIA-qualified doctoral scientist under 42 CFR §493.1443).',
+                degreeLevel: 'md',
+                clinicalLabScience: true,
+                nonwaivedExperience: true,
+                baseExperienceYears: 10,
+                description: 'Provides laboratory direction, approves procedures and verification, delegates supervision in writing, and leads compliance.',
+                annualSalary: 0,
+                salary: 0,
+                playerRole: true,
+                unlockDay: 1,
+                delegationEligibility: [
+                    { role: 'Laboratory Director (§493.1405 / §493.1443)', eligible: true, timing: 'Permanent (Non-Delegable)', note: 'Retains ultimate legal accountability, new/revised SOP approval, IQCP sign-off, delegation authorization, and semi-annual on-site visits.' },
+                    { role: 'Clinical Consultant, Technical Consultant, Technical Supervisor & General Supervisor', eligible: true, timing: 'Inherent Authority (Day 1)', note: 'A qualified Laboratory Director automatically qualifies to fill any CLIA supervisory or consultant role without needing written permission.' }
+                ]
+            }
         ];
         const DELEGATION_POSITIONS = [
             {
@@ -45,7 +132,7 @@
                 scope: 'Moderate & High Complexity',
                 lockedToDirector: false,
                 requiresWrittenPermission: true,
-                requirementsText: 'MD/DO/DPM or board-certified doctoral scientist. MLTs, MLSs, and Lead Techs do not qualify.',
+                requirementsText: 'MD/DO/DPM or board-certified doctoral scientist. MLAs, MLTs, and MLSs do not qualify.',
                 dutiesText: 'Provides clinical consultation on test ordering, result interpretation, and clinical impact of quality failures.'
             },
             {
@@ -85,7 +172,7 @@
                 scope: 'Nonwaived QC Oversight',
                 lockedToDirector: false,
                 requiresWrittenPermission: true,
-                requirementsText: 'Medical Director, OR qualified supervisory/technical personnel (MLS ≥ 1 yr, MLT ≥ 2 yrs, Lead Tech, or QA Officer; MLA & LIS ineligible).',
+                requirementsText: 'Medical Director, OR qualified supervisory/technical personnel (MLS ≥ 1 yr or MLT ≥ 2 yrs; MLA ineligible).',
                 dutiesText: 'Formal written delegation to lead out-of-control QC troubleshooting, approve remedial actions, and perform monthly QC review (Director retains ultimate oversight).'
             }
         ];
@@ -233,7 +320,7 @@
                 requiredComplexity: 'moderate',
                 machineCapacity: 120,
                 shiftLoad: 0.80,
-                staffThroughput: { mlt: 85, mls: 110, lead_tech: 120 },
+                staffThroughput: { mlt: 85, mls: 120, lead_tech: 120 },
                 allowedRoles: ['mlt', 'mls', 'lead_tech'],
                 reagentCostPerTest: 1.45,
                 abnormalSendOutRate: 0.10,
@@ -261,7 +348,7 @@
                 reagentRentalMinDay: 30,
                 machineCapacity: 350,
                 shiftLoad: 0.75,
-                staffThroughput: { mlt: 250, mls: 310, lead_tech: 350 },
+                staffThroughput: { mlt: 250, mls: 350, lead_tech: 350 },
                 allowedRoles: ['mlt', 'mls', 'lead_tech'],
                 reagentCostPerTest: 1.15,
                 reagentRentalCostPerTest: 3.10,
@@ -295,12 +382,13 @@
         }
         function formatCatalogStaffingSummary(catalogData) {
             if (!catalogData) return '';
-            const roleNames = { mla: 'MLA', mlt: 'MLT', mls: 'MLS', lead_tech: 'Lead Tech' };
-            const entries = (catalogData.allowedRoles || []).map(roleId => {
+            const roleNames = { mla: 'MLA', mlt: 'MLT', mls: 'MLS' };
+            const visibleRoles = (catalogData.allowedRoles || []).filter(roleId => roleId in roleNames);
+            const entries = visibleRoles.map(roleId => {
                 const cap = catalogData.staffThroughput?.[roleId] ?? catalogData.machineCapacity;
-                return `${roleNames[roleId] || roleId}: ${cap}/day`;
+                return `${roleNames[roleId]}: ${cap}/day`;
             });
-            if (!(catalogData.allowedRoles || []).includes('mla')) {
+            if (!visibleRoles.includes('mla')) {
                 entries.push('MLA: not eligible');
             }
             return entries.join(' · ');
@@ -1656,7 +1744,7 @@
             const targetMembers = targetCluster ? targetCluster.members : [target];
             const eligibleMembers = targetMembers.filter(m => canRoleOperateCatalog(member.roleId, getCatalogItem(m.catalogId)));
             if (!eligibleMembers.length) {
-                alert(`${member.title} cannot operate ${target.name}. MLAs may only operate CLIA-waived instruments; assign an MLT, MLS, or Lead Tech to moderate- or high-complexity analyzers.`);
+                alert(`${member.title} cannot operate ${target.name}. MLAs may only operate CLIA-waived instruments; assign an MLT or MLS to moderate- or high-complexity analyzers.`);
                 return;
             }
             if (targetCluster?.workerId && targetCluster.workerId !== personnelId) return;
@@ -1674,7 +1762,7 @@
             });
             member.assignedInstrumentId = targetCluster ? targetCluster.hubInstrumentId : target.id;
             if (eligibleMembers.length < targetMembers.length) {
-                alert(`${member.title} was assigned to the CLIA-waived instruments in this workcell. Moderate/high-complexity analyzers in the cluster require an MLT, MLS, or Lead Tech.`);
+                alert(`${member.title} was assigned to the CLIA-waived instruments in this workcell. Moderate/high-complexity analyzers in the cluster require an MLT or MLS.`);
             }
             renderOwnedInstrumentSprites();
             if (rosterModal.style.display === 'flex') populateRoster();
@@ -2053,7 +2141,7 @@
                 return;
             }
             if (!hasQualifiedHighComplexityStaff()) {
-                alert('Hire an MLS or Lead Tech to perform High Complexity in-house manual differentials.');
+                alert('Hire an MLS to perform High Complexity in-house manual differentials.');
                 return;
             }
             complianceState.manualDiffEnabled = !complianceState.manualDiffEnabled;
@@ -2091,7 +2179,7 @@
                     <div class="compliance-status">
                         <div>
                             <strong>${fin.manualDiffActive ? 'Active · Low Send-Out Loss (1–2%)' : 'Inactive · Abnormal Diffs Sent Out'}</strong>
-                            <p class="devtools-note">${canEnableDiff ? 'Perform microscopic manual differentials in-house to slash abnormal send-out losses on non-waived analyzers.' : 'Requires High Complexity CLIA certificate and at least one MLS or Lead Tech on staff.'}</p>
+                            <p class="devtools-note">${canEnableDiff ? 'Perform microscopic manual differentials in-house to slash abnormal send-out losses on non-waived analyzers.' : 'Requires High Complexity CLIA certificate and at least one MLS on staff.'}</p>
                         </div>
                         <button class="compliance-action" ${!canEnableDiff ? 'disabled' : ''} onclick="toggleManualDifferentials()">${complianceState.manualDiffEnabled ? 'Disable Manual Diffs' : 'Enable In-House Manual Diffs'}</button>
                     </div>
@@ -2211,8 +2299,8 @@
                 const staffRange = inst.waived
                     ? `MLA+ · ${inst.machineCapacity}/day · ${Math.round((inst.shiftLoad ?? 0.5) * 100)}% shift`
                     : inst.id === 'mid_range_analyzer'
-                        ? `MLT/MLS/Lead · 85–120/day · ${Math.round((inst.shiftLoad ?? 0.8) * 100)}% shift`
-                        : `MLT/MLS/Lead · 250–350/day · ${Math.round((inst.shiftLoad ?? 0.75) * 100)}% shift`;
+                        ? `MLT / MLS · 85–120/day · ${Math.round((inst.shiftLoad ?? 0.8) * 100)}% shift`
+                        : `MLT / MLS · 250–350/day · ${Math.round((inst.shiftLoad ?? 0.75) * 100)}% shift`;
                 const tipHtml = inst.id === 'urine_hcg_station'
                     ? '<p class="catalog-tip">Snap next to your Benchtop POC Hematology Analyzer on the lab floor to link them into a shared workcell run by 1 MLA!</p>'
                     : (!hasCert && inst.waived ? '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing waived tests.</p>' : '');
@@ -2550,7 +2638,7 @@
                 <div class="compliance-section"><h3>Target Complexity</h3>
                     <div class="compliance-grid">
                         <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="moderate" checked><strong>Moderate Complexity</strong><span>Covers waived and moderate-complexity instruments (requires qualified testing staff, method verification, QC, PT, SOP, LIS, and 6-element competencies).</span></label>
-                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="high"><strong>High Complexity</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity staff such as MLS or Lead Tech).</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="high"><strong>High Complexity</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity MLS staffing).</span></label>
                     </div>
                 </div>
                 <div class="compliance-section"><h3>Certificate Pathway</h3>
@@ -2580,7 +2668,7 @@
         function upgradeModerateToHighComplexity() {
             if (complianceState.complexity !== 'moderate') return;
             if (!hasQualifiedHighComplexityStaff()) {
-                alert('Hire an MLS or Lead Tech before upgrading to High Complexity for in-house manual differentials.');
+                alert('Hire an MLS before upgrading to High Complexity for in-house manual differentials.');
                 return;
             }
             if (currentBudget < gameConfig.highComplexityUpgradeFee) {
@@ -2676,11 +2764,11 @@
         }
         function enableHighComplexityFromPoc() {
             if (!hasQualifiedHighComplexityStaff()) {
-                alert('Hire an MLS or Lead Tech first to perform High-Complexity in-house manual differentials.');
+                alert('Hire an MLS first to perform High-Complexity in-house manual differentials.');
                 return;
             }
             complianceState.manualDiffEnabled = true;
-            complianceState.permanentActions.push('Activated High-Complexity in-house microscopic manual differentials with qualified MLS/Lead Tech staffing.');
+            complianceState.permanentActions.push('Activated High-Complexity in-house microscopic manual differentials with qualified MLS staffing.');
             complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== 'complexity-mismatch' && item.id !== 'staff');
             recordTurnEvent({
                 category: 'event',
@@ -2716,7 +2804,7 @@
                     action: 'Either downgrade your CLIA certificate to a Certificate of Waiver (for waived-only testing) or bring a verified non-waived analyzer Online and reapply.'
                 });
                 if (targetComplexity === 'high' && (!complianceState.staffQualified || !hasQualifiedHighComplexityStaff())) {
-                    findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS/Lead Tech testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
+                    findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
                 }
                 return findings;
             }
@@ -2728,11 +2816,11 @@
                     text: `Applied for High Complexity ${isCap ? 'CAP Accreditation' : 'CMS Certificate of Compliance'}, but only Moderate-Complexity automated testing is currently active (no High-Complexity testing such as in-house manual differentials is being performed).`,
                     fine: 0,
                     nonMonetary: true,
-                    action: 'Amend Form CMS-116 to Moderate Complexity, or activate High-Complexity in-house manual differentials with qualified MLS/Lead Tech staff.'
+                    action: 'Amend Form CMS-116 to Moderate Complexity, or activate High-Complexity in-house manual differentials with qualified MLS staff.'
                 });
             }
             if (targetComplexity === 'high' && (!complianceState.staffQualified || !hasQualifiedHighComplexityStaff())) {
-                findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS/Lead Tech testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
+                findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
             }
             const activeAnalyzersVerified = activeAnalyzers.every(inst => requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass') && isInstrumentVerified(inst));
             if (!activeAnalyzersVerified) {
@@ -2965,7 +3053,7 @@
                         <div class="compliance-grid">
                             <label class="compliance-choice"><input type="radio" name="lab-complexity" value="waived" checked onchange="onRegistrationComplexityChange()"><strong>Waived · $${gameConfig.waiverFee}</strong><span>Issues a Certificate of Waiver covering all CLIA-waived tests and instruments. Follow manufacturer instructions for use (IFU) with no routine CMS/CAP survey.</span></label>
                             <label class="compliance-choice"><input type="radio" name="lab-complexity" value="moderate" onchange="onRegistrationComplexityChange()"><strong>Moderate · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Issues a Certificate of Registration covering waived and moderate-complexity instruments (requires qualified testing staff, verification, QC, PT, SOP, and LIS verification).</span></label>
-                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high" onchange="onRegistrationComplexityChange()"><strong>High · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity staff such as MLS or Lead Tech).</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high" onchange="onRegistrationComplexityChange()"><strong>High · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity MLS staffing).</span></label>
                         </div>
                     </div>
                     <div class="compliance-section" id="registration-pathway-section" hidden><h3>Certificate Pathway</h3><p class="devtools-note">Choose the inspection pathway you plan to pursue after initial registration.</p>
@@ -2982,7 +3070,7 @@
                     return `<div style="display:flex; flex-direction:column; gap:6px;"><button class="compliance-action" onclick="downgradeToCertificateOfWaiver()">Downgrade to Waiver ($0)</button><button class="quiz-back-btn" onclick="deferCapForNonWaivedSetup()">Defer &amp; Add Non-Waived Lab</button></div>`;
                 }
                 if (item.id === 'complexity-mismatch') {
-                    return `<div style="display:flex; flex-direction:column; gap:6px;"><button class="compliance-action" onclick="amendComplexityToModerate()">Amend to Moderate ($0)</button><button class="quiz-back-btn" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="enableHighComplexityFromPoc()">${hasQualifiedHighComplexityStaff() ? 'Enable Manual Diffs (High)' : 'Hire MLS/Lead Tech for High'}</button></div>`;
+                    return `<div style="display:flex; flex-direction:column; gap:6px;"><button class="compliance-action" onclick="amendComplexityToModerate()">Amend to Moderate ($0)</button><button class="quiz-back-btn" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="enableHighComplexityFromPoc()">${hasQualifiedHighComplexityStaff() ? 'Enable Manual Diffs (High)' : 'Hire MLS for High'}</button></div>`;
                 }
                 return `<button class="compliance-action ${item.nonMonetary || !item.fine ? '' : 'danger'}" onclick="resolveDeficiency('${item.id}')">${item.nonMonetary || !item.fine ? 'Submit CAP Response' : 'Resolve'}</button>`;
             };
@@ -2991,7 +3079,7 @@
             if (complianceState.complexity === 'waived') {
                 upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Scale Your Laboratory</span><h3>Upgrade to Moderate or High Complexity</h3><p class="devtools-note">File an updated CMS-116 ($${gameConfig.registrationFee.toLocaleString()}) when you are ready to acquire moderate- or high-complexity instruments and pursue CMS Compliance or CAP Accreditation.</p><button class="compliance-action" onclick="openComplexityUpgradeForm()">Upgrade CLIA Complexity · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
             } else if (complianceState.complexity === 'moderate') {
-                upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">High Complexity Option</span><h3>Add In-House Manual Differentials</h3><p class="devtools-note">Upgrade to High Complexity ($${gameConfig.highComplexityUpgradeFee}, requires an MLS or Lead Tech on staff) to perform microscopic manual differentials in-house and slash abnormal send-out losses to 1–2%.</p><button class="compliance-action" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="upgradeModerateToHighComplexity()">${hasQualifiedHighComplexityStaff() ? `Upgrade to High Complexity · $${gameConfig.highComplexityUpgradeFee}` : 'Hire an MLS or Lead Tech First'}</button></div>`;
+                upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">High Complexity Option</span><h3>Add In-House Manual Differentials</h3><p class="devtools-note">Upgrade to High Complexity ($${gameConfig.highComplexityUpgradeFee}, requires an MLS on staff) to perform microscopic manual differentials in-house and slash abnormal send-out losses to 1–2%.</p><button class="compliance-action" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="upgradeModerateToHighComplexity()">${hasQualifiedHighComplexityStaff() ? `Upgrade to High Complexity · $${gameConfig.highComplexityUpgradeFee}` : 'Hire an MLS First'}</button></div>`;
             }
             let capApplicationSection = '';
             if (complianceState.certificationPath === 'cap') {
@@ -3502,7 +3590,7 @@
                 </div>
                 <div class="compliance-section">
                     <h3>Authorizing Supervisor</h3>
-                    <p class="devtools-note">Assessments must be signed by the Medical Director or a formally delegated Lead Tech / MLS supervisor.</p>
+                    <p class="devtools-note">Assessments must be signed by the Medical Director or a formally delegated Technical Consultant, Technical Supervisor, or General Supervisor.</p>
                     <select id="competency-signer-select" class="competency-select">
                         ${signers.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
                     </select>
@@ -3663,6 +3751,53 @@
                 </div>
             `;
         }
+        function openRoleInfoModal(roleId) {
+            const role = personnelRoles.find(item => item.id === roleId);
+            const modal = document.getElementById('role-info-modal');
+            const titleEl = document.getElementById('role-info-title');
+            const body = document.getElementById('role-info-body');
+            if (!role || !modal || !body) return;
+            if (titleEl) titleEl.textContent = role.title;
+
+            const eligibilityRows = Array.isArray(role.delegationEligibility) && role.delegationEligibility.length
+                ? role.delegationEligibility.map(item => `
+                    <div class="role-elig-row ${item.eligible ? 'eligible' : 'ineligible'}">
+                        <div class="role-elig-top">
+                            <strong>${item.role}</strong>
+                            <span class="role-elig-pill ${item.eligible ? 'yes' : 'no'}">${item.eligible ? '✓ ' : '✕ '}${item.timing}</span>
+                        </div>
+                        <p>${item.note}</p>
+                    </div>`).join('')
+                : '<p class="devtools-note">Standard CLIA qualification rules apply based on degree and nonwaived laboratory experience.</p>';
+
+            body.innerHTML = `
+                <div class="role-info-hero">
+                    <span class="role-info-avatar">${personnelRoleSprite(role.id)}</span>
+                    <div>
+                        <span class="personnel-tier">${role.tier}</span>
+                        <h3>${role.title}</h3>
+                        <span class="role-info-degree">${role.degree || ''}</span>
+                    </div>
+                </div>
+                <div class="compliance-section">
+                    <h3>Schooling &amp; Education Requirements</h3>
+                    <p class="devtools-note" style="margin:0; color:var(--text-main); line-height:1.5;">${role.schoolingSummary || role.degree || ''}</p>
+                </div>
+                <div class="compliance-section">
+                    <h3>CLIA &amp; CAP Delegation Eligibility</h3>
+                    <div class="role-elig-list">${eligibilityRows}</div>
+                    <p class="devtools-note" style="margin:10px 0 0;">To promote a qualified MLT or MLS into leadership, open the <strong>Delegation</strong> tab, drag them into an eligible CLIA slot, and click <strong>Issue Written Permission</strong>.</p>
+                </div>
+                <div class="cap-form-actions">
+                    <button type="button" class="quiz-back-btn" onclick="closeRoleInfoModal()">Close</button>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+        function closeRoleInfoModal() {
+            const modal = document.getElementById('role-info-modal');
+            if (modal) modal.style.display = 'none';
+        }
         function renderPersonnelModal() {
             const content = document.getElementById('personnel-content');
             const existingTab = document.getElementById('personnel-existing-tab');
@@ -3691,7 +3826,6 @@
             if (activePersonnelFolder === 'existing') {
                 content.innerHTML = `<div class="personnel-list">${existingPersonnel.map(member => {
                     const role = personnelRoles.find(item => item.id === member.roleId);
-                    const exp = getStaffExperienceYears(member);
                     const assignedInsts = !member.playerRole ? ownedInstruments.filter(inst => inst.staffAssignmentId === member.id) : [];
                     const primaryInst = assignedInsts[0] || null;
                     const delegatedTitles = !member.playerRole ? getMemberDelegatedPositionTitles(member.id) : [];
@@ -3716,14 +3850,14 @@
                         <div class="personnel-card-actions">
                             <button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>
                         </div>`;
-                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'} · ${role?.degree || ''}${member.playerRole ? '' : ` · ${exp.toFixed(1)} yrs exp`}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3>${member.title}</h3><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
+                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3><button type="button" class="role-title-link" onclick="openRoleInfoModal('${member.roleId}')" title="Click for schooling and CLIA delegation eligibility">${member.title} <span class="role-title-info-icon">ⓘ</span></button></h3><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
                 }).join('')}</div>`;
                 return;
             }
-            content.innerHTML = `<div class="personnel-list">${personnelRoles.filter(role => !role.playerRole).map(role => {
+            content.innerHTML = `<div class="personnel-list">${personnelRoles.filter(role => !role.playerRole && role.hireable !== false).map(role => {
                 const unavailable = currentDay < role.unlockDay;
                 const roleCount = personnel.filter(member => member.roleId === role.id).length;
-                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier} · ${role.degree} (${role.baseExperienceYears} yrs)</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Daily pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : 'Hire'}</button>${personnelRoleSprite(role.id)}</article>`;
+                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3><button type="button" class="role-title-link" onclick="openRoleInfoModal('${role.id}')" title="Click for schooling and CLIA delegation eligibility">${role.title} <span class="role-title-info-icon">ⓘ</span></button></h3><p>${role.description}</p><div class="personnel-card-footer"><span>Daily pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : 'Hire'}</button>${personnelRoleSprite(role.id)}</article>`;
             }).join('')}</div>`;
         }
         function openSopModal(instId) {

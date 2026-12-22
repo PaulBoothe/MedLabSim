@@ -19,14 +19,88 @@
             'Evaluation of problem-solving skills and troubleshooting workflow'
         ];
         const personnelRoles = [
-            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', description: 'Supports specimen receipt, labeling, preparation, and CLIA-waived testing. Does not perform moderate- or high-complexity testing or QC review.', annualSalary: 43700, salary: 43700 / 365, unlockDay: 1 },
-            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', description: 'Performs routine moderate-complexity testing and quality-control tasks across laboratory analyzers.', annualSalary: 63520, salary: 63520 / 365, unlockDay: 1 },
-            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', description: 'Performs high-complexity bench testing and manual differentials, supports troubleshooting and QC review, and is eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, unlockDay: 1 },
-            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', description: 'Supports General Supervisor duties, instrument verification coordination, inspection preparation, and formal competency sign-off delegation.', annualSalary: 92000, salary: 92000 / 365, unlockDay: 30 },
-            { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, unlockDay: 45 },
-            { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, unlockDay: 75 },
-            { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', description: 'Provides laboratory direction, approves procedures and verification, delegates competency supervision, and leads the compliance program.', annualSalary: 0, salary: 0, playerRole: true, unlockDay: 1 }
+            { id: 'mla', tier: 'Tier 1 · Entry', title: 'Medical Laboratory Assistant (MLA)', degree: 'High School / Phlebotomy Cert.', degreeLevel: 'cert', clinicalLabScience: false, nonwaivedExperience: false, baseExperienceYears: 1, description: 'Supports specimen receipt, labeling, preparation, and CLIA-waived testing. Does not perform moderate- or high-complexity testing or QC review.', annualSalary: 43700, salary: 43700 / 365, unlockDay: 1 },
+            { id: 'mlt', tier: 'Tier 2 · Technical', title: 'Medical Laboratory Technician (MLT)', degree: 'Associate Degree (MLT)', degreeLevel: 'associate', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 2, description: 'Performs routine moderate-complexity testing and quality-control tasks across laboratory analyzers.', annualSalary: 63520, salary: 63520 / 365, unlockDay: 1 },
+            { id: 'mls', tier: 'Tier 3 · Advanced Technical', title: 'Medical Laboratory Scientist (MLS)', degree: 'Bachelor’s Degree (MLS/CLS)', degreeLevel: 'bachelor', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 2, description: 'Performs high-complexity bench testing and manual differentials, supports troubleshooting and QC review, and is eligible for formal competency delegation.', annualSalary: 81330, salary: 81330 / 365, unlockDay: 1 },
+            { id: 'lead_tech', tier: 'Tier 4 · Leadership', title: 'Lead Tech / Supervisor', degree: 'Bachelor’s Degree (MLS/CLS)', degreeLevel: 'bachelor', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 5, description: 'Supports General Supervisor duties, instrument verification coordination, inspection preparation, and formal competency sign-off delegation.', annualSalary: 92000, salary: 92000 / 365, unlockDay: 30 },
+            { id: 'lis_specialist', tier: 'Tier 5 · Systems', title: 'LIS Specialist', degree: 'Bachelor’s Degree (Health IT)', degreeLevel: 'bachelor_it', clinicalLabScience: false, nonwaivedExperience: false, baseExperienceYears: 3, description: 'Supports interface verification, result mapping, auto-verification rules, and troubleshooting of transmission issues.', annualSalary: 105000, salary: 105000 / 365, unlockDay: 45 },
+            { id: 'qa_officer', tier: 'Tier 6 · Quality', title: 'QA / Compliance Officer', degree: 'Bachelor’s Degree (MLS / QA)', degreeLevel: 'bachelor', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 4, description: 'Coordinates QC and PT review tracking, compliance records, and preparation for inspections and corrective actions.', annualSalary: 90000, salary: 90000 / 365, unlockDay: 75 },
+            { id: 'medical_director', tier: 'Tier 7 · Director', title: 'Medical Director', degree: 'MD/DO (Board-Certified Pathologist)', degreeLevel: 'md', clinicalLabScience: true, nonwaivedExperience: true, baseExperienceYears: 10, description: 'Provides laboratory direction, approves procedures and verification, delegates competency supervision, and leads the compliance program.', annualSalary: 0, salary: 0, playerRole: true, unlockDay: 1 }
         ];
+        const DELEGATION_POSITIONS = [
+            {
+                id: 'lab_director',
+                title: 'Laboratory Director',
+                citation: '42 CFR §493.1405 / §493.1443',
+                scope: 'Non-Delegable Core Authority',
+                lockedToDirector: true,
+                requiresWrittenPermission: false,
+                requirementsText: 'MD/DO (Board-Certified Pathologist) or CLIA-qualified Doctoral Director — held permanently by You.',
+                dutiesText: 'Ultimate legal accountability, approving new/substantively revised SOPs, signing IQCPs, authorizing delegations, and semi-annual on-site visits.'
+            },
+            {
+                id: 'clinical_consultant',
+                title: 'Clinical Consultant',
+                citation: '42 CFR §493.1417 / §493.1455',
+                scope: 'Moderate & High Complexity',
+                lockedToDirector: false,
+                requiresWrittenPermission: true,
+                requirementsText: 'MD/DO/DPM or board-certified doctoral scientist. MLTs, MLSs, and Lead Techs do not qualify.',
+                dutiesText: 'Provides clinical consultation on test ordering, result interpretation, and clinical impact of quality failures.'
+            },
+            {
+                id: 'technical_consultant',
+                title: 'Technical Consultant',
+                citation: '42 CFR §493.1411 (Dec 2024 CMS-3326-F)',
+                scope: 'Moderate Complexity',
+                lockedToDirector: false,
+                requiresWrittenPermission: true,
+                requirementsText: 'MD/DO/PhD, OR Bachelor’s (MLS/CLS) + ≥ 2 yrs nonwaived exp., OR Associate (MLT) + ≥ 4 yrs nonwaived exp.',
+                dutiesText: 'Technical oversight for moderate-complexity testing, method selection, resolving technical/QC problems, and 6-element competency assessments.'
+            },
+            {
+                id: 'technical_supervisor',
+                title: 'Technical Supervisor',
+                citation: '42 CFR §493.1449',
+                scope: 'High Complexity',
+                lockedToDirector: false,
+                requiresWrittenPermission: true,
+                requirementsText: 'MD/DO/PhD, OR Master’s + ≥ 2 yrs high-complexity exp., OR Bachelor’s (MLS/CLS) + ≥ 4 yrs high-complexity exp. (Associate MLT ineligible).',
+                dutiesText: 'Technical oversight for high-complexity testing (e.g., manual diffs), verification oversight, PT review, and high-complexity competency supervision.'
+            },
+            {
+                id: 'general_supervisor',
+                title: 'General Supervisor',
+                citation: '42 CFR §493.1461 & §493.1463',
+                scope: 'High Complexity',
+                lockedToDirector: false,
+                requiresWrittenPermission: true,
+                requirementsText: 'Director/Tech Supervisor, OR Bachelor’s (MLS) + ≥ 1 yr high-complexity exp., OR Associate (MLT) + ≥ 2 yrs high-complexity exp.',
+                dutiesText: 'Day-to-day bench supervision, monitoring test analyses & QC corrective actions, and delegated high-complexity 6-element competency assessments.'
+            },
+            {
+                id: 'qc_designee',
+                title: 'QC Troubleshooting & Monthly Review Designee',
+                citation: '42 CFR §493.1256 / CAP Quality Management',
+                scope: 'Nonwaived QC Oversight',
+                lockedToDirector: false,
+                requiresWrittenPermission: true,
+                requirementsText: 'Medical Director, OR qualified supervisory/technical personnel (MLS ≥ 1 yr, MLT ≥ 2 yrs, Lead Tech, or QA Officer; MLA & LIS ineligible).',
+                dutiesText: 'Formal written delegation to lead out-of-control QC troubleshooting, approve remedial actions, and perform monthly QC review (Director retains ultimate oversight).'
+            }
+        ];
+        function createDefaultDelegationState() {
+            return {
+                clinical_consultant: { assigneeId: 'player-medical-director', writtenPermission: false, issuedDay: 1 },
+                technical_consultant: { assigneeId: null, writtenPermission: false, issuedDay: null },
+                technical_supervisor: { assigneeId: null, writtenPermission: false, issuedDay: null },
+                general_supervisor: { assigneeId: null, writtenPermission: false, issuedDay: null },
+                qc_designee: { assigneeId: null, writtenPermission: false, issuedDay: null }
+            };
+        }
+        let delegationState = createDefaultDelegationState();
+        let delegationFeedback = null;
+        let pendingDelegationApproval = null;
         function personnelRoleSprite(roleId) {
             const roleDetails = {
                 mla: { shirt: '#22d3ee', hair: '#713f12', accessory: '<rect x="43" y="33" width="6" height="15" fill="#f8fafc"/><rect x="44" y="35" width="4" height="4" fill="#fb7185"/><rect x="44" y="42" width="4" height="3" fill="#7dd3fc"/><rect x="12" y="39" width="6" height="8" fill="#67e8f9"/>' },
@@ -444,6 +518,7 @@
                 cumulativeSendOutCount,
                 cumulativeSendOutCost,
                 complianceState,
+                delegationState,
                 ownedInstruments,
                 personnel,
                 personnelIdCounter,
@@ -559,6 +634,9 @@
             });
             ownedInstruments = [];
             personnel = [];
+            delegationState = createDefaultDelegationState();
+            delegationFeedback = null;
+            pendingDelegationApproval = null;
             personnelIdCounter = 0;
             instrumentIdCounter = 0;
             precisionRunCounter = 0;
@@ -636,9 +714,33 @@
                 member.assignedInstrumentId ??= null;
                 member.training = member.training && typeof member.training === 'object' ? member.training : {};
                 member.competencies = member.competencies && typeof member.competencies === 'object' ? member.competencies : {};
+                member.priorExperienceYears ??= role?.baseExperienceYears ?? 1;
                 member.delegatedSupervisor = Boolean(member.delegatedSupervisor);
                 member.delegatedDay ??= null;
             });
+            delegationState = createDefaultDelegationState();
+            if (save.delegationState && typeof save.delegationState === 'object') {
+                Object.keys(delegationState).forEach(posId => {
+                    const savedSlot = save.delegationState[posId];
+                    if (savedSlot && typeof savedSlot === 'object') {
+                        const validAssignee = savedSlot.assigneeId === 'player-medical-director' || personnel.some(p => p.id === savedSlot.assigneeId);
+                        delegationState[posId] = {
+                            assigneeId: validAssignee ? savedSlot.assigneeId : null,
+                            writtenPermission: Boolean(validAssignee && savedSlot.writtenPermission),
+                            issuedDay: validAssignee && Number.isFinite(savedSlot.issuedDay) ? savedSlot.issuedDay : null
+                        };
+                    }
+                });
+            } else {
+                // Migrate legacy delegatedSupervisor flags into General Supervisor / Technical Consultant slots
+                const legacyDelegate = personnel.find(m => m.delegatedSupervisor);
+                if (legacyDelegate) {
+                    delegationState.general_supervisor = { assigneeId: legacyDelegate.id, writtenPermission: true, issuedDay: legacyDelegate.delegatedDay ?? currentDay };
+                    if (['lead_tech', 'mls'].includes(legacyDelegate.roleId)) {
+                        delegationState.technical_consultant = { assigneeId: legacyDelegate.id, writtenPermission: true, issuedDay: legacyDelegate.delegatedDay ?? currentDay };
+                    }
+                }
+            }
             personnelIdCounter = Number.isFinite(save.personnelIdCounter) ? save.personnelIdCounter : personnel.length;
             const legacyPtEnrollment = Boolean(complianceState.ptEnrollment);
             instrumentIdCounter = Number.isFinite(save.instrumentIdCounter) ? save.instrumentIdCounter : ownedInstruments.length;
@@ -2746,6 +2848,7 @@
         function openPersonnelModal() {
             if (activeInstrument) return;
             activePersonnelFolder = 'existing';
+            delegationFeedback = null;
             renderPersonnelModal();
             document.getElementById('personnel-modal').style.display = 'flex';
         }
@@ -2764,6 +2867,7 @@
                 salary: role.salary,
                 annualSalary: role.annualSalary,
                 hiredDay: currentDay,
+                priorExperienceYears: role.baseExperienceYears ?? 1,
                 assignedInstrumentId: null,
                 training: {},
                 competencies: {},
@@ -2776,23 +2880,288 @@
             updateUI();
             scheduleGameSave();
         }
-        function toggleSupervisorDelegation(personnelId) {
-            const member = personnel.find(item => item.id === personnelId);
-            if (!member || !['lead_tech', 'mls'].includes(member.roleId)) return;
-            member.delegatedSupervisor = !member.delegatedSupervisor;
-            member.delegatedDay = member.delegatedSupervisor ? currentDay : null;
+        function getAllDelegationCandidates() {
+            const directorRole = personnelRoles.find(role => role.playerRole);
+            return [
+                {
+                    id: 'player-medical-director',
+                    roleId: directorRole.id,
+                    title: directorRole.title,
+                    salary: 0,
+                    hiredDay: 1,
+                    priorExperienceYears: directorRole.baseExperienceYears ?? 10,
+                    playerRole: true
+                },
+                ...personnel
+            ];
+        }
+        function getStaffExperienceYears(member) {
+            const role = personnelRoles.find(r => r.id === member?.roleId);
+            const base = Number.isFinite(member?.priorExperienceYears)
+                ? member.priorExperienceYears
+                : (role?.baseExperienceYears ?? 0);
+            if (!member || member.playerRole) return base;
+            const inGameYears = Math.max(0, (currentDay - (member.hiredDay ?? 1)) / 365);
+            return Math.round((base + inGameYears) * 10) / 10;
+        }
+        function evaluateDelegationQualification(member, positionId) {
+            if (!member) return { qualified: false, requiresWrittenPermission: false, reason: 'No staff member selected.' };
+            const role = personnelRoles.find(r => r.id === member.roleId);
+            const exp = getStaffExperienceYears(member);
+            const degreeLabel = role?.degree || 'Unknown degree';
+            const isDirector = Boolean(member.playerRole || role?.degreeLevel === 'md');
+
+            if (positionId === 'lab_director') {
+                return {
+                    qualified: false,
+                    requiresWrittenPermission: false,
+                    reason: 'Laboratory Director duties (ultimate legal accountability, new/revised SOP approval, IQCP sign-off, authorizing delegations, and semi-annual on-site visits) cannot be delegated under 42 CFR §493.1407 / §493.1445.'
+                };
+            }
+            if (isDirector) {
+                return {
+                    qualified: true,
+                    requiresWrittenPermission: false,
+                    reason: 'Medical Director (MD/DO) meets all CLIA qualifications inherently — no written delegation permission is needed to fulfill this role yourself.'
+                };
+            }
+            if (positionId === 'clinical_consultant') {
+                return {
+                    qualified: false,
+                    requiresWrittenPermission: true,
+                    reason: `${member.title} (${degreeLabel}) cannot serve as Clinical Consultant: 42 CFR §493.1417 / §493.1455 requires an MD, DO, DPM, or board-certified doctoral scientist.`
+                };
+            }
+            if (!role?.clinicalLabScience || !role?.nonwaivedExperience) {
+                return {
+                    qualified: false,
+                    requiresWrittenPermission: true,
+                    reason: `${member.title} (${degreeLabel}) is not eligible: CLIA supervisory delegations require qualifying clinical laboratory science credentials and nonwaived testing experience (MLAs and IT/LIS-only degrees do not qualify).`
+                };
+            }
+            if (positionId === 'technical_consultant') {
+                if (role.degreeLevel === 'bachelor' && exp >= 2) {
+                    return { qualified: true, requiresWrittenPermission: true, reason: `Qualifies via Bachelor’s (MLS/CLS) + ${exp.toFixed(1)} yrs nonwaived experience (≥ 2 yrs required, 42 CFR §493.1411).` };
+                }
+                if (role.degreeLevel === 'associate' && exp >= 4) {
+                    return { qualified: true, requiresWrittenPermission: true, reason: `Qualifies via Associate Degree (MLT) + ${exp.toFixed(1)} yrs nonwaived experience (≥ 4 yrs required under Dec 2024 CMS-3326-F, 42 CFR §493.1411(b)(5)).` };
+                }
+                if (role.degreeLevel === 'associate') {
+                    return { qualified: false, requiresWrittenPermission: true, reason: `${member.title} (${degreeLabel}, ${exp.toFixed(1)} yrs exp.) does not yet qualify for Technical Consultant: 42 CFR §493.1411(b)(5) requires ≥ 4.0 years of nonwaived experience with an MLT associate degree (${(4 - exp).toFixed(1)} more yrs needed).` };
+                }
+                return { qualified: false, requiresWrittenPermission: true, reason: `${member.title} (${exp.toFixed(1)} yrs exp.) needs at least 2.0 years of nonwaived experience for Technical Consultant (42 CFR §493.1411).` };
+            }
+            if (positionId === 'technical_supervisor') {
+                if (role.degreeLevel === 'bachelor' && exp >= 4) {
+                    return { qualified: true, requiresWrittenPermission: true, reason: `Qualifies via Bachelor’s (MLS/CLS) + ${exp.toFixed(1)} yrs high-complexity experience (≥ 4 yrs required, 42 CFR §493.1449).` };
+                }
+                if (role.degreeLevel === 'associate') {
+                    return { qualified: false, requiresWrittenPermission: true, reason: `${member.title} (${degreeLabel}) cannot serve as High-Complexity Technical Supervisor: 42 CFR §493.1449 requires at least a Bachelor’s degree + 4 years experience (or Master’s/MD/DO/PhD).` };
+                }
+                return { qualified: false, requiresWrittenPermission: true, reason: `${member.title} (${degreeLabel}, ${exp.toFixed(1)} yrs exp.) does not yet qualify for Technical Supervisor: 42 CFR §493.1449 requires ≥ 4.0 years of high-complexity experience with a Bachelor’s degree (${(4 - exp).toFixed(1)} more yrs needed).` };
+            }
+            if (positionId === 'general_supervisor') {
+                if (role.degreeLevel === 'bachelor' && exp >= 1) {
+                    return { qualified: true, requiresWrittenPermission: true, reason: `Qualifies via Bachelor’s (MLS/CLS) + ${exp.toFixed(1)} yrs high-complexity experience (≥ 1 yr required, 42 CFR §493.1461).` };
+                }
+                if (role.degreeLevel === 'associate' && exp >= 2) {
+                    return { qualified: true, requiresWrittenPermission: true, reason: `Qualifies via Associate Degree (MLT) + ${exp.toFixed(1)} yrs high-complexity experience (≥ 2 yrs required, 42 CFR §493.1461(c)(2)).` };
+                }
+                const needed = role.degreeLevel === 'associate' ? 2 : 1;
+                return { qualified: false, requiresWrittenPermission: true, reason: `${member.title} (${degreeLabel}, ${exp.toFixed(1)} yrs exp.) needs at least ${needed}.0 years of high-complexity experience for General Supervisor (42 CFR §493.1461).` };
+            }
+            if (positionId === 'qc_designee') {
+                const qualifiesAsSupervisor = (role.degreeLevel === 'bachelor' && exp >= 1) || (role.degreeLevel === 'associate' && exp >= 2);
+                if (qualifiesAsSupervisor) {
+                    return { qualified: true, requiresWrittenPermission: true, reason: `Qualifies for written QC troubleshooting & monthly QC review delegation under CLIA/CAP (${degreeLabel}, ${exp.toFixed(1)} yrs exp.).` };
+                }
+                return { qualified: false, requiresWrittenPermission: true, reason: `${member.title} (${degreeLabel}, ${exp.toFixed(1)} yrs exp.) needs supervisory-level experience (MLS ≥ 1 yr or MLT ≥ 2 yrs) for formal monthly QC review delegation.` };
+            }
+            return { qualified: false, requiresWrittenPermission: true, reason: 'Does not meet CLIA qualification criteria for this position.' };
+        }
+        function getMemberDelegatedPositionTitles(memberId) {
+            return DELEGATION_POSITIONS
+                .filter(pos => !pos.lockedToDirector && delegationState[pos.id]?.assigneeId === memberId && (memberId === 'player-medical-director' || delegationState[pos.id]?.writtenPermission))
+                .map(pos => pos.title);
+        }
+        function syncLegacyDelegationFlags() {
+            personnel.forEach(member => {
+                const activeRoles = ['technical_consultant', 'technical_supervisor', 'general_supervisor']
+                    .filter(posId => delegationState[posId]?.assigneeId === member.id && delegationState[posId]?.writtenPermission);
+                member.delegatedSupervisor = activeRoles.length > 0;
+                member.delegatedDay = activeRoles.length ? (delegationState[activeRoles[0]]?.issuedDay ?? currentDay) : null;
+            });
+        }
+        function attemptDelegationAssignment(memberId, positionId) {
+            const candidate = getAllDelegationCandidates().find(c => c.id === memberId);
+            const pos = DELEGATION_POSITIONS.find(p => p.id === positionId);
+            if (!candidate || !pos) return;
+            const check = evaluateDelegationQualification(candidate, positionId);
+            if (!check.qualified) {
+                delegationFeedback = { type: 'error', title: `Not Qualified for ${pos.title}`, text: check.reason };
+                renderPersonnelModal();
+                return;
+            }
+            if (!check.requiresWrittenPermission) {
+                delegationState[positionId] = { assigneeId: candidate.id, writtenPermission: false, issuedDay: currentDay };
+                delegationFeedback = { type: 'success', title: `${pos.title} Assigned to Medical Director`, text: check.reason };
+                syncLegacyDelegationFlags();
+                renderPersonnelModal();
+                scheduleGameSave();
+                return;
+            }
+            openDelegationPermissionModal(candidate, pos, check);
+        }
+        function openDelegationPermissionModal(candidate, pos, check) {
+            const modal = document.getElementById('delegation-permission-modal');
+            const body = document.getElementById('delegation-permission-body');
+            if (!modal || !body) return;
+            const role = personnelRoles.find(r => r.id === candidate.roleId);
+            const exp = getStaffExperienceYears(candidate);
+            pendingDelegationApproval = { memberId: candidate.id, positionId: pos.id };
+            body.innerHTML = `
+                <div class="delegation-letter-card">
+                    <div class="delegation-letter-header">
+                        <span class="delegation-letter-avatar">${personnelRoleSprite(candidate.roleId)}</span>
+                        <div>
+                            <strong>${candidate.title}</strong>
+                            <span class="delegation-cred-line">${role?.degree || ''} · ${exp.toFixed(1)} yrs experience</span>
+                            <span class="delegation-citation-pill">${pos.citation}</span>
+                        </div>
+                    </div>
+                    <p class="delegation-letter-verify">✓ <strong>Qualification Verified:</strong> ${check.reason}</p>
+                    <div class="delegation-letter-statement">
+                        <h4>Written Delegation Authorization</h4>
+                        <p>Under CLIA (42 CFR §493.1407 / §493.1445) and CAP accreditation standards, delegating <strong>${pos.title}</strong> duties to a non-Director requires documented <strong>written permission</strong> from the Laboratory Director:</p>
+                        <p class="delegation-quote">“I, as Laboratory Director, hereby delegate the duties of <strong>${pos.title}</strong> (${pos.scope}) to <strong>${candidate.title}</strong>, effective Day ${currentDay}, having verified their CLIA credentials. I acknowledge that ultimate regulatory responsibility remains with the Laboratory Director.”</p>
+                        <p class="devtools-note"><strong>Delegated scope:</strong> ${pos.dutiesText}</p>
+                    </div>
+                </div>
+                <div class="cap-form-actions">
+                    <button type="button" class="quiz-back-btn" onclick="closeDelegationPermissionModal()">Cancel</button>
+                    <button type="button" class="compliance-action" onclick="confirmIssueWrittenPermission()">Issue Written Permission (Day ${currentDay})</button>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+        function closeDelegationPermissionModal() {
+            const modal = document.getElementById('delegation-permission-modal');
+            if (modal) modal.style.display = 'none';
+            pendingDelegationApproval = null;
+        }
+        function confirmIssueWrittenPermission() {
+            if (!pendingDelegationApproval) return;
+            const { memberId, positionId } = pendingDelegationApproval;
+            const candidate = getAllDelegationCandidates().find(c => c.id === memberId);
+            const pos = DELEGATION_POSITIONS.find(p => p.id === positionId);
+            if (!candidate || !pos) {
+                closeDelegationPermissionModal();
+                return;
+            }
+            delegationState[positionId] = {
+                assigneeId: candidate.id,
+                writtenPermission: true,
+                issuedDay: currentDay
+            };
+            syncLegacyDelegationFlags();
+            delegationFeedback = {
+                type: 'success',
+                title: `Written Permission Issued · ${pos.title}`,
+                text: `${candidate.title} is formally authorized in writing as ${pos.title} (Day ${currentDay}).`
+            };
+            recordTurnEvent({
+                category: 'event',
+                severity: 'info',
+                title: `Written Delegation Issued: ${pos.title}`,
+                detail: `Laboratory Director issued written permission delegating ${pos.title} duties to ${candidate.title} (${pos.citation}).`
+            });
+            closeDelegationPermissionModal();
             renderPersonnelModal();
             scheduleGameSave();
         }
+        function clearDelegationSlot(positionId) {
+            if (!delegationState[positionId]) return;
+            const pos = DELEGATION_POSITIONS.find(p => p.id === positionId);
+            delegationState[positionId] = { assigneeId: null, writtenPermission: false, issuedDay: null };
+            syncLegacyDelegationFlags();
+            delegationFeedback = {
+                type: 'info',
+                title: `${pos?.title || 'Position'} Cleared`,
+                text: 'Delegation revoked. Drag a qualified staff member or the Medical Director into this slot to assign it.'
+            };
+            renderPersonnelModal();
+            scheduleGameSave();
+        }
+        function toggleSupervisorDelegation(personnelId) {
+            openPersonnelFolder('delegation');
+        }
         function getAuthorizedCompetencySigners() {
             const signers = [{ id: 'medical_director', label: 'Medical Director (You)' }];
-            personnel.forEach(member => {
-                if (member.delegatedSupervisor && ['lead_tech', 'mls'].includes(member.roleId)) {
-                    signers.push({ id: member.id, label: `${member.title} (Delegated Day ${member.delegatedDay ?? 1})` });
+            const seen = new Set(['player-medical-director']);
+            ['technical_supervisor', 'technical_consultant', 'general_supervisor'].forEach(posId => {
+                const slot = delegationState[posId];
+                if (!slot?.assigneeId || !slot.writtenPermission || seen.has(slot.assigneeId)) return;
+                const member = personnel.find(item => item.id === slot.assigneeId);
+                const pos = DELEGATION_POSITIONS.find(p => p.id === posId);
+                if (member && pos) {
+                    seen.add(member.id);
+                    signers.push({ id: member.id, label: `${member.title} (${pos.title} · Written Permission Day ${slot.issuedDay ?? 1})` });
                 }
             });
             return signers;
         }
+        let draggedDelegationMemberId = null;
+        let delegationDragGhost = null;
+        function handleDelegationPointerDown(event) {
+            const card = event.target.closest('[data-delegation-staff-id]');
+            if (!card || event.button !== 0) return;
+            draggedDelegationMemberId = card.dataset.delegationStaffId;
+            const candidate = getAllDelegationCandidates().find(c => c.id === draggedDelegationMemberId);
+            if (!candidate) {
+                draggedDelegationMemberId = null;
+                return;
+            }
+            card.classList.add('dragging');
+            delegationDragGhost = card.cloneNode(true);
+            delegationDragGhost.classList.add('delegation-drag-ghost');
+            document.body.appendChild(delegationDragGhost);
+            document.querySelectorAll('[data-delegation-slot-id]').forEach(slotEl => {
+                const posId = slotEl.dataset.delegationSlotId;
+                const check = evaluateDelegationQualification(candidate, posId);
+                slotEl.classList.toggle('drag-eligible', check.qualified);
+                slotEl.classList.toggle('drag-ineligible', !check.qualified);
+            });
+            moveDelegationDragGhost(event);
+            event.preventDefault();
+        }
+        function moveDelegationDragGhost(event) {
+            if (!draggedDelegationMemberId) return;
+            if (delegationDragGhost) {
+                delegationDragGhost.style.left = `${event.clientX}px`;
+                delegationDragGhost.style.top = `${event.clientY}px`;
+            }
+            document.querySelectorAll('[data-delegation-slot-id]').forEach(el => el.classList.remove('drop-hover'));
+            const hit = document.elementFromPoint(event.clientX, event.clientY);
+            hit?.closest('[data-delegation-slot-id]')?.classList.add('drop-hover');
+        }
+        function handleDelegationPointerUp(event) {
+            if (!draggedDelegationMemberId) return;
+            const memberId = draggedDelegationMemberId;
+            const hit = document.elementFromPoint(event.clientX, event.clientY);
+            const slotEl = hit?.closest('[data-delegation-slot-id]');
+            const positionId = slotEl?.dataset.delegationSlotId || null;
+            document.querySelectorAll('[data-delegation-staff-id].dragging').forEach(el => el.classList.remove('dragging'));
+            document.querySelectorAll('[data-delegation-slot-id]').forEach(el => el.classList.remove('drag-eligible', 'drag-ineligible', 'drop-hover'));
+            delegationDragGhost?.remove();
+            delegationDragGhost = null;
+            draggedDelegationMemberId = null;
+            if (positionId) {
+                attemptDelegationAssignment(memberId, positionId);
+            }
+        }
+        document.addEventListener('pointerdown', handleDelegationPointerDown);
+        document.addEventListener('pointermove', moveDelegationDragGhost);
+        document.addEventListener('pointerup', handleDelegationPointerUp);
         function getStaffCompetencyStatus(member, catalogId) {
             const cat = getCatalogItem(catalogId);
             if (!member || !cat) return { status: 'na', label: 'N/A', nextLabel: '', dueDay: null };
@@ -2988,40 +3357,162 @@
                     inst.status = 'Offline';
                 }
             });
+            Object.keys(delegationState).forEach(posId => {
+                if (delegationState[posId]?.assigneeId === member.id) {
+                    delegationState[posId] = { assigneeId: null, writtenPermission: false, issuedDay: null };
+                }
+            });
             personnel.splice(memberIndex, 1);
+            syncLegacyDelegationFlags();
             renderOwnedInstrumentSprites();
             if (rosterModal.style.display === 'flex') populateRoster();
             renderPersonnelModal();
             updateUI();
             scheduleGameSave();
         }
+        function renderDelegationTab(content) {
+            const candidates = getAllDelegationCandidates();
+            const feedbackHtml = delegationFeedback
+                ? `<div class="delegation-feedback-banner ${delegationFeedback.type}"><div><strong>${delegationFeedback.title}</strong><p>${delegationFeedback.text}</p></div><button type="button" class="delegation-feedback-close" onclick="delegationFeedback=null; renderPersonnelModal();">&times;</button></div>`
+                : '';
+
+            const slotsHtml = DELEGATION_POSITIONS.map(pos => {
+                if (pos.lockedToDirector) {
+                    return `
+                        <article class="delegation-slot-card locked-director" data-delegation-slot-id="${pos.id}">
+                            <div class="delegation-slot-top">
+                                <div>
+                                    <span class="delegation-scope-tag locked">${pos.scope}</span>
+                                    <h4>${pos.title}</h4>
+                                </div>
+                                <span class="delegation-citation-pill">${pos.citation}</span>
+                            </div>
+                            <p class="delegation-slot-req"><strong>CLIA Rule:</strong> ${pos.requirementsText}</p>
+                            <p class="delegation-slot-duties">${pos.dutiesText}</p>
+                            <div class="delegation-slot-assigned director-locked-badge">
+                                <span class="delegation-mini-avatar">${personnelRoleSprite('medical_director')}</span>
+                                <div>
+                                    <strong>Medical Director (You) · Non-Delegable</strong>
+                                    <small>MD/DO · Ultimate accountability stays with the Director</small>
+                                </div>
+                            </div>
+                        </article>`;
+                }
+
+                const slotState = delegationState[pos.id] || { assigneeId: null, writtenPermission: false, issuedDay: null };
+                const assignee = candidates.find(c => c.id === slotState.assigneeId) || null;
+                const assigneeRole = assignee ? personnelRoles.find(r => r.id === assignee.roleId) : null;
+                const assigneeExp = assignee ? getStaffExperienceYears(assignee) : 0;
+
+                const assignedHtml = assignee
+                    ? `<div class="delegation-slot-assigned ${assignee.playerRole ? 'director-filled' : 'delegate-filled'}">
+                            <span class="delegation-mini-avatar">${personnelRoleSprite(assignee.roleId)}</span>
+                            <div class="delegation-assigned-meta">
+                                <strong>${assignee.title}${assignee.playerRole ? ' (You)' : ''}</strong>
+                                <small>${assigneeRole?.degree || ''} · ${assigneeExp.toFixed(1)} yrs exp.</small>
+                                <span class="delegation-perm-badge ${assignee.playerRole ? 'native' : 'written'}">${assignee.playerRole ? 'Inherent Director Authority (No Written Permission Needed)' : `✓ Written Permission Issued · Day ${slotState.issuedDay ?? 1}`}</span>
+                            </div>
+                            <button type="button" class="delegation-clear-btn" onclick="clearDelegationSlot('${pos.id}')">Remove</button>
+                       </div>`
+                    : `<div class="delegation-drop-placeholder">Drag a qualified person here to assign${pos.requiresWrittenPermission ? ' (written permission required for non-Director staff)' : ''}</div>`;
+
+                return `
+                    <article class="delegation-slot-card ${assignee ? 'occupied' : 'vacant'}" data-delegation-slot-id="${pos.id}">
+                        <div class="delegation-slot-top">
+                            <div>
+                                <span class="delegation-scope-tag">${pos.scope}</span>
+                                <h4>${pos.title}</h4>
+                            </div>
+                            <span class="delegation-citation-pill">${pos.citation}</span>
+                        </div>
+                        <p class="delegation-slot-req"><strong>Qualifications:</strong> ${pos.requirementsText}</p>
+                        <p class="delegation-slot-duties">${pos.dutiesText}</p>
+                        ${assignedHtml}
+                    </article>`;
+            }).join('');
+
+            const candidatesHtml = candidates.map(member => {
+                const role = personnelRoles.find(r => r.id === member.roleId);
+                const exp = getStaffExperienceYears(member);
+                const activeRoles = getMemberDelegatedPositionTitles(member.id);
+                const roleChips = activeRoles.length
+                    ? `<div class="delegation-member-roles">${activeRoles.map(t => `<span class="delegation-role-chip">★ ${t}</span>`).join('')}</div>`
+                    : '';
+                return `
+                    <div class="delegation-person-card" data-delegation-staff-id="${member.id}" title="Drag onto a CLIA/CAP position slot on the left">
+                        <span class="delegation-person-avatar">${personnelRoleSprite(member.roleId)}</span>
+                        <div class="delegation-person-info">
+                            <div class="delegation-person-name">
+                                <strong>${member.title}${member.playerRole ? ' (You)' : ''}</strong>
+                                <span class="delegation-drag-hint">⋮⋮ Drag</span>
+                            </div>
+                            <span class="delegation-cred-line">${role?.degree || ''}</span>
+                            <span class="delegation-exp-line">${member.playerRole ? '10+ yrs · All CLIA roles eligible' : `${exp.toFixed(1)} yrs ${role?.nonwaivedExperience ? 'nonwaived' : role?.id === 'lis_specialist' ? 'LIS/IT' : 'waived'} exp.`}</span>
+                            ${roleChips}
+                        </div>
+                    </div>`;
+            }).join('');
+
+            content.innerHTML = `
+                ${feedbackHtml}
+                <div class="delegation-workspace">
+                    <div class="delegation-slots-column">
+                        <div class="delegation-col-header">
+                            <h3>CLIA &amp; CAP Position Slots</h3>
+                            <span>Drag qualified staff into a slot · Eligible slots glow green</span>
+                        </div>
+                        <div class="delegation-slots-list">${slotsHtml}</div>
+                    </div>
+                    <aside class="delegation-roster-column">
+                        <div class="delegation-col-header">
+                            <h3>Available Personnel</h3>
+                            <span>${candidates.length} on roster</span>
+                        </div>
+                        <p class="devtools-note" style="margin:0 0 10px;">One qualified person may hold multiple CLIA slots. Non-Director delegations require Director-signed <strong>written permission</strong>.</p>
+                        <div class="delegation-roster-list">${candidatesHtml}</div>
+                    </aside>
+                </div>
+            `;
+        }
         function renderPersonnelModal() {
             const content = document.getElementById('personnel-content');
             const existingTab = document.getElementById('personnel-existing-tab');
             const hireTab = document.getElementById('personnel-hire-tab');
+            const delegationTab = document.getElementById('personnel-delegation-tab');
             const count = document.getElementById('personnel-existing-count');
+            const delegationCount = document.getElementById('personnel-delegation-count');
             const summary = document.getElementById('personnel-summary');
             if (!content || !existingTab || !hireTab || !count || !summary) return;
             existingTab.classList.toggle('active', activePersonnelFolder === 'existing');
             hireTab.classList.toggle('active', activePersonnelFolder === 'hire');
-            const directorRole = personnelRoles.find(role => role.playerRole);
-            const existingPersonnel = [{ id: 'player-medical-director', roleId: directorRole.id, title: directorRole.title, salary: 0, hiredDay: 1, playerRole: true }, ...personnel];
+            delegationTab?.classList.toggle('active', activePersonnelFolder === 'delegation');
+            const existingPersonnel = getAllDelegationCandidates();
             count.textContent = existingPersonnel.length;
+            if (delegationCount) {
+                const activeDelegations = Object.values(delegationState).filter(s => s?.assigneeId && s.assigneeId !== 'player-medical-director' && s.writtenPermission).length;
+                delegationCount.textContent = activeDelegations;
+            }
             const dailyPayroll = getDailyPersonnelPayroll();
             const annualPayroll = personnel.reduce((total, member) => total + (Number(member.annualSalary) || (Number(member.salary) || 0) * 365), 0);
             summary.textContent = `${personnel.length} staff hires · Medical Director: You · $${dailyPayroll.toLocaleString(undefined, { maximumFractionDigits: 2 })}/day · ~$${Math.round(annualPayroll).toLocaleString()}/year`;
+            if (activePersonnelFolder === 'delegation') {
+                renderDelegationTab(content);
+                return;
+            }
             if (activePersonnelFolder === 'existing') {
                 content.innerHTML = `<div class="personnel-list">${existingPersonnel.map(member => {
                     const role = personnelRoles.find(item => item.id === member.roleId);
+                    const exp = getStaffExperienceYears(member);
                     const assignedInsts = !member.playerRole ? ownedInstruments.filter(inst => inst.staffAssignmentId === member.id) : [];
                     const primaryInst = assignedInsts[0] || null;
-                    const canDelegate = !member.playerRole && ['lead_tech', 'mls'].includes(member.roleId);
+                    const delegatedTitles = !member.playerRole ? getMemberDelegatedPositionTitles(member.id) : [];
                     const savedTrainings = !member.playerRole
                         ? Object.entries(member.training || {}).map(([catId, info]) => {
                             const c = getCatalogItem(catId);
                             return c ? `<span class="personnel-train-chip">✓ ${c.abv || c.name} (D${info.trainedDay})</span>` : null;
                         }).filter(Boolean)
                         : [];
+                    const delegatedChips = delegatedTitles.map(t => `<span class="delegation-role-chip">★ ${t}</span>`);
                     const compPills = assignedInsts.map(inst => {
                         const st = getStaffCompetencyStatus(member, inst.catalogId);
                         return `<span class="status-badge personnel-mini-badge ${st.status === 'current' ? 'badge-pass' : st.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${inst.name}: ${st.label}</span>`;
@@ -3029,22 +3520,21 @@
                     const workstationLink = primaryInst
                         ? `<button type="button" class="personnel-inline-link" onclick="closePersonnelModal(); openInstrumentDetail('${primaryInst.id}')">Workstation ▸</button>`
                         : '';
-                    const badgeHtml = (compPills || savedTrainings.length)
-                        ? `<div class="personnel-comp-row">${compPills}${savedTrainings.join('')}${workstationLink}</div>`
+                    const badgeHtml = (compPills || savedTrainings.length || delegatedChips.length)
+                        ? `<div class="personnel-comp-row">${compPills}${savedTrainings.join('')}${delegatedChips.join('')}${workstationLink}</div>`
                         : '';
                     const actionButtons = member.playerRole ? '' : `
                         <div class="personnel-card-actions">
-                            ${canDelegate ? `<button class="personnel-delegate-btn ${member.delegatedSupervisor ? 'delegated-active' : ''}" onclick="toggleSupervisorDelegation('${member.id}')" title="Delegate competency sign-off authority">${member.delegatedSupervisor ? '✓ Delegated' : 'Delegate'}</button>` : ''}
                             <button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>
                         </div>`;
-                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3>${member.title}</h3><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
+                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}">${personnelRoleSprite(member.roleId)}<div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'} · ${role?.degree || ''}${member.playerRole ? '' : ` · ${exp.toFixed(1)} yrs exp`}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><h3>${member.title}</h3><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
                 }).join('')}</div>`;
                 return;
             }
             content.innerHTML = `<div class="personnel-list">${personnelRoles.filter(role => !role.playerRole).map(role => {
                 const unavailable = currentDay < role.unlockDay;
                 const roleCount = personnel.filter(member => member.roleId === role.id).length;
-                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier}</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Daily pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : 'Hire'}</button>${personnelRoleSprite(role.id)}</article>`;
+                return `<article class="personnel-card"><div class="personnel-card-heading"><span class="personnel-tier">${role.tier} · ${role.degree} (${role.baseExperienceYears} yrs)</span>${roleCount ? `<span class="personnel-hired-day">${roleCount} hired</span>` : ''}</div><h3>${role.title}</h3><p>${role.description}</p><div class="personnel-card-footer"><span>Daily pay</span><strong>$${role.salary.toFixed(2)} / day<br>$${role.annualSalary.toLocaleString()} / year</strong></div><button class="personnel-hire-btn" ${unavailable ? 'disabled' : ''} onclick="hirePersonnel('${role.id}')">${unavailable ? `Available Day ${role.unlockDay}` : 'Hire'}</button>${personnelRoleSprite(role.id)}</article>`;
             }).join('')}</div>`;
         }
         function openSopModal(instId) {

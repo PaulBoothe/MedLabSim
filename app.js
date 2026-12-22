@@ -717,7 +717,101 @@
         window.loadSimulatorFromSnapshot = loadSimulatorFromSnapshot;
         window.resetSimulatorStateInMemory = resetSimulatorStateInMemory;
 
+        function getLabFloorSafeBounds(w = 72, h = 72) {
+            const floorW = labFloor?.clientWidth || 0;
+            const floorH = labFloor?.clientHeight || 0;
+            const card = labFloor?.querySelector('.floor-compliance-card');
+            const topBlocked = card ? (card.offsetTop + card.offsetHeight + 16) : 96;
+            const minX = Math.max(44, Math.ceil(w / 2) + 18);
+            const maxX = Math.max(minX, floorW - Math.ceil(w / 2) - 18);
+            const minY = Math.max(116, topBlocked + Math.ceil(h / 2) + 18);
+            const maxY = Math.max(minY, floorH - Math.ceil(h / 2) - 62);
+            return { minX, maxX, minY, maxY, valid: floorW >= 160 && floorH >= 160 };
+        }
+
+        function clampToLabFloor(x, y, w = 72, h = 72) {
+            const b = getLabFloorSafeBounds(w, h);
+            if (!b.valid) return { x, y };
+            return {
+                x: Math.round(Math.min(b.maxX, Math.max(b.minX, Number.isFinite(x) ? x : (b.minX + b.maxX) / 2))),
+                y: Math.round(Math.min(b.maxY, Math.max(b.minY, Number.isFinite(y) ? y : (b.minY + b.maxY) / 2)))
+            };
+        }
+
+        function isPositionInFloorBounds(x, y, w = 72, h = 72) {
+            const b = getLabFloorSafeBounds(w, h);
+            if (!b.valid) return true;
+            return Number.isFinite(x) && Number.isFinite(y) && x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY;
+        }
+
+        function ensureInstrumentsInFloorBounds() {
+            if (!labFloor || labFloor.clientWidth < 160 || labFloor.clientHeight < 160) return;
+            let changed = false;
+            ownedInstruments.forEach(inst => {
+                const cat = getCatalogItem(inst.catalogId);
+                if (!cat) return;
+                const x = Number(inst.position?.x);
+                const y = Number(inst.position?.y);
+                if (isPositionInFloorBounds(x, y, cat.w, cat.h)) return;
+
+                const others = ownedInstruments.filter(o => o.id !== inst.id);
+                const collidesWithOthers = (cx, cy) => others.some(o => {
+                    const oCat = getCatalogItem(o.catalogId);
+                    const minSep = ((oCat?.w || 72) + cat.w) / 2 + 8;
+                    return Math.hypot((Number(o.position?.x) || 0) - cx, (Number(o.position?.y) || 0) - cy) < minSep;
+                });
+
+                // Prefer an in-bounds snap anchor adjacent to the nearest existing instrument
+                let rescued = null;
+                const gap = 26;
+                const sortedOthers = [...others].sort((a, b) =>
+                    Math.hypot((Number(a.position?.x) || 0) - x, (Number(a.position?.y) || 0) - y) -
+                    Math.hypot((Number(b.position?.x) || 0) - x, (Number(b.position?.y) || 0) - y)
+                );
+                for (const other of sortedOthers) {
+                    const oCat = getCatalogItem(other.catalogId);
+                    if (!oCat) continue;
+                    const ox = Number(other.position?.x) || 0;
+                    const oy = Number(other.position?.y) || 0;
+                    if (!isPositionInFloorBounds(ox, oy, oCat.w, oCat.h)) continue;
+                    const stepX = (oCat.w / 2) + (cat.w / 2) + gap;
+                    const stepY = (oCat.h / 2) + (cat.h / 2) + gap;
+                    const anchors = [
+                        { x: ox - stepX, y: oy },
+                        { x: ox, y: oy + stepY },
+                        { x: ox, y: oy - stepY },
+                        { x: ox + stepX, y: oy }
+                    ];
+                    const validAnchor = anchors.find(a => isPositionInFloorBounds(a.x, a.y, cat.w, cat.h) && !collidesWithOthers(a.x, a.y));
+                    if (validAnchor) {
+                        rescued = validAnchor;
+                        break;
+                    }
+                }
+
+                if (!rescued) {
+                    const clamped = clampToLabFloor(x, y, cat.w, cat.h);
+                    rescued = clamped;
+                    if (collidesWithOthers(clamped.x, clamped.y)) {
+                        const offsets = [[-96, 0], [0, 96], [0, -96], [-96, 96], [-180, 0], [96, 0]];
+                        for (const [dx, dy] of offsets) {
+                            const cand = clampToLabFloor(clamped.x + dx, clamped.y + dy, cat.w, cat.h);
+                            if (!collidesWithOthers(cand.x, cand.y)) {
+                                rescued = cand;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                inst.position = { x: Math.round(rescued.x), y: Math.round(rescued.y) };
+                changed = true;
+            });
+            if (changed) scheduleGameSave();
+        }
+
         function renderOwnedInstrumentSprites() {
+            ensureInstrumentsInFloorBounds();
             syncWorkcellClusterStaffing();
             labFloor.querySelectorAll('.instrument-sprite').forEach(sprite => sprite.remove());
             labFloor.querySelectorAll('.cluster-worker-dock').forEach(dock => dock.remove());
@@ -788,8 +882,12 @@
                 }
                 const xs = members.map(m => Number(m.position?.x) || 0);
                 const bottomYs = members.map(m => (Number(m.position?.y) || 0) + ((getCatalogItem(m.catalogId)?.h || 72) / 2));
-                const hubX = xs.reduce((s, v) => s + v, 0) / Math.max(members.length, 1);
-                const hubY = Math.max(...bottomYs) + 26;
+                const rawHubX = xs.reduce((s, v) => s + v, 0) / Math.max(members.length, 1);
+                const rawHubY = Math.max(...bottomYs) + 26;
+                const floorW = labFloor?.clientWidth || 0;
+                const floorH = labFloor?.clientHeight || 0;
+                const hubX = floorW >= 220 ? Math.min(floorW - 95, Math.max(95, rawHubX)) : rawHubX;
+                const hubY = floorH >= 200 ? Math.min(floorH - 56, rawHubY) : rawHubY;
                 const workerId = members.find(m => m.staffAssignmentId)?.staffAssignmentId || null;
                 const totalShiftLoad = members.reduce((sum, m) => sum + (getCatalogItem(m.catalogId)?.shiftLoad ?? 0.5), 0);
                 clusters.push({
@@ -944,6 +1042,8 @@
                 ];
 
                 anchors.forEach(anchor => {
+                    // Reject anchors outside the visible lab floor safe bounds
+                    if (!isPositionInFloorBounds(anchor.x, anchor.y, catalogData.w, catalogData.h)) return;
                     // Reject anchors that overlap any other placed instrument
                     const collides = candidates.some(c => {
                         if (c.id === other.id) return false;
@@ -1955,8 +2055,9 @@
                 ghostElement.style.top = `${rect.top + snap.snapY}px`;
                 ghostElement.classList.add('snap-locked');
             } else {
-                ghostElement.style.left = `${e.clientX}px`;
-                ghostElement.style.top = `${e.clientY}px`;
+                const clamped = clampToLabFloor(rawX, rawY, activeInstrument.w, activeInstrument.h);
+                ghostElement.style.left = `${rect.left + clamped.x}px`;
+                ghostElement.style.top = `${rect.top + clamped.y}px`;
                 ghostElement.classList.remove('snap-locked');
             }
             renderWorkcellClusterPipesAndDocks(getWorkcellClusters(), snap);
@@ -1967,8 +2068,9 @@
             const rawX = e.clientX - rect.left;
             const rawY = e.clientY - rect.top;
             const snap = computeSnapCandidate(rawX, rawY, activeInstrument, movingInstrumentId);
-            const x = snap ? snap.snapX : rawX;
-            const y = snap ? snap.snapY : rawY;
+            const freePos = clampToLabFloor(rawX, rawY, activeInstrument.w, activeInstrument.h);
+            const x = snap ? snap.snapX : freePos.x;
+            const y = snap ? snap.snapY : freePos.y;
 
             if (movingInstrumentId) {
                 const instData = ownedInstruments.find(inst => inst.id === movingInstrumentId);
@@ -4918,6 +5020,13 @@
         }
 
         initGame();
+        let floorResizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(floorResizeTimer);
+            floorResizeTimer = setTimeout(() => {
+                if (ownedInstruments.length) renderOwnedInstrumentSprites();
+            }, 120);
+        });
         window.addEventListener('pagehide', saveGame);
         window.addEventListener('beforeunload', saveGame);
         setInterval(saveGame, 3000);

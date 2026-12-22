@@ -4025,25 +4025,43 @@
                 }).join('')}</div>`
                 : `<div class="staff-profile-empty"><span>No active CLIA/CAP delegations assigned.</span><button type="button" class="personnel-inline-link" onclick="closeStaffProfileModal(); openPersonnelFolder('delegation')">Open Delegation Tab ▸</button></div>`;
 
-            const trainingEntries = !member.playerRole
-                ? Object.entries(member.training || {}).map(([catId, info]) => {
+            const seenCatalogIds = new Set();
+            const trainingEntries = [];
+            if (!member.playerRole) {
+                Object.entries(member.training || {}).forEach(([catId, info]) => {
                     const cat = getCatalogItem(catId);
+                    if (!cat) return;
+                    seenCatalogIds.add(catId);
                     const history = Array.isArray(member.competencies?.[catId]) ? member.competencies[catId] : [];
                     const comp = getStaffCompetencyStatus(member, catId);
-                    return { cat, info, history, comp };
-                }).filter(e => e.cat)
-                : [];
+                    const linkedInst = assignedInsts.find(i => i.catalogId === catId) || null;
+                    trainingEntries.push({ cat, info, history, comp, linkedInst });
+                });
+                assignedInsts.forEach(inst => {
+                    if (seenCatalogIds.has(inst.catalogId)) return;
+                    const cat = getCatalogItem(inst.catalogId);
+                    if (!cat) return;
+                    seenCatalogIds.add(inst.catalogId);
+                    const comp = getStaffCompetencyStatus(member, inst.catalogId);
+                    trainingEntries.push({ cat, info: null, history: [], comp, linkedInst: inst });
+                });
+            }
 
             const trainingHtml = member.playerRole
                 ? `<p class="devtools-note" style="margin:0;">As Laboratory Director, you authorize initial staff training, 6-element competency assessments, SOPs, and written CLIA delegations across the laboratory.</p>`
                 : trainingEntries.length
-                    ? `<div class="staff-profile-list">${trainingEntries.map(({ cat, info, history, comp }) => `
+                    ? `<div class="staff-profile-list">${trainingEntries.map(({ cat, info, history, comp, linkedInst }) => `
                         <div class="staff-profile-item">
                             <div>
-                                <strong>${cat.name}</strong>
-                                <span class="budget-formula">Initial training completed Day ${info.trainedDay} · Signed by ${info.signedBy}${history.length ? ` · ${history.length} competency assessment${history.length === 1 ? '' : 's'} logged` : ''}</span>
+                                <strong>${linkedInst ? `${linkedInst.name}` : cat.name}</strong>
+                                <span class="budget-formula">${info
+                                    ? `Initial training completed Day ${info.trainedDay} · Signed by ${info.signedBy}${history.length ? ` · ${history.length} competency assessment${history.length === 1 ? '' : 's'} logged` : ''}`
+                                    : 'Assigned to workstation — initial training not yet signed off'}</span>
                             </div>
-                            <span class="status-badge ${comp.status === 'current' ? 'badge-pass' : comp.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${comp.label}</span>
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <span class="status-badge ${comp.status === 'current' ? 'badge-pass' : comp.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${comp.label}</span>
+                                ${linkedInst ? `<button type="button" class="personnel-inline-link" onclick="closeStaffProfileModal(); closePersonnelModal(); openInstrumentDetail('${linkedInst.id}')">Workstation ▸</button>` : ''}
+                            </div>
                         </div>`).join('')}</div>`
                     : `<div class="staff-profile-empty"><span>No analyzer training completed yet. Drag ${getPersonnelFirstName(member)} onto an analyzer on the lab floor and open its workstation to sign off initial training.</span></div>`;
 
@@ -4117,31 +4135,11 @@
                 content.innerHTML = `<div class="personnel-list">${existingPersonnel.map(member => {
                     const role = personnelRoles.find(item => item.id === member.roleId);
                     const displayName = getPersonnelDisplayName(member);
-                    const assignedInsts = !member.playerRole ? ownedInstruments.filter(inst => inst.staffAssignmentId === member.id) : [];
-                    const primaryInst = assignedInsts[0] || null;
-                    const delegatedTitles = !member.playerRole ? getMemberDelegatedPositionTitles(member.id) : [];
-                    const savedTrainings = !member.playerRole
-                        ? Object.entries(member.training || {}).map(([catId, info]) => {
-                            const c = getCatalogItem(catId);
-                            return c ? `<span class="personnel-train-chip">✓ ${c.abv || c.name} (D${info.trainedDay})</span>` : null;
-                        }).filter(Boolean)
-                        : [];
-                    const delegatedChips = delegatedTitles.map(t => `<span class="delegation-role-chip">★ ${t}</span>`);
-                    const compPills = assignedInsts.map(inst => {
-                        const st = getStaffCompetencyStatus(member, inst.catalogId);
-                        return `<span class="status-badge personnel-mini-badge ${st.status === 'current' ? 'badge-pass' : st.status === 'due-soon' ? 'badge-offline' : 'badge-fail'}">${inst.name}: ${st.label}</span>`;
-                    }).join('');
-                    const workstationLink = primaryInst
-                        ? `<button type="button" class="personnel-inline-link" onclick="closePersonnelModal(); openInstrumentDetail('${primaryInst.id}')">Workstation ▸</button>`
-                        : '';
-                    const badgeHtml = (compPills || savedTrainings.length || delegatedChips.length)
-                        ? `<div class="personnel-comp-row">${compPills}${savedTrainings.join('')}${delegatedChips.join('')}${workstationLink}</div>`
-                        : '';
                     const actionButtons = member.playerRole ? '' : `
                         <div class="personnel-card-actions">
                             <button class="personnel-fire-btn" onclick="firePersonnel('${member.id}')">Fire</button>
                         </div>`;
-                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}"><button type="button" class="existing-avatar-btn" onclick="openStaffProfileModal('${member.id}')" title="View ${displayName}'s profile">${getPersonnelAvatarHtml(member)}</button><div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><div class="existing-name-block"><button type="button" class="existing-name-btn" onclick="openStaffProfileModal('${member.id}')" title="View ${displayName}'s employee profile"><strong>${displayName}</strong> <span class="role-title-info-icon">▸</span></button><span class="existing-role-sub">${member.title}</span></div><p>${role?.description || 'Laboratory team member.'}</p>${badgeHtml}<div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
+                    return `<article class="personnel-card existing-personnel-card ${member.playerRole ? 'personnel-player-card' : ''}"><button type="button" class="existing-avatar-btn" onclick="openStaffProfileModal('${member.id}')" title="View ${displayName}'s profile">${getPersonnelAvatarHtml(member)}</button><div class="personnel-card-heading"><span class="personnel-tier">${role?.tier || 'Laboratory Staff'}</span>${member.playerRole ? '<span class="personnel-player-tag">You.</span>' : `<span class="personnel-hired-day">Hired Day ${member.hiredDay ?? 1}</span>`}</div><div class="existing-name-block"><button type="button" class="existing-name-btn" onclick="openStaffProfileModal('${member.id}')" title="View ${displayName}'s employee profile"><strong>${displayName}</strong> <span class="role-title-info-icon">▸</span></button><span class="existing-role-sub">${member.title}</span></div><p>${role?.description || 'Laboratory team member.'}</p><div class="personnel-card-footer"><span>Estimated compensation</span><strong>${member.playerRole ? 'Player role' : `$${Number(member.salary).toFixed(2)} / day · $${Number(member.annualSalary || 0).toLocaleString()} / year`}</strong></div>${actionButtons}</article>`;
                 }).join('')}</div>`;
                 return;
             }

@@ -97,6 +97,7 @@
                 w: 72,
                 h: 72,
                 abv: 'POC-H',
+                floorLabel: 'POC Heme',
                 waived: true,
                 requiredComplexity: 'waived',
                 machineCapacity: 20,
@@ -123,6 +124,7 @@
                 w: 66,
                 h: 66,
                 abv: 'hCG',
+                floorLabel: 'Urine hCG',
                 waived: true,
                 requiredComplexity: 'waived',
                 machineCapacity: 10,
@@ -149,6 +151,7 @@
                 w: 82,
                 h: 82,
                 abv: 'MID-H',
+                floorLabel: 'Mid Heme',
                 waived: false,
                 requiredComplexity: 'moderate',
                 machineCapacity: 120,
@@ -174,6 +177,7 @@
                 w: 92,
                 h: 86,
                 abv: 'TOP-H',
+                floorLabel: 'Top Heme',
                 waived: false,
                 requiredComplexity: 'moderate',
                 supportsReagentRental: true,
@@ -834,6 +838,14 @@
                 sprite.style.left = `${Number(position.x) || 0}px`;
                 sprite.style.top = `${Number(position.y) || 0}px`;
                 sprite.innerHTML = catalogData.icon || catalogData.abv;
+                const sameModelCount = ownedInstruments.filter(o => o.catalogId === inst.catalogId).length;
+                const unitMatch = inst.name.match(/\s(\d+)$/);
+                const baseFloorLabel = catalogData.floorLabel || catalogData.abv || catalogData.name;
+                const floorLabelText = sameModelCount > 1 && unitMatch ? `${baseFloorLabel} #${unitMatch[1]}` : baseFloorLabel;
+                const nameTag = document.createElement('span');
+                nameTag.className = 'instrument-floor-label';
+                nameTag.textContent = floorLabelText;
+                sprite.appendChild(nameTag);
                 sprite.title = inst.name;
                 sprite.onclick = event => handleInstrumentClick(event, inst.id);
                 labFloor.appendChild(sprite);
@@ -2040,7 +2052,7 @@
         function startPlacementMode(catalogData, existingId) {
             activeInstrument = catalogData; movingInstrumentId = existingId; activeSnapPreview = null; labFloor.style.cursor = 'crosshair';
             ghostElement = document.createElement('div'); ghostElement.className = 'instrument-sprite ghost'; ghostElement.style.backgroundColor = catalogData.color; ghostElement.style.width = catalogData.w + 'px'; ghostElement.style.height = catalogData.h + 'px';
-            ghostElement.innerHTML = catalogData.icon ? catalogData.icon : catalogData.abv;
+            ghostElement.innerHTML = `${catalogData.icon ? catalogData.icon : catalogData.abv}<span class="instrument-floor-label">${catalogData.floorLabel || catalogData.abv}</span>`;
             document.body.appendChild(ghostElement); document.addEventListener('mousemove', moveGhost); setTimeout(() => { labFloor.addEventListener('click', finalizePlacement, { once: true }); }, 10);
         }
         function moveGhost(e) {

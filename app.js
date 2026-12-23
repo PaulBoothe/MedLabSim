@@ -49,7 +49,7 @@
                 title: 'Medical Laboratory Technician (MLT)',
                 hireable: true,
                 degree: 'Associate Degree (MLT)',
-                schoolingSummary: '2-year Associate of Applied Science (AAS) degree in Medical Laboratory Technology from a NAACLS-accredited program (plus clinical rotations; typically ASCP MLT certified). Starts in-game with 2.0 years of nonwaived lab experience and gains experience as days pass.',
+                schoolingSummary: '2-year Associate of Applied Science (AAS) degree in Medical Laboratory Technology from an accredited clinical laboratory program (plus clinical rotations and national MLT certification). Starts in-game with 2.0 years of nonwaived lab experience and gains experience as days pass.',
                 degreeLevel: 'associate',
                 clinicalLabScience: true,
                 nonwaivedExperience: true,
@@ -72,7 +72,7 @@
                 title: 'Medical Laboratory Scientist (MLS)',
                 hireable: true,
                 degree: 'Bachelor’s Degree (MLS/CLS)',
-                schoolingSummary: '4-year Bachelor of Science (BS) degree in Medical Laboratory Science / Clinical Laboratory Science from an accredited program (plus clinical practicum; typically ASCP MLS certified). Starts in-game with 2.0 years of nonwaived experience and accrues experience as days pass.',
+                schoolingSummary: '4-year Bachelor of Science (BS) degree in Medical Laboratory Science / Clinical Laboratory Science from an accredited program (plus clinical practicum and national MLS certification). Starts in-game with 2.0 years of nonwaived experience and accrues experience as days pass.',
                 degreeLevel: 'bachelor',
                 clinicalLabScience: true,
                 nonwaivedExperience: true,
@@ -467,8 +467,8 @@
                 abnormalSendOutRate: 0.03,
                 manualDiffSendOutRate: 0.03,
                 dailyServiceContract: 0,
-                summary: 'CLIA-waived qualitative urine hCG cassette station (CPT 81025 · $8.61/test · 10/day · 25% shift load). Snap next to your starter analyzer to share 1 MLA’s shift for high-margin add-on revenue.',
-                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Qualitative Urine hCG (CPT 81025)</h3>
+                summary: 'CLIA-waived qualitative urine hCG cassette station ($8.61/test · 10/day · 25% shift load). Snap next to your starter analyzer to share 1 MLA’s shift for high-margin add-on revenue.',
+                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Qualitative Urine hCG</h3>
                     <ul><li>Dispense 3 drops of urine into the cassette sample well, start the 3-minute timer, and confirm the internal procedural Control (C) line appears.</li><li>Run external positive &amp; negative controls with each new lot/shipment. Rare equivocal/quantitative requests (3%) reflex to serum β-hCG send-out.</li></ul>`,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="16" width="76" height="66" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/><path d="M10 24a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v5H10v-5Z" fill="#db2777"/><rect x="16" y="21" width="24" height="3" rx="1.2" fill="#fce7f3"/><circle cx="75" cy="22.5" r="2" fill="#4ade80"/><rect x="16" y="34" width="22" height="40" rx="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.4"/><circle cx="27" cy="43" r="4" fill="#fde047" stroke="#ca8a04" stroke-width="1.2"/><rect x="21" y="51" width="12" height="17" rx="2" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/><line x1="23" y1="56" x2="31" y2="56" stroke="#ec4899" stroke-width="2.2"/><line x1="23" y1="62" x2="31" y2="62" stroke="#ec4899" stroke-width="2.2"/><rect x="43" y="34" width="37" height="19" rx="3.5" fill="#0f172a" stroke="#475569" stroke-width="1.4"/><text x="61.5" y="47" text-anchor="middle" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#4ade80">03:00</text><rect x="45" y="58" width="16" height="17" rx="2.5" fill="#fef08a" stroke="#ca8a04" stroke-width="1.4"/><rect x="44" y="55" width="18" height="4" rx="1.5" fill="#f97316"/><path d="M67 73l9-14 3 2-9 14-3-2Z" fill="#cbd5e1" stroke="#475569" stroke-width="1"/><circle cx="77" cy="59" r="3.2" fill="#38bdf8"/></svg>`
             },
@@ -2709,7 +2709,7 @@
                             text: 'I’m calling a critical Hemoglobin of 5.2 g/dL to the inpatient floor, and the unit clerk says “Just post it in the EHR, the doctor will see it later.” How should I handle this?',
                             choices: [
                                 { text: 'Insist on speaking directly with an authorized licensed caregiver (RN/MD/NP/PA), obtain a full read-back of patient ID and value, and document who received it and when.', best: true, reply: 'Done! I escalated to the charge RN, got a verified read-back of both patient identifiers and the 5.2 g/dL Hemoglobin, and logged the timestamp in the LIS.' },
-                                { text: 'Post it in the EHR without calling further since the clerk acknowledged it.', best: false, reply: 'Posting passively to the EHR or leaving a critical value with a non-clinical clerk violates CAP/Joint Commission critical-value read-back safety standards!' },
+                                { text: 'Post it in the EHR without calling further since the clerk acknowledged it.', best: false, reply: 'Posting passively to the EHR or leaving a critical value with a non-clinical clerk violates hospital accreditation and CAP critical-value read-back safety standards!' },
                                 { text: 'Wait until morning rounds to call the physician directly.', best: false, reply: 'A Hemoglobin of 5.2 g/dL is an immediate life-threatening critical value — escalate right away to an authorized licensed provider or charge nurse.' },
                                 { text: 'Suppress the result until a repeat tube is drawn tomorrow.', best: false, reply: 'Never delay a verified critical value! Communicate immediately to an authorized licensed caregiver with documented read-back.' }
                             ]
@@ -4395,7 +4395,7 @@
                 <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">Simulated Accreditation Pathway · CAP Model</span><h3>Simulated Laboratory Accreditation Application</h3><p class="devtools-note">Complete this simulated application profile to schedule the initial accreditation inspection 90–180 days from submission. <em>Educational simulation only — not an official CAP form or submission.</em></p></div>
                 ${mismatchWarning}
                 <div class="cap-application-form">
-                    <label>Laboratory name<input id="cap-lab-name" type="text" autocomplete="organization" placeholder="e.g. Northstar Community Laboratory" required></label>
+                    <label>Laboratory name<input id="cap-lab-name" type="text" autocomplete="organization" placeholder="e.g. Example Community Clinical Laboratory" required></label>
                     <label>Laboratory director<input id="cap-director-name" type="text" autocomplete="name" placeholder="Director name" required></label>
                     <label class="cap-program-field">Accreditation program<select id="cap-program" onchange="updateCapProgramDescription()" required><option value="">Select a program</option><option value="LAP">LAP — Laboratory Accreditation (clinical patient testing; CLIA)</option><option value="BAP">BAP — Biorepository Accreditation (research biospecimens)</option><option value="RLAP">RLAP — Reproductive Laboratory Accreditation (ART, embryology, andrology)</option><option value="FDT">FDT — Forensic Drug Testing (workplace and forensic testing)</option></select><small id="cap-program-description" class="cap-program-description">Choose the program that matches your laboratory's activities.</small></label>
                     <label class="cap-attestation"><input id="cap-attestation" type="checkbox"><span>I attest that the simulated laboratory is prepared for an accreditation inspection.</span></label>
@@ -5517,7 +5517,7 @@
             activeSopInstrumentId = instId;
             const sopPolicies = {
                 benchtop_poc_analyzer: { title: 'Benchtop POC Hematology Analyzer Operations (CLIA-Waived)', purpose: 'Standardize waived point-of-care CBC testing in strict compliance with the manufacturer Instructions for Use (IFU).', steps: ['Verify analyzer warm-up and internal electronic quality checks prior to patient testing.', 'Confirm patient specimen identification and whole-blood tube mixing per IFU.', 'Aspirate specimen and monitor analyzer cycle completion.', 'Review flags; route abnormal or out-of-range flagged specimens to a reference laboratory.', 'Document daily IFU checks, reagent lot changes, and send-out referrals.'] },
-                urine_hcg_station: { title: 'Waived Urine Pregnancy (hCG) Bench Operations (CPT 81025)', purpose: 'Ensure accurate qualitative detection of hCG in urine specimens following CLIA-waived manufacturer Instructions for Use (IFU).', steps: ['Verify cassette kit lot expiration date and room-temperature storage before opening.', 'Confirm patient identity on the urine collection cup and label the test cassette.', 'Dispense the exact specimen volume per IFU into the sample well and start the 3-minute digital timer.', 'Verify the internal procedural Control (C) line develops before reading the Test (T) line within the specified read window.', 'Report qualitative Positive/Negative result; refer equivocal or clinically discordant specimens for quantitative serum hCG send-out.'] },
+                urine_hcg_station: { title: 'Waived Urine Pregnancy (hCG) Bench Operations', purpose: 'Ensure accurate qualitative detection of hCG in urine specimens following CLIA-waived manufacturer Instructions for Use (IFU).', steps: ['Verify cassette kit lot expiration date and room-temperature storage before opening.', 'Confirm patient identity on the urine collection cup and label the test cassette.', 'Dispense the exact specimen volume per IFU into the sample well and start the 3-minute digital timer.', 'Verify the internal procedural Control (C) line develops before reading the Test (T) line within the specified read window.', 'Report qualitative Positive/Negative result; refer equivocal or clinically discordant specimens for quantitative serum hCG send-out.'] },
                 mid_range_analyzer: { title: 'Mid-Range Hematology Analyzer Operations', purpose: 'Provide a consistent moderate-complexity workflow for preparing, operating, and reviewing 5-part CBC results.', steps: ['Confirm daily preventive maintenance, background counts, and reagent levels.', 'Run and evaluate multi-level hematology quality controls before patient testing.', 'Check specimen identification, clot/short-draw integrity, and analyzer flags.', 'Review abnormal differential flags and follow slide review or send-out criteria.', 'Document QC review, calibration, maintenance, and corrective actions.'] },
                 top_tier_analyzer: { title: 'Top-Tier Hematology Analyzer Operations', purpose: 'Standardize high-throughput autoloader CBC and 5-part differential operations with LIS autoverification safeguards.', steps: ['Verify autoloader track readiness, daily maintenance, and multi-level QC status.', 'Load barcoded racks and confirm continuous LIS bi-directional interface connectivity.', 'Monitor analyzer morphologic flags and trigger reflex manual differentials or reference send-outs per protocol.', 'Investigate Westgard QC alerts immediately and hold affected patient batches until resolved.', 'Maintain audit-ready QC, PT, calibration, and competency documentation.'] },
                 hem_analyzer: { title: 'Hematology Analyzer Operations', purpose: 'Provide a consistent general workflow for preparing, operating, and reviewing results from the hematology analyzer.', steps: ['Confirm the analyzer is clean, maintained, and ready before use.', 'Run and review required quality controls before patient testing.', 'Check specimen identification, collection quality, and analyzer flags.', 'Review results and resolve unexpected flags before releasing reports.', 'Document maintenance, control review, and corrective actions.'] },
@@ -6527,7 +6527,7 @@
             if (!instData || !monthKey) return;
             ensureQcHistory(instData);
             const selectedKey = getInstrumentAnalytes(instData)[0].key;
-            qcModalTitle.textContent = `${instData.name} - Levy-Jennings QC`;
+            qcModalTitle.textContent = `${instData.name} - Levey-Jennings QC`;
             const archiveNav = buildQcMonthNav(instData, monthKey);
             const cards = renderQcMonthCards(instData, monthKey, selectedKey);
             qcModalContent.innerHTML = `${archiveNav}<div class="qc-chart-container">${cards}</div>`;
@@ -6537,7 +6537,7 @@
             const instData = ownedInstruments.find(i => i.id === instId);
             if (!instData || !monthKey) return;
             ensureQcHistory(instData);
-            qcModalTitle.textContent = `${instData.name} - Levy-Jennings QC`;
+            qcModalTitle.textContent = `${instData.name} - Levey-Jennings QC`;
             const archiveNav = buildQcMonthNav(instData, monthKey);
             const cards = renderQcMonthCards(instData, monthKey, analyteKey);
             qcModalContent.innerHTML = `${archiveNav}<div class="qc-chart-container">${cards}</div>`;
@@ -6882,7 +6882,7 @@
             const monthKeys = getQcMonthKeys(instData);
             const defaultMonth = monthKeys.includes(getCurrentQcMonthKey()) ? getCurrentQcMonthKey() : (monthKeys.length ? monthKeys[monthKeys.length - 1] : getCurrentQcMonthKey());
             const defaultKey = getInstrumentAnalytes(instData)[0].key;
-            qcModalTitle.textContent = `${instData.name} - Levy-Jennings QC`;
+            qcModalTitle.textContent = `${instData.name} - Levey-Jennings QC`;
             qcModalContent.innerHTML = `${buildQcMonthNav(instData, defaultMonth)}<div class="qc-chart-container">${renderQcMonthCards(instData, defaultMonth, defaultKey)}</div>`;
             qcModal.style.display = 'flex';
         }

@@ -775,6 +775,7 @@
                 cumulativeSendOutCost,
                 complianceState,
                 delegationState,
+                completedClinicalConsults,
                 ownedInstruments,
                 personnel,
                 personnelIdCounter,
@@ -893,6 +894,8 @@
             delegationState = createDefaultDelegationState();
             delegationFeedback = null;
             pendingDelegationApproval = null;
+            completedClinicalConsults = [];
+            activeConsultSession = null;
             personnelIdCounter = 0;
             instrumentIdCounter = 0;
             precisionRunCounter = 0;
@@ -1043,6 +1046,7 @@
                 Object.assign(quizState, save.quizState);
                 quizState.completedModules = Array.isArray(save.quizState.completedModules) ? save.quizState.completedModules : [];
             }
+            completedClinicalConsults = Array.isArray(save.completedClinicalConsults) ? save.completedClinicalConsults : [];
             (save.quizAnswers || []).forEach((answer, index) => {
                 const question = westgardQuizBank[index];
                 if (question) Object.assign(question, answer);
@@ -2302,14 +2306,334 @@
             `;
         }
 
-        /* --- CLINICAL SERVICES & SEND-OUTS MODALS --- */
+        /* --- CLINICAL SERVICES, HEMATOLOGY CONSULTATIONS & SEND-OUTS MODALS --- */
+        let activeClinicalServicesTab = 'directory';
+        let activeConsultSession = null;
+        let completedClinicalConsults = [];
+
+        function getHematologistPortraitSvg() {
+            return `<svg viewBox="0 0 64 64" class="pixel-avatar-svg" role="img" aria-label="Dr. Elena Vance, MD - Hematologist" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+                <rect x="0" y="0" width="64" height="64" rx="8" fill="#0f172a"/>
+                <rect x="0" y="0" width="64" height="22" fill="#172554" opacity="0.55"/>
+                <circle cx="52" cy="14" r="7" fill="#991b1b" opacity="0.4"/>
+                <circle cx="52" cy="14" r="3" fill="#fca5a5" opacity="0.35"/>
+                <rect x="18" y="10" width="28" height="9" fill="#3f2a1d"/>
+                <rect x="15" y="15" width="34" height="15" fill="#3f2a1d"/>
+                <rect x="15" y="24" width="6" height="14" fill="#2d1d14"/>
+                <rect x="43" y="24" width="6" height="14" fill="#2d1d14"/>
+                <rect x="20" y="17" width="24" height="16" fill="#f0c4a0"/>
+                <rect x="20" y="15" width="16" height="4" fill="#3f2a1d"/>
+                <rect x="34" y="16" width="10" height="3" fill="#523626"/>
+                <rect x="22" y="22" width="8" height="5" fill="#0f172a"/>
+                <rect x="23" y="23" width="6" height="3" fill="#e0f2fe"/>
+                <rect x="25" y="24" width="2" height="2" fill="#0f172a"/>
+                <rect x="34" y="22" width="8" height="5" fill="#0f172a"/>
+                <rect x="35" y="23" width="6" height="3" fill="#e0f2fe"/>
+                <rect x="37" y="24" width="2" height="2" fill="#0f172a"/>
+                <rect x="30" y="23" width="4" height="1.5" fill="#475569"/>
+                <rect x="28" y="29" width="8" height="2" fill="#b45353"/>
+                <rect x="28" y="33" width="8" height="5" fill="#e4b18a"/>
+                <rect x="14" y="38" width="36" height="26" fill="#f8fafc"/>
+                <rect x="26" y="38" width="12" height="26" fill="#9f1239"/>
+                <path d="M22 38l10 14 10-14" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+                <path d="M23 39v9c0 5 4 8 9 8s9-3 9-8v-9" fill="none" stroke="#334155" stroke-width="2.4"/>
+                <circle cx="41" cy="52" r="3.2" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1"/>
+                <rect x="17" y="47" width="6" height="8" rx="1" fill="#e2e8f0"/>
+                <rect x="18" y="48" width="4" height="2" fill="#be123c"/>
+                <rect x="44" y="47" width="4" height="7" fill="#e2e8f0"/>
+            </svg>`;
+        }
+
+        const HEMATOLOGY_CONSULT_CASES = [
+            {
+                id: 'heme_plt_clumping',
+                title: 'Critical Low Platelets Without Bleeding',
+                summary: 'Outpatient platelet count of 14 × 10³/µL with no bruising or petechiae.',
+                steps: [
+                    {
+                        speaker: 'Dr. Elena Vance, MD',
+                        text: 'Hi Director — thanks for picking up. My outpatient clinic patient just resulted with a critical platelet count of 14 × 10³/µL on your hematology analyzer, yet she has zero petechiae, ecchymoses, or mucosal bleeding. Should I send her to the ED for an urgent platelet transfusion?',
+                        choices: [
+                            {
+                                text: 'Hold off on transfusion — let’s inspect the peripheral smear immediately to rule out EDTA-induced platelet clumping (pseudothrombocytopenia).',
+                                best: true,
+                                reply: 'Exactly what I was hoping you’d say! Your bench tech just pulled the slide and confirmed prominent platelet clumps along the feathered edge — classic EDTA pseudothrombocytopenia.'
+                            },
+                            {
+                                text: 'Yes, 14 × 10³/µL is a critical platelet value — admit her and transfuse immediately.',
+                                best: false,
+                                reply: 'Wait — she has zero bleeding symptoms, and transfusing platelets carries real risks (TRALI, allergic reactions, alloimmunization). Shouldn’t we review the peripheral smear first to rule out pseudothrombocytopenia?'
+                            },
+                            {
+                                text: 'Just re-run the exact same lavender-top EDTA tube on the analyzer to double-check.',
+                                best: false,
+                                reply: 'Good instinct to verify, but re-running the same EDTA tube will usually give the same falsely low count because EDTA-dependent antibodies keep the platelets clumped. Pulling a peripheral smear is the key first step!'
+                            }
+                        ]
+                    },
+                    {
+                        speaker: 'Dr. Elena Vance, MD',
+                        text: 'Now that we confirmed EDTA platelet clumping on the smear, what tube should my clinic redraw so your lab can report an accurate platelet count?',
+                        choices: [
+                            {
+                                text: 'Redraw in a light-blue-top sodium citrate tube and multiply the analyzer platelet count by 1.1 to correct for the liquid anticoagulant dilution.',
+                                best: true,
+                                reply: 'Perfect — we redrew in sodium citrate and the corrected platelet count came back 238 × 10³/µL! You just saved this patient an unnecessary ED visit and platelet transfusion. Appreciate the great lab consult!'
+                            },
+                            {
+                                text: 'Redraw in a gold-top serum separator (SST) tube so there’s no EDTA.',
+                                best: false,
+                                reply: 'Careful — blood in an SST clots, which consumes all the platelets into the fibrin clot! We need an alternative anticoagulant like sodium citrate (light-blue top, applying the 1.1× dilution factor).'
+                            },
+                            {
+                                text: 'Redraw in EDTA again, but chill the tube on ice during transport.',
+                                best: false,
+                                reply: 'Chilling actually worsens EDTA-dependent platelet clumping (many anti-GPIIb/IIIa autoantibodies bind stronger at lower temperatures). Switching to a sodium citrate tube (×1.1 correction) solves it cleanly.'
+                            }
+                        ]
+                    }
+                ],
+                takeaway: 'Always confirm unexpected critical thrombocytopenia with a peripheral smear before transfusion; redraw EDTA pseudothrombocytopenia in sodium citrate (×1.1 dilution factor).'
+            },
+            {
+                id: 'heme_cold_agglutinin',
+                title: 'Rule of 3 Mismatch & MCHC 49 g/dL',
+                summary: 'Inpatient CBC with Hgb 11.8, Hct 24%, MCV 118 fL, and MCHC 49 g/dL.',
+                steps: [
+                    {
+                        speaker: 'Dr. Elena Vance, MD',
+                        text: 'Director, I have a puzzling inpatient CBC on my consult service: Hemoglobin is 11.8 g/dL, Hematocrit is 24%, MCV is 118 fL, and MCHC is 49 g/dL. Those numbers seem physiologically impossible — what is causing this?',
+                        choices: [
+                            {
+                                text: 'That violates the Rule of 3 (Hgb × 3 ≈ Hct) with a markedly elevated MCHC (>38 g/dL) — classic cold agglutinin clumping RBCs in the sample.',
+                                best: true,
+                                reply: 'Spot on! Cold autoantibodies cause RBC doublets and triplets to be counted as a single giant cell — falsely lowering RBC count and Hct while spiking MCV and MCHC.'
+                            },
+                            {
+                                text: 'It’s typical for hereditary spherocytosis.',
+                                best: false,
+                                reply: 'Hereditary spherocytosis can bump MCHC slightly (around 36–38 g/dL), but an MCHC of 49 g/dL paired with an MCV of 118 fL is almost always an analytic artifact from a cold agglutinin!'
+                            },
+                            {
+                                text: 'It’s an expected pattern in acute gastrointestinal hemorrhage.',
+                                best: false,
+                                reply: 'Acute blood loss stays normocytic and normochromic with a normal MCHC — an MCHC of 49 g/dL is physically impossible in vivo and points straight to cold agglutination.'
+                            }
+                        ]
+                    },
+                    {
+                        speaker: 'Dr. Elena Vance, MD',
+                        text: 'Agreed! How should your hematology bench handle this specimen before releasing the final verified CBC?',
+                        choices: [
+                            {
+                                text: 'Pre-warm the specimen in a 37 °C water bath for 15–30 minutes and immediately re-run to disperse the RBC agglutinates.',
+                                best: true,
+                                reply: 'Awesome — after 37 °C pre-warming, the RBCs dispersed, MCV dropped to 89 fL, Hct rose to 35.1%, and MCHC normalized to 33.6 g/dL. Thanks for catching that before it hit the chart!'
+                            },
+                            {
+                                text: 'Dilute the sample 1:10 with cold saline and re-run.',
+                                best: false,
+                                reply: 'Cold saline will actually make cold agglutinins clump even tighter! Pre-warming the tube at 37 °C (or doing a warm saline replacement if severe) disperses the clumps.'
+                            },
+                            {
+                                text: 'Cancel the Hemoglobin and release only the MCHC and MCV.',
+                                best: false,
+                                reply: 'Actually, Hemoglobin is the ONE parameter still accurate in cold agglutination because RBCs are lysed before measuring Hgb! Pre-warming at 37 °C fixes RBC, Hct, MCV, and MCHC.'
+                            }
+                        ]
+                    }
+                ],
+                takeaway: 'An MCHC > 38 g/dL with a broken Rule of 3 flags cold agglutination (or severe lipemia/hemolysis). Pre-warm at 37 °C for 15–30 min and re-run immediately.'
+            },
+            {
+                id: 'heme_manual_diffs',
+                title: 'Bringing Manual Differentials In-House',
+                summary: 'Clinic turnaround delays from reference lab send-outs and blast reporting.',
+                steps: [
+                    {
+                        speaker: 'Dr. Elena Vance, MD',
+                        text: 'Hi Director — my oncology clinic is seeing delayed turnaround times whenever abnormal CBCs reflex to a reference lab for manual differential review. What does CLIA require for your lab to perform microscopic manual differentials in-house?',
+                        choices: [
+                            {
+                                text: 'Manual microscopic differentials are CLIA High-Complexity testing — we need a High-Complexity CLIA certificate and qualified MLS testing personnel.',
+                                best: true,
+                                reply: 'That explains why it takes planning! Having a High-Complexity certificate and qualified MLS staff lets us cut send-outs down to 1–2% and get smears back the same shift.'
+                            },
+                            {
+                                text: 'Our MLAs can read manual differentials under a Certificate of Waiver starting tomorrow.',
+                                best: false,
+                                reply: 'Careful — manual peripheral smear differentials are strictly High-Complexity testing under CLIA, never waived, and MLAs are only permitted to perform CLIA-waived tests.'
+                            },
+                            {
+                                text: 'We can turn off smear reviews and autoverify all abnormal differential flags straight into the EHR.',
+                                best: false,
+                                reply: 'Definitely not safe — autoverifying unresolved blast or immature-cell flags risks missing acute leukemia or microangiopathic hemolytic anemia!'
+                            }
+                        ]
+                    },
+                    {
+                        speaker: 'Dr. Elena Vance, MD',
+                        text: 'Once manual diffs are running in-house, what is your lab’s protocol if a technologist spots circulating blasts on a newly diagnosed patient’s peripheral smear?',
+                        choices: [
+                            {
+                                text: 'Prompt pathologist smear review and urgent clinician phone call with documented read-back of patient identity and critical finding.',
+                                best: true,
+                                reply: 'Exactly the gold standard we rely on. Documented critical-value read-back and fast pathologist correlation let my team start the leukemia workup immediately. Great working with you!'
+                            },
+                            {
+                                text: 'Release it quietly to the EHR inbox for routine review next week.',
+                                best: false,
+                                reply: 'New circulating blasts (possible acute leukemia / APL) are an urgent clinical finding that requires prompt pathologist confirmation and direct clinician communication with read-back!'
+                            },
+                            {
+                                text: 'Hold the report until the next Proficiency Testing event confirms the bench is passing.',
+                                best: false,
+                                reply: 'PT is an ongoing quality check — urgent patient findings shouldn’t wait months! Direct pathologist review and critical-value call with read-back is the right pathway.'
+                            }
+                        ]
+                    }
+                ],
+                takeaway: 'Microscopic manual differentials are CLIA High-Complexity testing requiring qualified staffing, and new critical smear findings (like blasts) require prompt pathology review plus documented clinician read-back.'
+            },
+            {
+                id: 'heme_new_analyzer',
+                title: 'New Hematology Analyzer Go-Live',
+                summary: 'Verification prerequisites and communicating reference range shifts to clinicians.',
+                steps: [
+                    {
+                        speaker: 'Dr. Elena Vance, MD',
+                        text: 'I heard you’re planning to upgrade to a higher-throughput hematology analyzer! Can we start routing my inpatient leukemia service CBCs to it the same afternoon the vendor installs it?',
+                        choices: [
+                            {
+                                text: 'Not yet — CLIA requires completing 4-part method verification (Accuracy, Precision, AMR, Reference Intervals), SOP sign-off, QC/PT setup, and LIS mapping first.',
+                                best: true,
+                                reply: 'I appreciate your rigor! Completing all four CLIA verification studies plus LIS mapping ensures my patients’ counts, flags, and critical alerts transmit reliably from day one.'
+                            },
+                            {
+                                text: 'Yes — since it’s FDA-cleared, we can go live immediately after a single passing QC run.',
+                                best: false,
+                                reply: 'Even for unmodified FDA-cleared non-waived analyzers, CLIA (§493.1253) requires verifying Accuracy, Precision, Reportable Range (AMR), and Reference Intervals before testing patients.'
+                            },
+                            {
+                                text: 'No — we must perform a full 6-parameter LDT validation including analytical sensitivity and specificity.',
+                                best: false,
+                                reply: 'Close, though full 6-parameter validation (adding LoD and analytical specificity) applies to modified tests or LDTs. Unmodified FDA-cleared instruments require 4-part verification.'
+                            }
+                        ]
+                    },
+                    {
+                        speaker: 'Dr. Elena Vance, MD',
+                        text: 'If your method comparison shows a small shift in the adult platelet reference interval on the new platform, how should we roll out that change to the hospital?',
+                        choices: [
+                            {
+                                text: 'Distribute a clinical go-live memo explaining the method comparison bias and updated reference ranges, and verify the new ranges transmit accurately in the EHR/LIS.',
+                                best: true,
+                                reply: 'Proactive clinical communication plus verified LIS reference ranges prevents confusion when trending chemotherapy patients longitudinally. Looking forward to the go-live!'
+                            },
+                            {
+                                text: 'Make the switch silently so clinicians aren’t bothered by extra emails.',
+                                best: false,
+                                reply: 'Unannounced shifts in methodology or reference intervals can lead clinicians to misinterpret longitudinal trends in oncology patients. Always notify clinical services ahead of go-live!'
+                            },
+                            {
+                                text: 'Leave the old analyzer’s reference ranges hardcoded in the EHR indefinitely.',
+                                best: false,
+                                reply: 'EHR reference ranges must match the verified active instrument — keeping outdated ranges violates CAP/CLIA reporting accuracy standards.'
+                            }
+                        ]
+                    }
+                ],
+                takeaway: 'Unmodified FDA-cleared non-waived instruments require 4-part CLIA verification, LIS verification, SOP sign-off, and proactive clinical communication when reference ranges change.'
+            }
+        ];
+
         function openClinicalServicesModal() {
             if (activeInstrument) return;
+            activeClinicalServicesTab = 'directory';
+            activeConsultSession = null;
             renderClinicalServicesModal();
             document.getElementById('clinical-services-modal').style.display = 'flex';
         }
         function closeClinicalServicesModal() {
             document.getElementById('clinical-services-modal').style.display = 'none';
+            activeConsultSession = null;
+        }
+        function switchClinicalServicesTab(tab) {
+            activeClinicalServicesTab = tab;
+            if (tab !== 'consult') activeConsultSession = null;
+            renderClinicalServicesModal();
+        }
+        function startHematologyConsult(caseId = null) {
+            let chosen = caseId
+                ? HEMATOLOGY_CONSULT_CASES.find(c => c.id === caseId)
+                : HEMATOLOGY_CONSULT_CASES.find(c => !completedClinicalConsults.includes(c.id)) || HEMATOLOGY_CONSULT_CASES[0];
+            if (!chosen) chosen = HEMATOLOGY_CONSULT_CASES[0];
+            activeClinicalServicesTab = 'consult';
+            activeConsultSession = {
+                serviceId: 'hematology',
+                caseId: chosen.id,
+                stepIndex: 0,
+                finished: false,
+                awaitingRetry: false,
+                messages: [
+                    {
+                        sender: 'clinician',
+                        name: 'Dr. Elena Vance, MD',
+                        text: chosen.steps[0].text
+                    }
+                ]
+            };
+            renderClinicalServicesModal();
+        }
+        function selectConsultChoice(choiceIndex) {
+            if (!activeConsultSession || activeConsultSession.finished) return;
+            const consultCase = HEMATOLOGY_CONSULT_CASES.find(c => c.id === activeConsultSession.caseId);
+            const step = consultCase?.steps[activeConsultSession.stepIndex];
+            const choice = step?.choices[choiceIndex];
+            if (!choice) return;
+
+            activeConsultSession.messages.push({
+                sender: 'director',
+                name: 'Medical Director (You)',
+                text: choice.text,
+                isBest: choice.best
+            });
+            activeConsultSession.messages.push({
+                sender: 'clinician',
+                name: 'Dr. Elena Vance, MD',
+                text: choice.reply,
+                tone: choice.best ? 'positive' : 'nudge'
+            });
+
+            if (choice.best) {
+                activeConsultSession.awaitingRetry = false;
+                if (activeConsultSession.stepIndex + 1 < consultCase.steps.length) {
+                    activeConsultSession.stepIndex++;
+                    const nextStep = consultCase.steps[activeConsultSession.stepIndex];
+                    activeConsultSession.messages.push({
+                        sender: 'clinician',
+                        name: 'Dr. Elena Vance, MD',
+                        text: nextStep.text
+                    });
+                } else {
+                    activeConsultSession.finished = true;
+                    if (!completedClinicalConsults.includes(consultCase.id)) {
+                        completedClinicalConsults.push(consultCase.id);
+                        recordTurnEvent({
+                            category: 'event',
+                            severity: 'info',
+                            title: `Hematology Consult Completed: ${consultCase.title}`,
+                            detail: `Advised Dr. Elena Vance, MD on ${consultCase.title}.`
+                        });
+                        scheduleGameSave();
+                    }
+                }
+            } else {
+                activeConsultSession.awaitingRetry = true;
+            }
+            renderClinicalServicesModal();
+            const log = document.getElementById('consult-chat-log');
+            if (log) log.scrollTop = log.scrollHeight;
         }
         function toggleManualDifferentials() {
             if (complianceState.complexity !== 'high') {
@@ -2331,25 +2655,119 @@
             const fin = calculateDailyFinancials();
             const canEnableDiff = complianceState.complexity === 'high' && hasQualifiedHighComplexityStaff();
 
+            if (activeClinicalServicesTab === 'consult' && activeConsultSession) {
+                const consultCase = HEMATOLOGY_CONSULT_CASES.find(c => c.id === activeConsultSession.caseId) || HEMATOLOGY_CONSULT_CASES[0];
+                const currentStep = consultCase.steps[activeConsultSession.stepIndex];
+                const nextUnfinished = HEMATOLOGY_CONSULT_CASES.find(c => c.id !== consultCase.id && !completedClinicalConsults.includes(c.id))
+                    || HEMATOLOGY_CONSULT_CASES[(HEMATOLOGY_CONSULT_CASES.indexOf(consultCase) + 1) % HEMATOLOGY_CONSULT_CASES.length];
+
+                const messagesHtml = activeConsultSession.messages.map(msg => {
+                    const isDirector = msg.sender === 'director';
+                    const avatarHtml = isDirector
+                        ? `<span class="consult-msg-avatar">${personnelRoleSprite('medical_director')}</span>`
+                        : `<span class="consult-msg-avatar">${getHematologistPortraitSvg()}</span>`;
+                    const toneClass = msg.tone === 'positive' ? ' tone-positive' : msg.tone === 'nudge' ? ' tone-nudge' : '';
+                    return `
+                        <div class="consult-msg ${isDirector ? 'from-director' : 'from-clinician'}${toneClass}">
+                            ${avatarHtml}
+                            <div class="consult-msg-bubble">
+                                <span class="consult-msg-sender">${msg.name}</span>
+                                <p>${msg.text}</p>
+                            </div>
+                        </div>`;
+                }).join('');
+
+                const choicesHtml = activeConsultSession.finished
+                    ? `
+                        <div class="consult-takeaway-card">
+                            <strong>✓ Consult Resolved — Clinical &amp; Lab Takeaway</strong>
+                            <p>${consultCase.takeaway}</p>
+                            <div class="consult-finish-actions">
+                                <button type="button" class="compliance-action" onclick="startHematologyConsult('${nextUnfinished.id}')">Next Hematology Consult ▸</button>
+                                <button type="button" class="quiz-back-btn" onclick="switchClinicalServicesTab('directory')">Back to Clinical Services</button>
+                            </div>
+                        </div>`
+                    : `
+                        <div class="consult-choices-panel">
+                            <span class="consult-choices-label">${activeConsultSession.awaitingRetry ? 'Try another response for Dr. Elena Vance:' : 'Choose your response as Medical Director:'}</span>
+                            <div class="consult-choices-list">
+                                ${currentStep.choices.map((choice, idx) => `
+                                    <button type="button" class="consult-choice-btn" onclick="selectConsultChoice(${idx})">
+                                        <span class="consult-choice-letter">${String.fromCharCode(65 + idx)}</span>
+                                        <span>${choice.text}</span>
+                                    </button>`).join('')}
+                            </div>
+                        </div>`;
+
+                const topicPills = HEMATOLOGY_CONSULT_CASES.map((c, idx) => {
+                    const done = completedClinicalConsults.includes(c.id);
+                    const active = c.id === consultCase.id;
+                    return `<button type="button" class="consult-topic-pill ${active ? 'active' : ''} ${done ? 'done' : ''}" onclick="startHematologyConsult('${c.id}')">${done ? '✓ ' : ''}Case ${idx + 1}: ${c.title}</button>`;
+                }).join('');
+
+                container.innerHTML = `
+                    <div class="consult-topbar">
+                        <button type="button" class="quiz-back-btn" onclick="switchClinicalServicesTab('directory')">← Back to Clinical Services</button>
+                        <div class="consult-clinician-chip">
+                            <span class="consult-mini-portrait">${getHematologistPortraitSvg()}</span>
+                            <div>
+                                <strong>Dr. Elena Vance, MD</strong>
+                                <small>Clinical Hematology · ${consultCase.title}</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="consult-topic-bar">${topicPills}</div>
+                    <div class="consult-chat-log" id="consult-chat-log">${messagesHtml}</div>
+                    ${choicesHtml}
+                `;
+                return;
+            }
+
+            const tabsHtml = `
+                <div class="personnel-folder-tabs" style="margin-bottom:14px;">
+                    <button type="button" class="personnel-folder-btn ${activeClinicalServicesTab === 'directory' ? 'active' : ''}" onclick="switchClinicalServicesTab('directory')">Clinical Services <span>1</span></button>
+                    <button type="button" class="personnel-folder-btn ${activeClinicalServicesTab === 'operations' ? 'active' : ''}" onclick="switchClinicalServicesTab('operations')">Operations &amp; Manual Diffs</button>
+                </div>`;
+
+            if (activeClinicalServicesTab === 'directory') {
+                const doneCount = completedClinicalConsults.length;
+                const totalCases = HEMATOLOGY_CONSULT_CASES.length;
+                container.innerHTML = `
+                    ${tabsHtml}
+                    <div class="clinical-service-grid">
+                        <article class="clinical-service-card hematology-service-card">
+                            <div class="clinical-service-card-top">
+                                <div class="clinical-service-portrait">${getHematologistPortraitSvg()}</div>
+                                <div class="clinical-service-heading">
+                                    <span class="clinical-service-dept">Clinical Service · Hematology</span>
+                                    <h3>Dr. Elena Vance, MD</h3>
+                                    <span class="clinical-service-role">Chief of Clinical Hematology · Attending Hematologist</span>
+                                    <div class="clinical-service-badges">
+                                        <span class="status-badge badge-pass">Active Service</span>
+                                        <span class="clinical-consult-progress">${doneCount} / ${totalCases} Consults Completed</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="clinical-service-bio">Leads inpatient and outpatient hematology consults, malignant hematology workups, peripheral smear correlations, and critical CBC escalations with your laboratory.</p>
+                            <div class="clinical-service-footer">
+                                <span class="devtools-note" style="margin:0;">${fin.totalVolume} daily lab tests · ${fin.manualDiffActive ? 'In-House Manual Diffs Active' : 'Abnormal Diffs Sent Out'}</span>
+                                <button type="button" class="compliance-action clinical-contact-btn" onclick="startHematologyConsult()">Contact Hematology</button>
+                            </div>
+                        </article>
+                    </div>
+                `;
+                return;
+            }
+
             container.innerHTML = `
+                ${tabsHtml}
                 <div class="scoreboard-summary">
-                    <div class="scoreboard-kpi"><span>Daily CBC Volume</span><strong>${fin.totalVolume} / day</strong></div>
+                    <div class="scoreboard-kpi"><span>Daily Test Volume</span><strong>${fin.totalVolume} / day</strong></div>
                     <div class="scoreboard-kpi"><span>CBC Reimbursement</span><strong>$${fin.cbcRate.toFixed(2)}</strong></div>
                     <div class="scoreboard-kpi"><span>Daily Gross Revenue</span><strong>+$${fin.grossRevenue.toFixed(2)}</strong></div>
                     <div class="scoreboard-kpi"><span>Daily Net Margin</span><strong style="color:${fin.dailyNet >= 0 ? 'var(--positive-color)' : 'var(--negative-color)'}">${fin.dailyNet >= 0 ? '+' : '-'}$${Math.abs(fin.dailyNet).toFixed(2)}</strong></div>
                 </div>
                 ${!complianceState.certificate ? '<div class="instrument-readiness-warning">File CMS-116 in <strong>Compliance</strong> to obtain your CLIA certificate before patient testing can generate revenue.</div>' : ''}
-                <div class="compliance-section">
-                    <h3>Daily P&amp;L Breakdown</h3>
-                    <div class="pnl-grid">
-                        <div class="pnl-row"><span>Gross CBC Billing (${fin.totalVolume} × $${fin.cbcRate.toFixed(2)})</span><strong class="net-positive">+$${fin.grossRevenue.toFixed(2)}</strong></div>
-                        <div class="pnl-row"><span>Reagents</span><strong class="net-negative">-$${fin.reagentCost.toFixed(2)}</strong></div>
-                        <div class="pnl-row"><span>Abnormal Send-Outs (${fin.sendOutCount} specimens × $${gameConfig.sendOutCostPerSpecimen})</span><strong class="net-negative">-$${fin.sendOutCost.toFixed(2)}</strong></div>
-                        <div class="pnl-row"><span>Service Contracts &amp; Reagent Rental Fees</span><strong class="net-negative">-$${fin.serviceCost.toFixed(2)}</strong></div>
-                        <div class="pnl-row"><span>Facility Overhead (${complianceState.complexity || 'none'})</span><strong class="net-negative">-$${fin.facilityOverhead.toFixed(2)}</strong></div>
-                        <div class="pnl-row"><span>Staff Payroll (${personnel.length} staff)</span><strong class="net-negative">-$${fin.payroll.toFixed(2)}</strong></div>
-                    </div>
-                </div>
                 <div class="compliance-section">
                     <h3>In-House Manual Differentials (High Complexity)</h3>
                     <div class="compliance-status">
@@ -2365,7 +2783,7 @@
                     ${fin.analyzerBreakdown.length ? `
                         <div class="board-table-wrap">
                             <table class="scoreboard-table">
-                                <thead><tr><th>Analyzer</th><th>Status</th><th>Staff</th><th>Machine Cap</th><th>Staff Cap</th><th>Daily CBCs</th><th>Send-Outs</th></tr></thead>
+                                <thead><tr><th>Analyzer</th><th>Status</th><th>Staff</th><th>Machine Cap</th><th>Staff Cap</th><th>Daily Volume</th><th>Send-Outs</th></tr></thead>
                                 <tbody>
                                     ${fin.analyzerBreakdown.map(row => `
                                         <tr>

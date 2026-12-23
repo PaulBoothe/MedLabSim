@@ -51,6 +51,39 @@ rules_version = '2';
 //   - snapshotJson: string (required, 2..400000 chars) - Serialized game state JSON
 //   - updatedAt: timestamp (required, == request.time on create/update) - Last save timestamp
 //
+// Collection: loungeMessages
+// Document ID: {messageId} (auto-generated Firestore ID)
+// Access: Shared "Director Lounge" group chat for signed-in players (no PII).
+//         Readable and append-only creatable by authenticated users; updates and deletes denied.
+// Fields (all 4 required; no extraneous fields allowed):
+//   - senderUid: string (required, == request.auth.uid) - Sender Firebase Auth UID
+//   - senderUsername: string (required, 3..24 chars, ^[A-Za-z0-9_-]{3,24}$) - Sender public handle
+//   - text: string (required, 1..500 chars) - Message body
+//   - createdAt: timestamp (required, == request.time) - Server creation timestamp
+//
+// Collection: directChats
+// Document ID: {chatId} (canonical sorted pair: participants[0] + '__' + participants[1])
+// Access: 1-on-1 DM room metadata between two signed-in players.
+//         Readable, creatable, and updatable only by authenticated participants; deletes denied.
+// Fields (all 6 required; no extraneous fields allowed):
+//   - participants: list<string> (required, immutable, size == 2, each 1..128 chars,
+//       participants[0] < participants[1], chatId == participants[0] + '__' + participants[1])
+//   - lastSenderUid: string (required, == request.auth.uid) - UID of last message sender
+//   - lastSenderUsername: string (required, 3..24 chars, ^[A-Za-z0-9_-]{3,24}$) - Handle of last sender
+//   - lastMessage: string (required, 1..140 chars) - Preview of most recent message
+//   - createdAt: timestamp (required, immutable, == request.time on create) - Room creation time
+//   - updatedAt: timestamp (required, == request.time on create/update) - Last message timestamp
+//
+// Subcollection: directChats/{chatId}/messages
+// Document ID: {messageId} (auto-generated Firestore ID)
+// Access: Append-only 1-on-1 DM messages. Readable and creatable only by authenticated
+//         participants of the parent directChats/{chatId} room; updates and deletes denied.
+// Fields (all 4 required; no extraneous fields allowed):
+//   - senderUid: string (required, == request.auth.uid) - Sender Firebase Auth UID
+//   - senderUsername: string (required, 3..24 chars, ^[A-Za-z0-9_-]{3,24}$) - Sender public handle
+//   - text: string (required, 1..500 chars) - Message body
+//   - createdAt: timestamp (required, == request.time) - Server creation timestamp
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -108,6 +141,41 @@ service cloud.firestore {
     // Validate string length within inclusive bounds
     function isStringWithLength(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate public username handle (3..24 chars, letters/numbers/_/-)
+    function isValidUsername(val) {
+      return isStringWithLength(val, 3, 24) &&
+             val.matches('^[A-Za-z0-9_-]{3,24}$');
+    }
+
+    // Validate canonical sorted 2-participant list matching chatId == p0 + '__' + p1
+    function isValidDirectChatParticipants(participants, chatId) {
+      return participants is list &&
+             participants.size() == 2 &&
+             participants[0] is string &&
+             participants[1] is string &&
+             participants[0].size() >= 1 &&
+             participants[0].size() <= 128 &&
+             participants[1].size() >= 1 &&
+             participants[1].size() <= 128 &&
+             participants[0] < participants[1] &&
+             chatId == participants[0] + '__' + participants[1];
+    }
+
+    // Check if authenticated user is a participant of an existing parent directChat room
+    function isDirectChatParticipant(chatId) {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/directChats/$(chatId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/directChats/$(chatId)).data.participants;
+    }
+
+    // Check if authenticated user is a participant of the parent directChat room after this write
+    // (supports atomic writeBatch creation of a new DM room + first message)
+    function isDirectChatParticipantAfterWrite(chatId) {
+      return isAuthenticated() &&
+             existsAfter(/databases/$(database)/documents/directChats/$(chatId)) &&
+             request.auth.uid in getAfter(/databases/$(database)/documents/directChats/$(chatId)).data.participants;
     }
 
     // ===============================================================
@@ -225,6 +293,44 @@ service cloud.firestore {
              data.updatedAt == request.time;
     }
 
+    function isValidChatMessage(data) {
+      let allowedKeys = [
+        'senderUid',
+        'senderUsername',
+        'text',
+        'createdAt'
+      ];
+
+      return hasExactFields(data, allowedKeys) &&
+             data.senderUid is string &&
+             data.senderUid == request.auth.uid &&
+             isValidUsername(data.senderUsername) &&
+             isStringWithLength(data.text, 1, 500) &&
+             data.createdAt is timestamp &&
+             data.createdAt == request.time;
+    }
+
+    function isValidDirectChat(data, chatId) {
+      let allowedKeys = [
+        'participants',
+        'lastSenderUid',
+        'lastSenderUsername',
+        'lastMessage',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasExactFields(data, allowedKeys) &&
+             isValidDirectChatParticipants(data.participants, chatId) &&
+             data.lastSenderUid is string &&
+             data.lastSenderUid == request.auth.uid &&
+             isValidUsername(data.lastSenderUsername) &&
+             isStringWithLength(data.lastMessage, 1, 140) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -267,6 +373,46 @@ service cloud.firestore {
                        request.resource.data.uid == resource.data.uid;
 
       allow delete: if isOwner(uid);
+    }
+
+    // Shared "Director Lounge" group chat for signed-in players (append-only)
+    match /loungeMessages/{messageId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+                       isValidChatMessage(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // 1-on-1 Direct Message room metadata between two signed-in players
+    match /directChats/{chatId} {
+      allow read: if isAuthenticated() &&
+                     request.auth.uid in resource.data.participants;
+
+      allow create: if isAuthenticated() &&
+                       isValidDirectChat(request.resource.data, chatId) &&
+                       request.auth.uid in request.resource.data.participants &&
+                       request.resource.data.createdAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                       request.auth.uid in resource.data.participants &&
+                       isValidDirectChat(request.resource.data, chatId) &&
+                       areImmutableFieldsUnchanged(['participants', 'createdAt']) &&
+                       request.resource.data.participants == resource.data.participants &&
+                       request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if false;
+
+      // Append-only 1-on-1 messages scoped to an existing parent directChat room
+      match /messages/{messageId} {
+        allow read: if isDirectChatParticipant(chatId);
+
+        allow create: if (isDirectChatParticipant(chatId) || isDirectChatParticipantAfterWrite(chatId)) &&
+                         isValidChatMessage(request.resource.data);
+
+        allow update, delete: if false;
+      }
     }
 
     // Default deny all other paths and subcollections

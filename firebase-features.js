@@ -14,11 +14,14 @@ import {
     setDoc,
     updateDoc,
     deleteDoc,
+    addDoc,
     collection,
     query,
+    where,
     orderBy,
     limit,
     getDocs,
+    onSnapshot,
     serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 import {
@@ -252,6 +255,310 @@ let scoreboardSort = { key: 'totalScore', dir: 'desc' };
 let activeAchievementsTab = 'mine';
 let selectedShowcaseUid = null;
 let activeCategoryFilter = 'All';
+
+// Live StatChat (Director Lounge + 1-on-1 DMs) state
+let liveLoungeMessages = [];
+let liveDirectChats = new Map(); // chatId -> { chatId, participants, otherUid, lastSenderUid, lastSenderUsername, lastMessage, updatedAtMs }
+let liveDmMessagesByChatId = new Map(); // chatId -> Array<{ id, senderUid, senderUsername, text, createdAtMs }>
+let liveLoungeUnsub = null;
+let liveDirectChatsUnsub = null;
+let liveActiveDmUnsub = null;
+let liveActiveDmChatId = null;
+let hasHydratedLounge = false;
+let hasHydratedDirectChats = false;
+let liveChatReadMap = {};
+
+function getChatReadStorageKey(uid) {
+    return `medical-laboratory-simulator-statchat-read-v1-${uid || 'guest'}`;
+}
+function loadLiveChatReadMap(uid) {
+    try {
+        const raw = localStorage.getItem(getChatReadStorageKey(uid));
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+function saveLiveChatReadMap() {
+    if (!currentUser) return;
+    try {
+        localStorage.setItem(getChatReadStorageKey(currentUser.uid), JSON.stringify(liveChatReadMap));
+    } catch {
+        // Ignore storage quota errors
+    }
+}
+function timestampToMs(ts) {
+    if (!ts) return 0;
+    if (typeof ts.toMillis === 'function') return ts.toMillis();
+    if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+    const n = Number(ts);
+    return Number.isFinite(n) ? n : 0;
+}
+function makeDmChatId(uidA, uidB) {
+    return [String(uidA), String(uidB)].sort().join('__');
+}
+function getValidCurrentUsername() {
+    const raw = currentProfile?.username || (currentUser ? deriveUsernameFromUser(currentUser) : 'Director');
+    const clean = String(raw || 'Director').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+    return clean.length >= 3 ? clean : 'Director';
+}
+function findCachedPlayerByUid(uid) {
+    return cachedPlayers.find(p => p.uid === uid) || null;
+}
+function getAvatarSvgForUid(uid, label = 'Director avatar') {
+    if (currentUser && uid === currentUser.uid) {
+        return renderAvatarSvg(currentAvatar, { className: 'pixel-avatar-svg', label });
+    }
+    const p = findCachedPlayerByUid(uid);
+    return renderAvatarSvg(p?.avatar || DEFAULT_AVATAR, { className: 'pixel-avatar-svg', label });
+}
+function stopLiveChatListeners() {
+    if (liveLoungeUnsub) { liveLoungeUnsub(); liveLoungeUnsub = null; }
+    if (liveDirectChatsUnsub) { liveDirectChatsUnsub(); liveDirectChatsUnsub = null; }
+    if (liveActiveDmUnsub) { liveActiveDmUnsub(); liveActiveDmUnsub = null; }
+    liveActiveDmChatId = null;
+    liveLoungeMessages = [];
+    liveDirectChats = new Map();
+    liveDmMessagesByChatId = new Map();
+    hasHydratedLounge = false;
+    hasHydratedDirectChats = false;
+    liveChatReadMap = {};
+    if (typeof window.onLiveStatChatUpdated === 'function') {
+        window.onLiveStatChatUpdated();
+    }
+}
+function attachDirectChatMessagesListener(chatId) {
+    if (!currentUser || !chatId) return;
+    if (liveActiveDmChatId === chatId && liveActiveDmUnsub) return;
+    if (liveActiveDmUnsub) {
+        liveActiveDmUnsub();
+        liveActiveDmUnsub = null;
+    }
+    liveActiveDmChatId = chatId;
+    if (!liveDirectChats.has(chatId)) {
+        // Parent doc does not exist yet; wait until first message creates it
+        if (!liveDmMessagesByChatId.has(chatId)) liveDmMessagesByChatId.set(chatId, []);
+        if (typeof window.onLiveStatChatUpdated === 'function') window.onLiveStatChatUpdated();
+        return;
+    }
+    const q = query(
+        collection(db, 'directChats', chatId, 'messages'),
+        orderBy('createdAt', 'desc'),
+        limit(60)
+    );
+    liveActiveDmUnsub = onSnapshot(q, snapshot => {
+        const msgs = snapshot.docs.map(d => {
+            const data = d.data() || {};
+            return {
+                id: d.id,
+                senderUid: data.senderUid || '',
+                senderUsername: data.senderUsername || 'Director',
+                text: data.text || '',
+                createdAtMs: timestampToMs(data.createdAt) || Date.now()
+            };
+        }).reverse();
+        liveDmMessagesByChatId.set(chatId, msgs);
+        if (typeof window.onLiveStatChatUpdated === 'function') {
+            window.onLiveStatChatUpdated();
+        }
+    }, err => {
+        console.warn('Direct chat messages listener error:', err);
+    });
+}
+function startLiveChatListeners(user) {
+    stopLiveChatListeners();
+    if (!user) return;
+    liveChatReadMap = loadLiveChatReadMap(user.uid);
+
+    // Load players list in background so avatars and names are ready in StatChat
+    fetchPlayersList().then(() => {
+        if (typeof window.onLiveStatChatUpdated === 'function') window.onLiveStatChatUpdated();
+    }).catch(() => {});
+
+    // 1. Director Lounge group chat listener
+    const loungeQuery = query(
+        collection(db, 'loungeMessages'),
+        orderBy('createdAt', 'desc'),
+        limit(60)
+    );
+    liveLoungeUnsub = onSnapshot(loungeQuery, snapshot => {
+        const prevLatestId = liveLoungeMessages.length ? liveLoungeMessages[liveLoungeMessages.length - 1].id : null;
+        const msgs = snapshot.docs.map(d => {
+            const data = d.data() || {};
+            return {
+                id: d.id,
+                senderUid: data.senderUid || '',
+                senderUsername: data.senderUsername || 'Director',
+                text: data.text || '',
+                createdAtMs: timestampToMs(data.createdAt) || Date.now()
+            };
+        }).reverse();
+        liveLoungeMessages = msgs;
+
+        const newest = msgs.length ? msgs[msgs.length - 1] : null;
+        if (hasHydratedLounge && newest && newest.id !== prevLatestId && newest.senderUid !== user.uid) {
+            if (typeof window.onLiveStatChatIncoming === 'function') {
+                window.onLiveStatChatIncoming({
+                    threadId: 'live_lounge',
+                    senderName: `${newest.senderUsername} · Director Lounge`,
+                    badge: 'Director Lounge',
+                    preview: newest.text,
+                    avatarHtml: `<div class="personnel-role-sprite" aria-hidden="true">${getAvatarSvgForUid(newest.senderUid, `${newest.senderUsername} avatar`)}</div>`
+                });
+            }
+        }
+        hasHydratedLounge = true;
+        if (typeof window.onLiveStatChatUpdated === 'function') {
+            window.onLiveStatChatUpdated();
+        }
+    }, err => {
+        console.warn('Director Lounge listener error:', err);
+    });
+
+    // 2. 1-on-1 Direct Chats listener for all chats involving currentUser
+    const dmsQuery = query(
+        collection(db, 'directChats'),
+        where('participants', 'array-contains', user.uid)
+    );
+    liveDirectChatsUnsub = onSnapshot(dmsQuery, snapshot => {
+        const prevUpdated = new Map();
+        liveDirectChats.forEach((v, k) => prevUpdated.set(k, v.updatedAtMs));
+
+        const nextMap = new Map();
+        snapshot.docs.forEach(d => {
+            const data = d.data() || {};
+            const participants = Array.isArray(data.participants) ? data.participants : [];
+            const otherUid = participants.find(id => id !== user.uid) || '';
+            if (!otherUid) return;
+            const entry = {
+                chatId: d.id,
+                participants,
+                otherUid,
+                lastSenderUid: data.lastSenderUid || '',
+                lastSenderUsername: data.lastSenderUsername || 'Director',
+                lastMessage: data.lastMessage || '',
+                updatedAtMs: timestampToMs(data.updatedAt) || Date.now()
+            };
+            nextMap.set(d.id, entry);
+        });
+        liveDirectChats = nextMap;
+
+        // If user currently has a DM thread open whose doc was just created, attach its messages listener!
+        if (liveActiveDmChatId && liveDirectChats.has(liveActiveDmChatId) && !liveActiveDmUnsub) {
+            attachDirectChatMessagesListener(liveActiveDmChatId);
+        }
+
+        if (hasHydratedDirectChats) {
+            nextMap.forEach((entry, chatId) => {
+                const oldTs = prevUpdated.get(chatId) || 0;
+                if (entry.updatedAtMs > oldTs && entry.lastSenderUid && entry.lastSenderUid !== user.uid) {
+                    if (!findCachedPlayerByUid(entry.otherUid)) {
+                        fetchPlayersList().catch(() => {});
+                    }
+                    if (typeof window.onLiveStatChatIncoming === 'function') {
+                        window.onLiveStatChatIncoming({
+                            threadId: `live_dm_${entry.otherUid}`,
+                            senderName: entry.lastSenderUsername,
+                            badge: 'Director DM',
+                            preview: entry.lastMessage,
+                            avatarHtml: `<div class="personnel-role-sprite" aria-hidden="true">${getAvatarSvgForUid(entry.otherUid, `${entry.lastSenderUsername} avatar`)}</div>`
+                        });
+                    }
+                }
+            });
+        }
+        hasHydratedDirectChats = true;
+        if (typeof window.onLiveStatChatUpdated === 'function') {
+            window.onLiveStatChatUpdated();
+        }
+    }, err => {
+        console.warn('Direct chats listener error:', err);
+    });
+}
+function markLiveChatRead(threadId) {
+    if (!currentUser || !threadId) return;
+    if (threadId === 'live_lounge') {
+        const latest = liveLoungeMessages.length ? liveLoungeMessages[liveLoungeMessages.length - 1].createdAtMs : Date.now();
+        liveChatReadMap.live_lounge = Math.max(Date.now(), latest);
+    } else if (threadId.startsWith('live_dm_')) {
+        const otherUid = threadId.slice('live_dm_'.length);
+        const chatId = makeDmChatId(currentUser.uid, otherUid);
+        const entry = liveDirectChats.get(chatId);
+        liveChatReadMap[chatId] = Math.max(Date.now(), entry?.updatedAtMs || 0);
+    }
+    saveLiveChatReadMap();
+}
+function isLiveThreadUnread(threadId) {
+    if (!currentUser || !threadId) return false;
+    if (threadId === 'live_lounge') {
+        const latest = liveLoungeMessages.length ? liveLoungeMessages[liveLoungeMessages.length - 1] : null;
+        if (!latest || latest.senderUid === currentUser.uid) return false;
+        const lastRead = Number(liveChatReadMap.live_lounge) || 0;
+        return latest.createdAtMs > lastRead;
+    }
+    if (threadId.startsWith('live_dm_')) {
+        const otherUid = threadId.slice('live_dm_'.length);
+        const chatId = makeDmChatId(currentUser.uid, otherUid);
+        const entry = liveDirectChats.get(chatId);
+        if (!entry || entry.lastSenderUid === currentUser.uid) return false;
+        const lastRead = Number(liveChatReadMap[chatId]) || 0;
+        return entry.updatedAtMs > lastRead;
+    }
+    return false;
+}
+async function sendLoungeMessage(rawText) {
+    if (!currentUser) throw new Error('Sign in to send messages in Director Lounge.');
+    const text = String(rawText || '').trim().slice(0, 500);
+    if (!text) return false;
+    const senderUsername = getValidCurrentUsername();
+    await addDoc(collection(db, 'loungeMessages'), {
+        senderUid: currentUser.uid,
+        senderUsername,
+        text,
+        createdAt: serverTimestamp()
+    });
+    markLiveChatRead('live_lounge');
+    return true;
+}
+async function sendDirectMessage(otherUid, rawText) {
+    if (!currentUser) throw new Error('Sign in to message other Directors.');
+    if (!otherUid || otherUid === currentUser.uid) return false;
+    const text = String(rawText || '').trim().slice(0, 500);
+    if (!text) return false;
+    const senderUsername = getValidCurrentUsername();
+    const participants = [currentUser.uid, otherUid].sort();
+    const chatId = participants.join('__');
+    const lastMessage = text.slice(0, 140);
+    const chatRef = doc(db, 'directChats', chatId);
+
+    if (liveDirectChats.has(chatId)) {
+        await updateDoc(chatRef, {
+            lastSenderUid: currentUser.uid,
+            lastSenderUsername: senderUsername,
+            lastMessage,
+            updatedAt: serverTimestamp()
+        });
+    } else {
+        await setDoc(chatRef, {
+            participants,
+            lastSenderUid: currentUser.uid,
+            lastSenderUsername: senderUsername,
+            lastMessage,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        });
+    }
+    await addDoc(collection(db, 'directChats', chatId, 'messages'), {
+        senderUid: currentUser.uid,
+        senderUsername,
+        text,
+        createdAt: serverTimestamp()
+    });
+    attachDirectChatMessagesListener(chatId);
+    markLiveChatRead(`live_dm_${otherUid}`);
+    return true;
+}
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -912,10 +1219,13 @@ function renderScoreboardContent() {
             <tr class="${isMe ? 'scoreboard-row-me' : ''}">
                 <td class="rank-cell">${rankBadge}</td>
                 <td>
-                    <button type="button" class="player-link-btn" onclick="window.labCloud.inspectPlayerAchievements('${escapeHtml(player.uid)}')">
-                        <span class="scoreboard-avatar-frame">${avatarSvg}</span>
-                        <span>${escapeHtml(player.username || 'Director')}${isMe ? ' <span class="you-pill">You</span>' : ''}</span>
-                    </button>
+                    <div class="scoreboard-player-cell">
+                        <button type="button" class="player-link-btn" onclick="window.labCloud.inspectPlayerAchievements('${escapeHtml(player.uid)}')">
+                            <span class="scoreboard-avatar-frame">${avatarSvg}</span>
+                            <span>${escapeHtml(player.username || 'Director')}${isMe ? ' <span class="you-pill">You</span>' : ''}</span>
+                        </button>
+                        ${!isMe && currentUser ? `<button type="button" class="scoreboard-dm-btn" onclick="window.labCloud.messagePlayerFromScoreboard('${escapeHtml(player.uid)}')" title="Message ${escapeHtml(player.username || 'Director')} in StatChat">Chat</button>` : ''}
+                    </div>
                 </td>
                 <td class="score-cell"><strong>${Number(player.totalScore || 0).toLocaleString()}</strong></td>
                 <td>${Number(player.achievementsCount || 0)} / ${ACHIEVEMENT_CATALOG.length}</td>
@@ -1345,6 +1655,83 @@ window.labCloud = {
         className,
         label
     }),
+    getLiveChatState: () => {
+        const uid = currentUser?.uid || null;
+        const otherPlayers = cachedPlayers
+            .filter(p => p.uid && p.uid !== uid)
+            .map(p => {
+                const chatId = uid ? makeDmChatId(uid, p.uid) : null;
+                const dmMeta = chatId ? liveDirectChats.get(chatId) : null;
+                return {
+                    uid: p.uid,
+                    username: p.username || 'Director',
+                    currentDay: Number(p.currentDay || 1),
+                    totalScore: Number(p.totalScore || 0),
+                    certificateLabel: p.certificateLabel || 'None',
+                    avatarSvg: renderAvatarSvg(p.avatar || DEFAULT_AVATAR, { className: 'pixel-avatar-svg', label: `${p.username || 'Director'} avatar` }),
+                    chatId,
+                    lastMessage: dmMeta?.lastMessage || '',
+                    updatedAtMs: dmMeta?.updatedAtMs || 0,
+                    unread: isLiveThreadUnread(`live_dm_${p.uid}`)
+                };
+            });
+        // Also include anyone who DMed us even if not yet in cachedPlayers
+        if (uid) {
+            liveDirectChats.forEach(entry => {
+                if (!otherPlayers.some(p => p.uid === entry.otherUid)) {
+                    otherPlayers.push({
+                        uid: entry.otherUid,
+                        username: entry.lastSenderUsername || 'Director',
+                        currentDay: 1,
+                        totalScore: 0,
+                        certificateLabel: 'Director',
+                        avatarSvg: getAvatarSvgForUid(entry.otherUid),
+                        chatId: entry.chatId,
+                        lastMessage: entry.lastMessage || '',
+                        updatedAtMs: entry.updatedAtMs || 0,
+                        unread: isLiveThreadUnread(`live_dm_${entry.otherUid}`)
+                    });
+                }
+            });
+        }
+        const dmMessagesObj = {};
+        liveDmMessagesByChatId.forEach((msgs, chatId) => {
+            dmMessagesObj[chatId] = msgs;
+        });
+        return {
+            signedIn: Boolean(currentUser),
+            currentUid: uid,
+            currentUsername: getValidCurrentUsername(),
+            loungeMessages: liveLoungeMessages,
+            loungeUnread: isLiveThreadUnread('live_lounge'),
+            players: otherPlayers,
+            dmMessagesByChatId: dmMessagesObj,
+            getAvatarSvgForUid
+        };
+    },
+    openDirectChatListener: otherUid => {
+        if (!currentUser || !otherUid) return;
+        const chatId = makeDmChatId(currentUser.uid, otherUid);
+        attachDirectChatMessagesListener(chatId);
+        markLiveChatRead(`live_dm_${otherUid}`);
+    },
+    markLiveChatRead,
+    sendLoungeMessage,
+    sendDirectMessage,
+    refreshLivePlayers: async () => {
+        try {
+            await fetchPlayersList();
+            if (typeof window.onLiveStatChatUpdated === 'function') window.onLiveStatChatUpdated();
+        } catch (err) {
+            console.warn('Could not refresh players for StatChat:', err);
+        }
+    },
+    messagePlayerFromScoreboard: otherUid => {
+        closeScoreboardModal();
+        if (typeof window.openStatChatThread === 'function') {
+            window.openStatChatThread(`live_dm_${otherUid}`);
+        }
+    },
     openScoreboardModal,
     closeScoreboardModal,
     sortScoreboardBy,
@@ -1409,7 +1796,9 @@ onAuthStateChanged(auth, async user => {
         if (!isAuthFlowBusy) {
             await hydrateUserFromCloud(user, { preferLocalSnapshot: false });
         }
+        startLiveChatListeners(user);
     } else {
+        stopLiveChatListeners();
         currentProfile = null;
         unlockedAchievements = loadLocalAchievements();
         if (typeof window.getGameSaveSnapshot === 'function') {

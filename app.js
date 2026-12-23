@@ -539,6 +539,7 @@
             return Boolean(cat?.waived);
         }
         const HEMATOLOGY_CLINICIAN_UNLOCK_DAYS = 30;
+        const HEMATOLOGY_UPGRADE_REQUEST_DAY = 25;
         function isModerateOrHighHematologyAnalyzer(inst) {
             const cat = getCatalogItem(inst?.catalogId);
             if (!cat || cat.waived) return false;
@@ -1099,7 +1100,12 @@
             if (!getHematologyClinicianUnlockInfo().unlocked) {
                 const hemeThread = statChatState.threads?.['clinician_hematology'];
                 const hasPlayerReplies = Boolean(hemeThread?.messages?.some(m => m.sender === 'me'));
-                if (hemeThread && !hasPlayerReplies) {
+                const isUpgradeRequestOnly = Boolean(
+                    hemeThread &&
+                    (hemeThread.activeCaseId === 'heme_upgrade_request' ||
+                     hemeThread.messages?.some(m => m.caseId === 'heme_upgrade_request' || m.caseTitle === HEMATOLOGY_UPGRADE_REQUEST_CASE.title))
+                );
+                if (hemeThread && !hasPlayerReplies && !isUpgradeRequestOnly) {
                     delete statChatState.threads['clinician_hematology'];
                     if (statChatState.floorNotifThreadId === 'clinician_hematology') {
                         statChatState.floorNotifThreadId = null;
@@ -2498,6 +2504,23 @@
             </svg>`;
         }
 
+        const HEMATOLOGY_UPGRADE_REQUEST_CASE = {
+            id: 'heme_upgrade_request',
+            title: 'Request for Moderate/High-Complexity Hematology Analyzer',
+            steps: [
+                {
+                    text: 'Hi Director — {HEME_DOCTOR_NAME} from the Hematology Service! Our clinic volume is growing and we’re hitting turnaround delays whenever abnormal CBCs from a waived benchtop analyzer have to be sent out. Could your laboratory upgrade to a Moderate- or High-Complexity Hematology Analyzer so we can get faster in-house 5-part differentials and higher daily CBC capacity?',
+                    choices: [
+                        { text: 'Yes — I’ll amend our CLIA Form CMS-116 to Moderate or High Complexity, acquire a Mid-Range or Top-Tier Hematology Analyzer, hire qualified MLT/MLS staff, and complete method verification, QC, PT, SOP, and LIS mapping before go-live.', best: true, reply: 'That’s exactly the roadmap our clinical service was hoping for! Once you have the Moderate- or High-Complexity Hematology Analyzer installed and settled in, our team will be ready to start routing complex hematology consults your way.' },
+                        { text: 'Sure — I’ll buy a Moderate-Complexity analyzer right away and run it under our existing Certificate of Waiver to save time.', best: false, reply: 'Careful! Under CLIA, non-waived moderate- or high-complexity analyzers cannot be operated under a Certificate of Waiver — you must amend Form CMS-116 to Moderate or High Complexity first.' },
+                        { text: 'We can just start reporting full 5-part automated differentials off our CLIA-waived benchtop POC analyzer instead.', best: false, reply: 'A waived benchtop POC analyzer must stay strictly within its FDA-cleared waived IFU and cannot perform non-waived 5-part differentials. Upgrading to a Mid-Range or Top-Tier Hematology Analyzer is the right move!' },
+                        { text: 'I’ll install a Mid-Range analyzer and have our MLA run patient CBCs on it immediately without hiring an MLT or MLS.', best: false, reply: 'CLIA testing personnel qualifications require at least an MLT or MLS to perform moderate-complexity testing (and MLS for high-complexity manual differentials) — an MLA can only run waived tests.' }
+                    ]
+                }
+            ],
+            takeaway: 'Upgrading to a Moderate- or High-Complexity Hematology Analyzer requires amending Form CMS-116, staffing with qualified MLT/MLS personnel, and completing CLIA method verification, QC, PT, SOP sign-off, and LIS mapping.'
+        };
+
         const HEMATOLOGY_CONSULT_CASES = [
             {
                 id: 'heme_plt_clumping',
@@ -2838,6 +2861,7 @@
         ];
 
         function getStatChatCaseById(caseId) {
+            if (caseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id) return HEMATOLOGY_UPGRADE_REQUEST_CASE;
             return HEMATOLOGY_CONSULT_CASES.find(c => c.id === caseId)
                 || STAFF_STATCHAT_SCENARIOS.mla.find(c => c.id === caseId)
                 || STAFF_STATCHAT_SCENARIOS.mlt.find(c => c.id === caseId)
@@ -2915,7 +2939,7 @@
             const thread = ensureStatChatThread(contactId);
             const completedSet = new Set(statChatState.completedCaseIds || []);
             let chosen = specificCaseId
-                ? contact.casePool.find(c => c.id === specificCaseId)
+                ? (contact.casePool.find(c => c.id === specificCaseId) || getStatChatCaseById(specificCaseId))
                 : contact.casePool.find(c => !completedSet.has(c.id));
             if (!chosen) {
                 chosen = contact.casePool[Math.floor(Math.random() * contact.casePool.length)];
@@ -2931,6 +2955,7 @@
                 sender: 'them',
                 text: formatStatChatTemplateText(chosen.steps[0].text),
                 day: currentDay,
+                caseId: chosen.id,
                 caseTitle: chosen.title
             });
             if (thread.messages.length > 32) {
@@ -2952,23 +2977,47 @@
             return true;
         }
 
-        function ensureInitialStatChatMessage() {
-            if (!getHematologyClinicianUnlockInfo().unlocked) return;
+        function hasHemeUpgradeRequestBeenSent() {
             const hemeThread = statChatState.threads?.['clinician_hematology'];
-            if (!hemeThread || !hemeThread.messages?.length) {
-                triggerStatChatIncoming('clinician_hematology', 'heme_plt_clumping', { notifyFloor: true });
+            return Boolean(
+                hemeThread?.activeCaseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id ||
+                (statChatState.completedCaseIds || []).includes(HEMATOLOGY_UPGRADE_REQUEST_CASE.id) ||
+                hemeThread?.messages?.some(m => m.caseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id || m.caseTitle === HEMATOLOGY_UPGRADE_REQUEST_CASE.title)
+            );
+        }
+
+        function hasHemeClinicalConsultBeenSent() {
+            const hemeThread = statChatState.threads?.['clinician_hematology'];
+            const consultIds = new Set(HEMATOLOGY_CONSULT_CASES.map(c => c.id));
+            const consultTitles = new Set(HEMATOLOGY_CONSULT_CASES.map(c => c.title));
+            return Boolean(
+                (hemeThread?.activeCaseId && consultIds.has(hemeThread.activeCaseId)) ||
+                (statChatState.completedCaseIds || []).some(id => consultIds.has(id)) ||
+                hemeThread?.messages?.some(m => consultIds.has(m.caseId) || consultTitles.has(m.caseTitle))
+            );
+        }
+
+        function ensureInitialStatChatMessage() {
+            const hemeUnlock = getHematologyClinicianUnlockInfo();
+            const hemeThread = statChatState.threads?.['clinician_hematology'];
+            if (!hemeUnlock.hasAnalyzer && currentDay >= HEMATOLOGY_UPGRADE_REQUEST_DAY) {
+                if (!hemeThread?.activeCaseId && !hasHemeUpgradeRequestBeenSent()) {
+                    triggerStatChatIncoming('clinician_hematology', HEMATOLOGY_UPGRADE_REQUEST_CASE.id, { notifyFloor: true });
+                    return true;
+                }
             }
+            if (hemeUnlock.unlocked) {
+                if (!hemeThread?.activeCaseId && !hasHemeClinicalConsultBeenSent()) {
+                    triggerStatChatIncoming('clinician_hematology', 'heme_plt_clumping', { notifyFloor: true });
+                    return true;
+                }
+            }
+            return false;
         }
 
         function checkPeriodicStatChatMessages() {
+            if (ensureInitialStatChatMessage()) return;
             const hemeUnlock = getHematologyClinicianUnlockInfo();
-            if (hemeUnlock.unlocked) {
-                const hemeThread = statChatState.threads?.['clinician_hematology'];
-                if (!hemeThread || !hemeThread.messages?.length) {
-                    triggerStatChatIncoming('clinician_hematology', 'heme_plt_clumping', { notifyFloor: true });
-                    return;
-                }
-            }
             const contacts = getStatChatContacts();
             const unreadCount = contacts.filter(c => statChatState.threads?.[c.id]?.unread).length;
             if (unreadCount >= 3) return;
@@ -3672,9 +3721,9 @@
                         ? `
                         <div class="statchat-caughtup-bar">
                             <div>
-                                <span class="devtools-note" style="margin:0;">${hemeUnlock.hasAnalyzer
-                                    ? `Hematology LabTeams messages unlock on Day ${hemeUnlock.unlockDay} (30 days after analyzer installation).`
-                                    : 'Install a Moderate- or High-Complexity Hematology Analyzer to start the 30-day Hematology Service countdown.'}</span>
+                                ${activeThread.lastTakeaway ? `<span class="statchat-takeaway-inline"><strong>✓ Takeaway:</strong> ${escapeStatChatHtml(activeThread.lastTakeaway)}</span> ` : ''}<span class="devtools-note" style="margin:0;">${hemeUnlock.hasAnalyzer
+                                    ? `Routine Hematology LabTeams consults unlock on Day ${hemeUnlock.unlockDay} (30 days after analyzer installation).`
+                                    : 'Install a Moderate- or High-Complexity Hematology Analyzer to start the 30-day countdown for routine Hematology clinical consults.'}</span>
                             </div>
                         </div>`
                         : `

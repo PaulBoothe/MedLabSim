@@ -256,7 +256,7 @@ let activeAchievementsTab = 'mine';
 let selectedShowcaseUid = null;
 let activeCategoryFilter = 'All';
 
-// Live StatChat (Director Lounge + 1-on-1 DMs) state
+// Live LabTeams (Director Lounge + 1-on-1 DMs) state
 let liveLoungeMessages = [];
 let liveDirectChats = new Map(); // chatId -> { chatId, participants, otherUid, lastSenderUid, lastSenderUsername, lastMessage, updatedAtMs }
 let liveDmMessagesByChatId = new Map(); // chatId -> Array<{ id, senderUid, senderUsername, text, createdAtMs }>
@@ -371,7 +371,7 @@ function startLiveChatListeners(user) {
     if (!user) return;
     liveChatReadMap = loadLiveChatReadMap(user.uid);
 
-    // Load players list in background so avatars and names are ready in StatChat
+    // Load players list in background so avatars and names are ready in LabTeams
     fetchPlayersList().then(() => {
         if (typeof window.onLiveStatChatUpdated === 'function') window.onLiveStatChatUpdated();
     }).catch(() => {});
@@ -1223,7 +1223,7 @@ function renderScoreboardContent() {
                             <span class="scoreboard-avatar-frame">${avatarSvg}</span>
                             <span>${escapeHtml(player.username || 'Director')}${isMe ? ' <span class="you-pill">You</span>' : ''}</span>
                         </button>
-                        ${!isMe && currentUser ? `<button type="button" class="scoreboard-dm-btn" onclick="window.labCloud.messagePlayerFromScoreboard('${escapeHtml(player.uid)}')" title="Message ${escapeHtml(player.username || 'Director')} in StatChat">Chat</button>` : ''}
+                        ${!isMe && currentUser ? `<button type="button" class="scoreboard-dm-btn" onclick="window.labCloud.messagePlayerFromScoreboard('${escapeHtml(player.uid)}')" title="Message ${escapeHtml(player.username || 'Director')} in LabTeams">Chat</button>` : ''}
                     </div>
                 </td>
                 <td class="score-cell"><strong>${Number(player.totalScore || 0).toLocaleString()}</strong></td>
@@ -1725,7 +1725,7 @@ window.labCloud = {
             await fetchPlayersList();
             if (typeof window.onLiveStatChatUpdated === 'function') window.onLiveStatChatUpdated();
         } catch (err) {
-            console.warn('Could not refresh players for StatChat:', err);
+            console.warn('Could not refresh players for LabTeams:', err);
         }
     },
     messagePlayerFromScoreboard: otherUid => {

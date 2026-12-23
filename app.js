@@ -3082,12 +3082,12 @@
                         <span class="statchat-notif-avatar">${n.avatarHtml}</span>
                         <div class="statchat-notif-body">
                             <div class="statchat-notif-top">
-                                <span class="statchat-notif-kicker">StatChat Live · ${escapeStatChatHtml(n.badge || 'Message')}</span>
+                                <span class="statchat-notif-kicker">LabTeams Live · ${escapeStatChatHtml(n.badge || 'Message')}</span>
                                 <button type="button" class="statchat-notif-close" onclick="dismissStatChatFloorNotification(event)" aria-label="Dismiss notification">&times;</button>
                             </div>
                             <strong>${escapeStatChatHtml(n.senderName)}</strong>
                             <p>${escapeStatChatHtml(preview)}</p>
-                            <span class="statchat-notif-cta">Click to reply live in StatChat ▸</span>
+                            <span class="statchat-notif-cta">Click to reply live in LabTeams ▸</span>
                         </div>
                     </div>
                 `;
@@ -3115,12 +3115,12 @@
                     <span class="statchat-notif-avatar">${contact.avatarHtml}</span>
                     <div class="statchat-notif-body">
                         <div class="statchat-notif-top">
-                            <span class="statchat-notif-kicker">StatChat · ${contact.badge}</span>
+                            <span class="statchat-notif-kicker">LabTeams · ${contact.badge}</span>
                             <button type="button" class="statchat-notif-close" onclick="dismissStatChatFloorNotification(event)" aria-label="Dismiss notification">&times;</button>
                         </div>
                         <strong>${escapeStatChatHtml(contact.name)}</strong>
                         <p>${escapeStatChatHtml(preview)}</p>
-                        <span class="statchat-notif-cta">Click to reply in StatChat ▸</span>
+                        <span class="statchat-notif-cta">Click to reply in LabTeams ▸</span>
                     </div>
                 </div>
             `;
@@ -3342,7 +3342,7 @@
                     await window.labCloud.sendDirectMessage(otherUid, text);
                 }
             } catch (error) {
-                console.error('Failed to send StatChat message:', error);
+                console.error('Failed to send LabTeams message:', error);
                 const curInput = document.getElementById('statchat-live-input');
                 if (curInput && !curInput.value) curInput.value = text;
                 const curErr = document.getElementById('statchat-live-error');
@@ -3492,13 +3492,13 @@
 
             if (toggleBtn) {
                 toggleBtn.textContent = activeClinicalServicesTab === 'operations'
-                    ? '← Back to StatChat'
+                    ? '← Back to LabTeams'
                     : 'Lab Operations & Manual Diffs';
             }
             if (titleEl) {
                 titleEl.textContent = activeClinicalServicesTab === 'operations'
                     ? 'Lab Operations & Manual Differentials'
-                    : 'StatChat';
+                    : 'LabTeams';
             }
 
             if (activeClinicalServicesTab === 'operations') {
@@ -3624,8 +3624,8 @@
                             <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
                             <strong>${escapeStatChatHtml(activeContact.name)}</strong>
                             <p>${hemeUnlock.hasAnalyzer
-                                ? `Your Moderate/High-Complexity Hematology Analyzer was installed on Day ${hemeUnlock.installedDay}. ${escapeStatChatHtml(activeContact.name)} will begin sending Hematology StatChats on <strong>Day ${hemeUnlock.unlockDay}</strong> (${hemeUnlock.daysRemaining} day${hemeUnlock.daysRemaining === 1 ? '' : 's'} remaining).`
-                                : `${escapeStatChatHtml(activeContact.name)} (Hematology Service) will begin sending clinical consults via StatChat <strong>30 days after</strong> you install a Moderate- or High-Complexity Hematology Analyzer (Mid-Range or Top-Tier).`}</p>
+                                ? `Your Moderate/High-Complexity Hematology Analyzer was installed on Day ${hemeUnlock.installedDay}. ${escapeStatChatHtml(activeContact.name)} will begin sending Hematology LabTeams messages on <strong>Day ${hemeUnlock.unlockDay}</strong> (${hemeUnlock.daysRemaining} day${hemeUnlock.daysRemaining === 1 ? '' : 's'} remaining).`
+                                : `${escapeStatChatHtml(activeContact.name)} (Hematology Service) will begin sending clinical consults via LabTeams <strong>30 days after</strong> you install a Moderate- or High-Complexity Hematology Analyzer (Mid-Range or Top-Tier).`}</p>
                        </div>`
                     : `<div class="statchat-empty-thread">
                             <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
@@ -3673,7 +3673,7 @@
                         <div class="statchat-caughtup-bar">
                             <div>
                                 <span class="devtools-note" style="margin:0;">${hemeUnlock.hasAnalyzer
-                                    ? `Hematology StatChats unlock on Day ${hemeUnlock.unlockDay} (30 days after analyzer installation).`
+                                    ? `Hematology LabTeams messages unlock on Day ${hemeUnlock.unlockDay} (30 days after analyzer installation).`
                                     : 'Install a Moderate- or High-Complexity Hematology Analyzer to start the 30-day Hematology Service countdown.'}</span>
                             </div>
                         </div>`
@@ -3706,13 +3706,13 @@
 
             container.innerHTML = `
                 <div class="statchat-shell">
-                    <aside class="statchat-sidebar" aria-label="StatChat contacts">
-                        <div class="statchat-sidebar-title">StatChat Inbox</div>
+                    <aside class="statchat-sidebar" aria-label="LabTeams contacts">
+                        <div class="statchat-sidebar-title">LabTeams Inbox</div>
                         <div class="statchat-folder-list" id="statchat-folder-list">
                             ${folderListHtml}
                         </div>
                     </aside>
-                    <section class="statchat-main" aria-label="StatChat conversation">
+                    <section class="statchat-main" aria-label="LabTeams conversation">
                         ${rightPaneHtml}
                     </section>
                 </div>

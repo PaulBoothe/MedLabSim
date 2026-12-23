@@ -2825,13 +2825,154 @@
             ]
         };
 
+        function getVendorLabInventoryContext() {
+            const hasAnyInstrument = ownedInstruments.length > 0;
+            const hasPocHeme = ownedInstruments.some(i => i.catalogId === 'benchtop_poc_analyzer');
+            const hasUrineHcg = ownedInstruments.some(i => i.catalogId === 'urine_hcg_station');
+            const hasMidRange = ownedInstruments.some(i => i.catalogId === 'mid_range_analyzer');
+            const hasTopTier = ownedInstruments.some(i => i.catalogId === 'top_tier_analyzer');
+            const hasNonWaived = ownedInstruments.some(i => !isWaivedInstrument(i));
+            const hasUnverifiedNonWaived = ownedInstruments.some(i => !isWaivedInstrument(i) && i.verification !== 'Verified' && i.verification !== 'Complete');
+            return {
+                hasAnyInstrument,
+                hasPocHeme,
+                hasUrineHcg,
+                hasMidRange,
+                hasTopTier,
+                hasNonWaived,
+                hasOnlyWaived: hasAnyInstrument && !hasNonWaived,
+                hasUnverifiedNonWaived,
+                day: currentDay
+            };
+        }
+
         const VENDOR_STATCHAT_SCENARIOS = [
+            {
+                id: 'vendor_starter_lab',
+                title: 'Outfitting Your Starter Clinical Lab',
+                isEligible: ctx => !ctx.hasAnyInstrument,
+                steps: [
+                    {
+                        text: 'Hi Director — {VENDOR_NAME}, your instrument vendor representative! I see your lab floor doesn’t have any instruments installed yet. When launching on a starter budget under a CLIA Certificate of Waiver, what’s the smartest initial bench setup?',
+                        choices: [
+                            { text: 'Start with a CLIA-waived Benchtop POC Hematology Analyzer (and optionally snap a Waived Urine Pregnancy Test Bench next to it) staffed by an MLA while building revenue.', best: true, reply: 'Smart launch plan! A waived benchtop hematology analyzer gets patient testing running quickly under Certificate of Waiver while you build cash reserves for moderate-complexity expansion.' },
+                            { text: 'Buy a $125,000 Top-Tier analyzer on Day 1 without a CLIA certificate or technical staff.', best: false, reply: 'You wouldn’t have the budget, CLIA complexity clearance, or qualified MLT/MLS staff to run a Top-Tier analyzer on Day 1 — starting with waived testing builds your foundation!' },
+                            { text: 'Run patient CBCs before filing Form CMS-116 for any CLIA certificate.', best: false, reply: 'Every clinical lab must file Form CMS-116 and hold an active CLIA certificate before reporting any patient results!' },
+                            { text: 'Skip hiring any laboratory personnel since analyzers run completely unattended.', best: false, reply: 'Even CLIA-waived benchtop instruments require trained personnel (at least an MLA) assigned to operate them and perform IFU checks.' }
+                        ]
+                    }
+                ],
+                takeaway: 'Starting with a CLIA-waived Benchtop POC Hematology Analyzer under a Certificate of Waiver (staffed by an MLA) lets a new lab generate immediate revenue before scaling to non-waived testing.'
+            },
+            {
+                id: 'vendor_waived_poc_ifu',
+                title: 'Waived POC Analyzer IFU & Send-Out Limits',
+                isEligible: ctx => ctx.hasPocHeme && !ctx.hasNonWaived,
+                steps: [
+                    {
+                        text: 'Hi Director — {VENDOR_NAME} checking in on your Benchtop POC Hematology Analyzer! Because it is a CLIA-waived unit, what is the single most important compliance rule for operating it day to day?',
+                        choices: [
+                            { text: 'Follow the manufacturer’s Instructions for Use (IFU) strictly without modification, run built-in checks, and route flagged abnormal specimens (25%) for reference send-out.', best: true, reply: 'Exactly right! Under a CLIA Certificate of Waiver, following the current manufacturer IFU to the letter — with zero off-label modifications — is the core legal requirement.' },
+                            { text: 'Modify the analyzer settings to report full 5-part differentials so you never have to send specimens out.', best: false, reply: 'Modifying a waived test outside its manufacturer IFU immediately strips its waived status and turns it into an unvalidated High-Complexity LDT!' },
+                            { text: 'Enroll it in mandatory Moderate-Complexity CAP Proficiency Testing before turning it on.', best: false, reply: 'External PT is required for non-waived regulated analytes — waived POC analyzers follow manufacturer IFU and built-in checks rather than mandatory external PT.' },
+                            { text: 'Ignore abnormal flags on the screen and release every CBC automatically.', best: false, reply: 'Waived POC hematology analyzers flag abnormal samples specifically because they must be referred out for proper differential evaluation.' }
+                        ]
+                    }
+                ],
+                takeaway: 'CLIA-waived instruments must be operated strictly according to the manufacturer’s current Instructions for Use (IFU) without modification, with flagged abnormals routed appropriately.'
+            },
+            {
+                id: 'vendor_waived_workcell_addon',
+                title: 'Adding a Waived Pregnancy Bench to Your Workcell',
+                isEligible: ctx => ctx.hasPocHeme && !ctx.hasUrineHcg && !ctx.hasNonWaived,
+                steps: [
+                    {
+                        text: 'Hi Director — {VENDOR_NAME} checking in! You have your Benchtop POC Hematology Analyzer on the floor, but you haven’t added a Waived Urine Pregnancy Test Bench yet. If you snap one next to your starter analyzer into a shared workcell, how does that affect staffing and CLIA compliance?',
+                        choices: [
+                            { text: 'Both waived benches are covered under your single Certificate of Waiver and can share 1 MLA’s shift capacity (within 100% shift load) for extra high-margin daily revenue.', best: true, reply: 'Spot on! One Certificate of Waiver covers all waived tests your lab performs, and linking low-load waived benches lets a single MLA cover both efficiently.' },
+                            { text: 'You must apply for a separate CLIA Certificate of Waiver for every individual waived test you add.', best: false, reply: 'Good news — a single CLIA Certificate of Waiver covers all CLIA-waived tests performed at your facility (as long as you follow each test’s IFU)!' },
+                            { text: 'Adding a waived urine pregnancy cassette requires upgrading to High Complexity and hiring an MLS.', best: false, reply: 'Qualitative urine hCG cassettes are CLIA-waived — an MLA can run them under your existing Certificate of Waiver.' },
+                            { text: 'Waived benches can never be operated by the same MLA on the same shift.', best: false, reply: 'As long as total shift load stays within 100%, an MLA can efficiently run linked waived benches in a shared workcell!' }
+                        ]
+                    }
+                ],
+                takeaway: 'A single CLIA Certificate of Waiver covers multiple waived tests, and linking waived benches lets one MLA share shift capacity efficiently.'
+            },
+            {
+                id: 'vendor_urine_hcg_lot_qc',
+                title: 'Waived Urine Pregnancy Test Lot Controls',
+                isEligible: ctx => ctx.hasUrineHcg,
+                steps: [
+                    {
+                        text: 'Hi Director — {VENDOR_NAME} following up on your Waived Urine Pregnancy Test Bench! When a new lot number or shipment of qualitative urine hCG cassettes arrives, what does the manufacturer IFU require?',
+                        choices: [
+                            { text: 'Run external positive and negative controls with each new lot/shipment and confirm the internal procedural Control (C) line appears on every patient cassette.', best: true, reply: 'Perfect! Documenting new-lot external controls plus verifying the internal Control (C) line at the 3-minute read time keeps your waived hCG bench inspection-ready.' },
+                            { text: 'Skip external controls entirely because the cassette has an internal line.', best: false, reply: 'Even with an internal procedural control line, manufacturer IFUs require external positive and negative controls whenever a new lot or shipment arrives!' },
+                            { text: 'Read the cassette after 25 minutes so faint lines get darker.', best: false, reply: 'Reading a rapid lateral-flow cassette past the IFU read window causes false-positive evaporation lines — always honor the exact read timer!' },
+                            { text: 'Report quantitative serum β-hCG numbers directly from the urine cassette.', best: false, reply: 'A waived urine hCG bench is strictly qualitative (Positive/Negative) — quantitative β-hCG requests must be sent out to a moderate/high-complexity lab.' }
+                        ]
+                    }
+                ],
+                takeaway: 'For waived urine hCG benches, follow IFU strictly: run external positive/negative controls on each new lot/shipment, obey the read timer, and confirm the internal Control (C) line.'
+            },
+            {
+                id: 'vendor_mid_range_pitch',
+                title: 'Planning Your Move Beyond Waived Testing',
+                isEligible: ctx => ctx.hasOnlyWaived && ctx.day >= 15,
+                steps: [
+                    {
+                        text: 'Hi Director — {VENDOR_NAME} checking in! Since your lab currently runs only CLIA-waived testing, abnormal CBC send-outs are still trimming your margin. Before you install a Moderate-Complexity Mid-Range Hematology Analyzer, what has to be in place?',
+                        choices: [
+                            { text: 'Amend Form CMS-116 to Moderate (or High) Complexity, staff it with a qualified MLT or MLS, and complete 4-part verification, QC, PT enrollment, SOP sign-off, and LIS mapping.', best: true, reply: 'You’ve got the whole CLIA checklist nailed! Once your complexity certificate is upgraded and an MLT/MLS is ready, a Mid-Range analyzer slashes send-outs from 25% down to 10%.' },
+                            { text: 'Just purchase the Mid-Range analyzer and plug it in under your existing Certificate of Waiver.', best: false, reply: 'Non-waived moderate-complexity analyzers cannot be run under a Certificate of Waiver — Form CMS-116 must be upgraded first!' },
+                            { text: 'Keep your MLA as the sole operator of the Mid-Range analyzer to save on payroll.', best: false, reply: 'Under CLIA personnel standards, moderate-complexity testing requires qualified testing personnel (MLT/MLS) rather than an MLA.' },
+                            { text: 'Skip method verification because the analyzer is already FDA-cleared.', best: false, reply: 'Even FDA-cleared non-waived instruments require in-house 4-part CLIA method verification (Accuracy, Precision, AMR, Reference Intervals) before patient testing!' }
+                        ]
+                    }
+                ],
+                takeaway: 'Moving from waived testing to a Mid-Range Hematology Analyzer requires upgrading CMS-116 complexity, hiring qualified MLT/MLS staff, and clearing verification, QC, PT, SOP, and LIS mapping.'
+            },
+            {
+                id: 'vendor_nonwaived_verification',
+                title: 'New Non-Waived Analyzer Verification Checklist',
+                isEligible: ctx => ctx.hasUnverifiedNonWaived,
+                steps: [
+                    {
+                        text: 'Hi Director — {VENDOR_NAME} here! Congratulations on installing your new non-waived hematology analyzer. Before reporting your first patient CBC on it, which four CLIA analytical verification studies are required for an unmodified FDA-cleared assay?',
+                        choices: [
+                            { text: 'Accuracy, Precision, Analytical Measurement Range (AMR / reportable range), and Reference Intervals.', best: true, reply: 'Spot on! Complete those four CLIA verification studies — along with QC, PT enrollment, SOP sign-off, and LIS mapping — and your analyzer will be ready to go live.' },
+                            { text: 'Only a single normal donor sample to prove the analyzer powers on.', best: false, reply: 'A single sample never satisfies CLIA §493.1253 — you must formally verify Accuracy, Precision, AMR, and Reference Intervals before patient testing!' },
+                            { text: 'Wait until your first Proficiency Testing survey arrives in 6 months before verifying.', best: false, reply: 'Method verification must be completed and approved by the Medical Director BEFORE reporting a single patient result!' },
+                            { text: 'Skip verification if your vendor field engineer ran installation checks.', best: false, reply: 'Vendor installation checks don’t replace the laboratory’s own CLIA verification studies and Medical Director sign-off!' }
+                        ]
+                    }
+                ],
+                takeaway: 'Before bringing an unmodified FDA-cleared non-waived analyzer online, verify Accuracy, Precision, Analytical Measurement Range (AMR), and Reference Intervals.'
+            },
+            {
+                id: 'vendor_pm_docs',
+                title: 'Preventive Maintenance Documentation',
+                isEligible: ctx => ctx.hasNonWaived,
+                steps: [
+                    {
+                        text: 'Checking in from your hematology analyzer vendor team! Our field engineer just finished routine service on your non-waived hematology analyzer. How long should your laboratory retain preventive maintenance and QC records under CLIA/CAP?',
+                        choices: [
+                            { text: 'Retain instrument maintenance, function checks, and QC records for at least 2 years (or longer if required by state law or immunohematology/pathology rules).', best: true, reply: 'Spot on! Keeping at least 2 years of maintenance and QC logs ensures smooth sailing through your 2-year CAP reaccreditation cycle.' },
+                            { text: 'Discard maintenance logs at the end of each week once QC passes.', best: false, reply: 'Inspectors review up to 2 years of continuous maintenance and QC records — tossing them weekly would trigger a major deficiency!' },
+                            { text: 'Only keep records for 30 days.', best: false, reply: 'CLIA §493.1105 requires retaining general lab QC and instrument maintenance records for at least 2 years!' },
+                            { text: 'Vendor engineers keep the only copy so the lab doesn’t need any records.', best: false, reply: 'The laboratory itself must maintain accessible service and maintenance documentation on-site (or electronically) for inspection!' }
+                        ]
+                    }
+                ],
+                takeaway: 'Under CLIA (42 CFR §493.1105), retain general laboratory QC and instrument maintenance/function-check records for at least 2 years.'
+            },
             {
                 id: 'vendor_reagent_rental',
                 title: 'Capital Purchase vs. Reagent Rental',
+                isEligible: ctx => !ctx.hasTopTier && (ctx.hasMidRange || ctx.day >= 30),
                 steps: [
                     {
-                        text: 'Hi Director — {VENDOR_NAME}, your hematology analyzer vendor representative! As your hematology volume grows toward a Top-Tier autoloader analyzer, how are you thinking about Capital Purchase ($125k upfront) vs. a $0-upfront Reagent Rental plan?',
+                        text: 'Hi Director — {VENDOR_NAME}, your hematology analyzer vendor representative! Since you haven’t added a Top-Tier autoloader hematology analyzer yet, when you’re ready to scale up to higher daily CBC volume, how does a $0-upfront Reagent Rental plan compare to Capital Purchase ($125k upfront)?',
                         choices: [
                             { text: 'Reagent Rental preserves cash upfront ($0 capital) by rolling equipment & service into higher per-test reagent costs and a daily fee — great for cash flow when scaling early.', best: true, reply: 'Exactly right! Many growing labs start on Reagent Rental to avoid a $125k capital outlay, while high-volume labs with strong cash reserves save long-term via outright purchase.' },
                             { text: 'Reagent Rental means reagents and service contracts are completely free forever.', best: false, reply: 'Haha, I wish! Reagent Rental eliminates the upfront purchase price, but builds equipment + service recovery into a higher per-test reagent rate and daily commitment.' },
@@ -2843,22 +2984,29 @@
                 takeaway: 'Reagent Rental trades higher per-test reagent/daily fees for $0 upfront capital outlay, whereas Capital Purchase lowers ongoing per-test costs when cash is available.'
             },
             {
-                id: 'vendor_pm_docs',
-                title: 'Preventive Maintenance Documentation',
+                id: 'vendor_top_tier_autoloader',
+                title: 'Top-Tier Autoloader Throughput & LIS Safeguards',
+                isEligible: ctx => ctx.hasTopTier,
                 steps: [
                     {
-                        text: 'Checking in from your hematology analyzer vendor team! Our field engineer just finished servicing your hematology bench. How long should your laboratory retain preventive maintenance and QC records under CLIA/CAP?',
+                        text: 'Hi Director — {VENDOR_NAME} checking in on your Top-Tier Hematology Analyzer! Now that you’re running high-throughput barcoded racks at up to 250–350 CBCs/day, what is the strongest safeguard against systematic reporting errors?',
                         choices: [
-                            { text: 'Retain instrument maintenance, function checks, and QC records for at least 2 years (or longer if required by state law or immunohematology/pathology rules).', best: true, reply: 'Spot on! Keeping at least 2 years of maintenance and QC logs ensures smooth sailing through your 2-year CAP reaccreditation cycle.' },
-                            { text: 'Discard maintenance logs at the end of each week once QC passes.', best: false, reply: 'Inspectors review up to 2 years of continuous maintenance and QC records — tossing them weekly would trigger a major deficiency!' },
-                            { text: 'Only keep records for 30 days.', best: false, reply: 'CLIA §493.1105 requires retaining general lab QC and instrument maintenance records for at least 2 years!' },
-                            { text: 'Vendor engineers keep the only copy so the lab doesn’t need any records.', best: false, reply: 'The laboratory itself must maintain accessible service and maintenance documentation on-site (or electronically) for inspection!' }
+                            { text: 'Verified bi-directional LIS interface mapping, daily multi-level QC with strict Westgard hold rules, and defined morphologic flag/manual review criteria.', best: true, reply: 'A+ answer! High-throughput automation multiplies both speed and risk — verified LIS mapping, multi-level QC holds, and clear smear review criteria keep every batch safe.' },
+                            { text: 'Turn off analyzer morphologic flags so barcoded racks finish faster without interruption.', best: false, reply: 'Suppressing morphologic flags could release undetected blasts or clumped platelets straight to the chart — never bypass review criteria for speed!' },
+                            { text: 'Skip LIS mapping verification because barcode scanners never mis-map test codes.', best: false, reply: 'A single unverified LIS unit or reference-range mismatch on a 350-CBC/day autoloader could corrupt hundreds of patient charts in one shift!' },
+                            { text: 'Run QC only once a month since autoloaders are self-calibrating.', best: false, reply: 'Non-waived hematology analyzers require at least two levels of external QC each day of patient testing regardless of autoloader automation!' }
                         ]
                     }
                 ],
-                takeaway: 'Under CLIA (42 CFR §493.1105), retain general laboratory QC and instrument maintenance/function-check records for at least 2 years.'
+                takeaway: 'High-throughput autoloader hematology requires verified bi-directional LIS mapping, daily multi-level QC holds, and strict morphologic flag/manual review rules.'
             }
         ];
+
+        function getEligibleVendorScenarios() {
+            const ctx = getVendorLabInventoryContext();
+            const eligible = VENDOR_STATCHAT_SCENARIOS.filter(s => typeof s.isEligible === 'function' ? s.isEligible(ctx) : true);
+            return eligible.length ? eligible : [VENDOR_STATCHAT_SCENARIOS[0]];
+        }
 
         function getStatChatCaseById(caseId) {
             if (caseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id) return HEMATOLOGY_UPGRADE_REQUEST_CASE;
@@ -2912,7 +3060,7 @@
                 subtitle: 'Instrument Vendor Rep',
                 badge: 'Vendor',
                 avatarHtml: getStatChatPersonaAvatarHtml(vendorPersona, getVendorPortraitSvg),
-                casePool: VENDOR_STATCHAT_SCENARIOS
+                casePool: getEligibleVendorScenarios()
             });
             return contacts;
         }
@@ -3025,9 +3173,10 @@
             if (daysSinceLast < 2) return;
 
             // Prioritize hired staff & Hematology with realistic periodic cadence
+            const completedSet = new Set(statChatState.completedCaseIds || []);
             const eligible = contacts.filter(c => {
                 if (c.id === 'clinician_hematology' && !hemeUnlock.unlocked) return false;
-                if (c.kind === 'vendor' && ownedInstruments.length === 0) return false;
+                if (c.kind === 'vendor' && !c.casePool?.some(item => !completedSet.has(item.id))) return false;
                 const t = statChatState.threads?.[c.id];
                 if (t?.activeCaseId) return false; // Already has an unanswered question open
                 return true;

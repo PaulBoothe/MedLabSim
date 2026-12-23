@@ -535,6 +535,31 @@
             const cat = getCatalogItem(inst?.catalogId);
             return Boolean(cat?.waived);
         }
+        const HEMATOLOGY_CLINICIAN_UNLOCK_DAYS = 30;
+        function isModerateOrHighHematologyAnalyzer(inst) {
+            const cat = getCatalogItem(inst?.catalogId);
+            if (!cat || cat.waived) return false;
+            if (cat.requiredComplexity !== 'moderate' && cat.requiredComplexity !== 'high') return false;
+            return cat.testLabel === 'CBC' || /hematology/i.test(cat.name || '');
+        }
+        function getHematologyClinicianUnlockInfo() {
+            const modHighHeme = ownedInstruments.filter(isModerateOrHighHematologyAnalyzer);
+            if (!modHighHeme.length) {
+                return { unlocked: false, hasAnalyzer: false, installedDay: null, unlockDay: null, daysRemaining: null };
+            }
+            const earliestInstallDay = Math.min(...modHighHeme.map(inst =>
+                Number.isFinite(inst.installedDay) ? inst.installedDay : currentDay
+            ));
+            const unlockDay = earliestInstallDay + HEMATOLOGY_CLINICIAN_UNLOCK_DAYS;
+            const daysRemaining = Math.max(0, unlockDay - currentDay);
+            return {
+                unlocked: currentDay >= unlockDay,
+                hasAnalyzer: true,
+                installedDay: earliestInstallDay,
+                unlockDay,
+                daysRemaining
+            };
+        }
         function isComplexitySufficient(requiredComplexity) {
             const rank = { none: 0, waived: 1, moderate: 2, high: 3 };
             const currentRank = rank[complianceState.complexity || 'none'] || 0;
@@ -1029,6 +1054,13 @@
                 }
                 inst.sopSigned ??= false;
                 inst.sopSignedDay ??= null;
+                inst.installedDay = Number.isFinite(inst.installedDay)
+                    ? inst.installedDay
+                    : (Number.isFinite(inst.verificationDate)
+                        ? inst.verificationDate
+                        : (Number.isFinite(inst.sopSignedDay)
+                            ? inst.sopSignedDay
+                            : (Number.isFinite(inst.nextMaintenanceDay) ? Math.max(1, inst.nextMaintenanceDay - 30) : currentDay)));
                 inst.maintenanceLog ||= [];
                 inst.nextMaintenanceDay ??= currentDay + 30;
                 inst.qcEnrolled ??= ['Verified', 'Pass'].includes(inst.qc);
@@ -1058,6 +1090,16 @@
                 statChatState.completedCaseIds = Array.isArray(save.statChatState.completedCaseIds) ? save.statChatState.completedCaseIds : [...completedClinicalConsults];
                 statChatState.lastIncomingDay = Number.isFinite(save.statChatState.lastIncomingDay) ? save.statChatState.lastIncomingDay : 0;
                 statChatState.floorNotifThreadId = save.statChatState.floorNotifThreadId || null;
+            }
+            if (!getHematologyClinicianUnlockInfo().unlocked) {
+                const hemeThread = statChatState.threads?.['clinician_hematology'];
+                const hasPlayerReplies = Boolean(hemeThread?.messages?.some(m => m.sender === 'me'));
+                if (hemeThread && !hasPlayerReplies) {
+                    delete statChatState.threads['clinician_hematology'];
+                    if (statChatState.floorNotifThreadId === 'clinician_hematology') {
+                        statChatState.floorNotifThreadId = null;
+                    }
+                }
             }
             (save.quizAnswers || []).forEach((answer, index) => {
                 const question = westgardQuizBank[index];
@@ -2740,12 +2782,18 @@
         }
 
         function getStatChatContacts() {
+            const hemeUnlock = getHematologyClinicianUnlockInfo();
+            const hemeSubtitle = hemeUnlock.unlocked
+                ? 'Hematology Service'
+                : (hemeUnlock.hasAnalyzer
+                    ? `Hematology · Active Day ${hemeUnlock.unlockDay}`
+                    : 'Hematology · Needs Mod/High Analyzer');
             const contacts = [
                 {
                     id: 'clinician_hematology',
                     kind: 'clinician',
                     name: 'Dr. Elena Vance, MD',
-                    subtitle: 'Hematology Service',
+                    subtitle: hemeSubtitle,
                     badge: 'Clinician',
                     avatarHtml: `<div class="personnel-role-sprite" aria-hidden="true">${getHematologistPortraitSvg()}</div>`,
                     casePool: HEMATOLOGY_CONSULT_CASES
@@ -2837,6 +2885,7 @@
         }
 
         function ensureInitialStatChatMessage() {
+            if (!getHematologyClinicianUnlockInfo().unlocked) return;
             const hemeThread = statChatState.threads?.['clinician_hematology'];
             if (!hemeThread || !hemeThread.messages?.length) {
                 triggerStatChatIncoming('clinician_hematology', 'heme_plt_clumping', { notifyFloor: true });
@@ -2844,6 +2893,14 @@
         }
 
         function checkPeriodicStatChatMessages() {
+            const hemeUnlock = getHematologyClinicianUnlockInfo();
+            if (hemeUnlock.unlocked) {
+                const hemeThread = statChatState.threads?.['clinician_hematology'];
+                if (!hemeThread || !hemeThread.messages?.length) {
+                    triggerStatChatIncoming('clinician_hematology', 'heme_plt_clumping', { notifyFloor: true });
+                    return;
+                }
+            }
             const contacts = getStatChatContacts();
             const unreadCount = contacts.filter(c => statChatState.threads?.[c.id]?.unread).length;
             if (unreadCount >= 3) return;
@@ -2852,6 +2909,7 @@
 
             // Prioritize hired staff & Hematology with realistic periodic cadence
             const eligible = contacts.filter(c => {
+                if (c.id === 'clinician_hematology' && !hemeUnlock.unlocked) return false;
                 if (c.kind === 'vendor' && ownedInstruments.length === 0) return false;
                 const t = statChatState.threads?.[c.id];
                 if (t?.activeCaseId) return false; // Already has an unanswered question open
@@ -3333,6 +3391,9 @@
             scheduleGameSave();
         }
         function requestNewStatChatMessage(contactId) {
+            if (contactId === 'clinician_hematology' && !getHematologyClinicianUnlockInfo().unlocked) {
+                return;
+            }
             triggerStatChatIncoming(contactId, null, { notifyFloor: false });
             const thread = ensureStatChatThread(contactId);
             thread.unread = false;
@@ -3487,6 +3548,23 @@
                 const activeThread = ensureStatChatThread(activeContact.id);
                 const activeCase = getStatChatCaseById(activeThread.activeCaseId);
                 const currentStep = activeCase?.steps[activeThread.stepIndex] || null;
+                const hemeUnlock = activeContact.id === 'clinician_hematology' ? getHematologyClinicianUnlockInfo() : null;
+                const isHemeLocked = Boolean(hemeUnlock && !hemeUnlock.unlocked);
+
+                const emptyThreadHtml = isHemeLocked
+                    ? `<div class="statchat-empty-thread">
+                            <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
+                            <strong>${escapeStatChatHtml(activeContact.name)}</strong>
+                            <p>${hemeUnlock.hasAnalyzer
+                                ? `Your Moderate/High-Complexity Hematology Analyzer was installed on Day ${hemeUnlock.installedDay}. Dr. Elena Vance will begin sending Hematology StatChats on <strong>Day ${hemeUnlock.unlockDay}</strong> (${hemeUnlock.daysRemaining} day${hemeUnlock.daysRemaining === 1 ? '' : 's'} remaining).`
+                                : 'Dr. Elena Vance, MD (Hematology Service) will begin sending clinical consults via StatChat <strong>30 days after</strong> you install a Moderate- or High-Complexity Hematology Analyzer (Mid-Range or Top-Tier).'}</p>
+                       </div>`
+                    : `<div class="statchat-empty-thread">
+                            <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
+                            <strong>${escapeStatChatHtml(activeContact.name)}</strong>
+                            <p>No messages yet from ${escapeStatChatHtml(activeContact.name)}. They will message you periodically as lab situations arise, or you can check in now.</p>
+                            <button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">Check In with ${escapeStatChatHtml(activeContact.name.split(' ')[0])}</button>
+                       </div>`;
 
                 const messagesHtml = activeThread.messages.length
                     ? activeThread.messages.map(msg => {
@@ -3508,12 +3586,7 @@
                                 </div>
                             </div>`;
                     }).join('')
-                    : `<div class="statchat-empty-thread">
-                            <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
-                            <strong>${escapeStatChatHtml(activeContact.name)}</strong>
-                            <p>No messages yet from ${escapeStatChatHtml(activeContact.name)}. They will message you periodically as lab situations arise, or you can check in now.</p>
-                            <button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">Check In with ${escapeStatChatHtml(activeContact.name.split(' ')[0])}</button>
-                       </div>`;
+                    : emptyThreadHtml;
 
                 const replyComposerHtml = currentStep
                     ? `
@@ -3527,13 +3600,22 @@
                                     </button>`).join('')}
                             </div>
                         </div>`
-                    : `
+                    : (isHemeLocked
+                        ? `
+                        <div class="statchat-caughtup-bar">
+                            <div>
+                                <span class="devtools-note" style="margin:0;">${hemeUnlock.hasAnalyzer
+                                    ? `Hematology StatChats unlock on Day ${hemeUnlock.unlockDay} (30 days after analyzer installation).`
+                                    : 'Install a Moderate- or High-Complexity Hematology Analyzer to start the 30-day Hematology Service countdown.'}</span>
+                            </div>
+                        </div>`
+                        : `
                         <div class="statchat-caughtup-bar">
                             <div>
                                 ${activeThread.lastTakeaway ? `<span class="statchat-takeaway-inline"><strong>✓ Takeaway:</strong> ${escapeStatChatHtml(activeThread.lastTakeaway)}</span>` : `<span class="devtools-note" style="margin:0;">No open question from ${escapeStatChatHtml(activeContact.name)} right now.</span>`}
                             </div>
                             <button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">New Message / Check In</button>
-                        </div>`;
+                        </div>`);
 
                 rightPaneHtml = `
                     <header class="statchat-thread-header">
@@ -3544,7 +3626,11 @@
                                 <span>${escapeStatChatHtml(activeContact.badge)} · ${escapeStatChatHtml(activeContact.subtitle)}</span>
                             </div>
                         </div>
-                        ${activeCase ? `<span class="statchat-active-topic">${escapeStatChatHtml(activeCase.title)}</span>` : '<span class="status-badge badge-pass">Caught Up</span>'}
+                        ${activeCase
+                            ? `<span class="statchat-active-topic">${escapeStatChatHtml(activeCase.title)}</span>`
+                            : (isHemeLocked
+                                ? `<span class="status-badge badge-pending">${hemeUnlock.hasAnalyzer ? `Unlocks Day ${hemeUnlock.unlockDay}` : 'Pending Mod/High Analyzer'}</span>`
+                                : '<span class="status-badge badge-pass">Caught Up</span>')}
                     </header>
                     <div class="statchat-messages-log" id="statchat-messages-log">${messagesHtml}</div>
                     ${replyComposerHtml}`;
@@ -3792,7 +3878,7 @@
                 const uniqueId = 'inst_' + instrumentIdCounter++;
                 const isWaived = Boolean(activeInstrument.waived);
                 const acqType = pendingAcquisitionType || 'purchase';
-                const newInstrument = { id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, acquisitionType: acqType, position: { x, y }, status: 'Offline', qc: isWaived ? 'Waived' : 'Not Verified', qcEnrolled: false, activeQcIssue: null, pt: isWaived ? 'Waived' : 'Not Verified', ptEnrolled: false, verification: isWaived ? 'Waived' : 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, staffAssignmentId: null, sopSigned: false, sopSignedDay: null, maintenanceLog: [], nextMaintenanceDay: currentDay + 30, lisMapping: { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' }, studies: Object.fromEntries(requiredVerificationStudies.map(key => [key, 'Not Started'])) };
+                const newInstrument = { id: uniqueId, catalogId: activeInstrument.id, name: activeInstrument.name, acquisitionType: acqType, installedDay: currentDay, position: { x, y }, status: 'Offline', qc: isWaived ? 'Waived' : 'Not Verified', qcEnrolled: false, activeQcIssue: null, pt: isWaived ? 'Waived' : 'Not Verified', ptEnrolled: false, verification: isWaived ? 'Waived' : 'Not Verified', verificationDate: null, ptDueDay: null, ptHistory: [], ptCurrent: null, staffAssignmentId: null, sopSigned: false, sopSignedDay: null, maintenanceLog: [], nextMaintenanceDay: currentDay + 30, lisMapping: { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' }, studies: Object.fromEntries(requiredVerificationStudies.map(key => [key, 'Not Started'])) };
                 pendingAcquisitionType = 'purchase';
                 ownedInstruments.push(newInstrument);
                 renumberOwnedInstruments();

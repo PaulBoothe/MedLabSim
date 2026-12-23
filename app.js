@@ -268,7 +268,9 @@
                 mls: ['emerald', 'purple', 'navy'],
                 lead_tech: ['gold', 'emerald'],
                 lis_specialist: ['navy', 'sky'],
-                qa_officer: ['purple', 'navy']
+                qa_officer: ['purple', 'navy'],
+                clinician_hematology: ['crimson', 'navy', 'purple'],
+                vendor_diagnostics: ['navy', 'sky', 'gold']
             };
             const headShapes = ['oval', 'round', 'square', 'heart', 'long'];
             const profGlasses = ['none', 'none', 'none', 'round', 'square', 'safety'];
@@ -312,8 +314,9 @@
                     ? (Math.random() < 0.25 ? 'studs' : 'none')
                     : (Math.random() < 0.08 ? 'studs' : 'none');
 
-            // Professional clinical lab headwear only: mostly no hat, occasional scrub cap (never silly hats)
-            const hat = Math.random() < 0.12 ? 'scrub_cap' : 'none';
+            // Professional clinical lab headwear only: mostly no hat, occasional scrub cap for lab staff (never silly hats)
+            const noHatRoles = roleId === 'clinician_hematology' || roleId === 'vendor_diagnostics';
+            const hat = !noHatRoles && Math.random() < 0.12 ? 'scrub_cap' : 'none';
 
             const avatar = {
                 gender,
@@ -1090,7 +1093,9 @@
                 statChatState.completedCaseIds = Array.isArray(save.statChatState.completedCaseIds) ? save.statChatState.completedCaseIds : [...completedClinicalConsults];
                 statChatState.lastIncomingDay = Number.isFinite(save.statChatState.lastIncomingDay) ? save.statChatState.lastIncomingDay : 0;
                 statChatState.floorNotifThreadId = save.statChatState.floorNotifThreadId || null;
+                statChatState.personas = save.statChatState.personas && typeof save.statChatState.personas === 'object' ? save.statChatState.personas : {};
             }
+            ensureStatChatPersonas();
             if (!getHematologyClinicianUnlockInfo().unlocked) {
                 const hemeThread = statChatState.threads?.['clinician_hematology'];
                 const hasPlayerReplies = Boolean(hemeThread?.messages?.some(m => m.sender === 'me'));
@@ -2370,19 +2375,79 @@
         let activeConsultSession = null;
         let completedClinicalConsults = [];
 
+        function buildStatChatPersona(roleId, existingNames = new Set()) {
+            const identity = generateStaffIdentity(roleId, existingNames);
+            const parts = identity.name.trim().split(/\s+/);
+            const firstName = parts[0] || identity.name;
+            const lastName = parts.slice(1).join(' ') || firstName;
+            existingNames.add(identity.name);
+            return {
+                fullName: identity.name,
+                firstName,
+                lastName,
+                displayName: roleId === 'clinician_hematology' ? `Dr. ${identity.name}, MD` : identity.name,
+                gender: identity.gender,
+                avatar: identity.avatar
+            };
+        }
+
         function createDefaultStatChatState() {
+            const usedNames = new Set((personnel || []).map(m => m.name).filter(Boolean));
             return {
                 threads: {},
                 activeThreadId: 'clinician_hematology',
                 completedCaseIds: [],
                 lastIncomingDay: 0,
-                floorNotifThreadId: null
+                floorNotifThreadId: null,
+                personas: {
+                    clinician_hematology: buildStatChatPersona('clinician_hematology', usedNames),
+                    vendor_diagnostics: buildStatChatPersona('vendor_diagnostics', usedNames)
+                }
             };
         }
         let statChatState = createDefaultStatChatState();
 
+        function ensureStatChatPersonas() {
+            statChatState.personas ||= {};
+            const usedNames = new Set((personnel || []).map(m => m.name).filter(Boolean));
+            if (statChatState.personas.clinician_hematology?.fullName) {
+                usedNames.add(statChatState.personas.clinician_hematology.fullName);
+            }
+            if (statChatState.personas.vendor_diagnostics?.fullName) {
+                usedNames.add(statChatState.personas.vendor_diagnostics.fullName);
+            }
+            if (!statChatState.personas.clinician_hematology?.fullName || !statChatState.personas.clinician_hematology?.avatar) {
+                statChatState.personas.clinician_hematology = buildStatChatPersona('clinician_hematology', usedNames);
+            }
+            if (!statChatState.personas.vendor_diagnostics?.fullName || !statChatState.personas.vendor_diagnostics?.avatar) {
+                statChatState.personas.vendor_diagnostics = buildStatChatPersona('vendor_diagnostics', usedNames);
+            }
+            return statChatState.personas;
+        }
+
+        function getStatChatPersona(roleId) {
+            return ensureStatChatPersonas()[roleId] || null;
+        }
+
+        function getStatChatPersonaAvatarHtml(persona, fallbackSvgFn) {
+            if (persona?.avatar && window.labCloud && typeof window.labCloud.renderStaffAvatarSvg === 'function') {
+                return `<div class="personnel-role-sprite staff-custom-avatar" aria-hidden="true">${window.labCloud.renderStaffAvatarSvg(persona.avatar, 'pixel-avatar-svg', `${persona.displayName || persona.fullName} avatar`)}</div>`;
+            }
+            return `<div class="personnel-role-sprite" aria-hidden="true">${fallbackSvgFn()}</div>`;
+        }
+
+        function formatStatChatTemplateText(text) {
+            if (typeof text !== 'string') return '';
+            const heme = getStatChatPersona('clinician_hematology');
+            const vendor = getStatChatPersona('vendor_diagnostics');
+            return text
+                .replace(/\{HEME_DOCTOR_LAST\}/g, `Dr. ${heme?.lastName || 'Hematology'}`)
+                .replace(/\{HEME_DOCTOR_NAME\}/g, heme?.displayName || 'Hematology Attending, MD')
+                .replace(/\{VENDOR_NAME\}/g, vendor?.fullName || 'your instrument vendor representative');
+        }
+
         function getHematologistPortraitSvg() {
-            return `<svg viewBox="0 0 64 64" class="pixel-avatar-svg" role="img" aria-label="Dr. Elena Vance, MD - Hematologist" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+            return `<svg viewBox="0 0 64 64" class="pixel-avatar-svg" role="img" aria-label="Hematologist" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
                 <rect x="0" y="0" width="64" height="64" rx="8" fill="#0f172a"/>
                 <rect x="0" y="0" width="64" height="22" fill="#172554" opacity="0.55"/>
                 <circle cx="52" cy="14" r="7" fill="#991b1b" opacity="0.4"/>
@@ -2415,7 +2480,7 @@
         }
 
         function getVendorPortraitSvg() {
-            return `<svg viewBox="0 0 64 64" class="pixel-avatar-svg" role="img" aria-label="Alex Rivera - Diagnostics Vendor" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+            return `<svg viewBox="0 0 64 64" class="pixel-avatar-svg" role="img" aria-label="Instrument Vendor Representative" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
                 <rect x="0" y="0" width="64" height="64" rx="8" fill="#0f172a"/>
                 <rect x="0" y="0" width="64" height="20" fill="#1e3a5f" opacity="0.5"/>
                 <rect x="20" y="10" width="24" height="8" fill="#1f2937"/>
@@ -2709,7 +2774,7 @@
                         {
                             text: 'STAT message Director! While performing a manual differential on an ED patient with pancytopenia and bruising, I see abnormal hypergranular promyelocytes with multiple Auer rods (faggot cells). What’s our immediate priority?',
                             choices: [
-                                { text: 'Immediate pathologist slide confirmation and STAT phone call to Hematology/ED with documented read-back — suspected APL is a life-threatening DIC emergency requiring urgent ATRA.', best: true, reply: 'Pathology confirmed immediately and Dr. Vance’s team was called with full read-back — they’re starting ATRA and DIC labs right now. Amazing teamwork!' },
+                                { text: 'Immediate pathologist slide confirmation and STAT phone call to Hematology/ED with documented read-back — suspected APL is a life-threatening DIC emergency requiring urgent ATRA.', best: true, reply: 'Pathology confirmed immediately and {HEME_DOCTOR_LAST}’s team was called with full read-back — they’re starting ATRA and DIC labs right now. Amazing teamwork!' },
                                 { text: 'Batch the smear for routine pathology sign-out tomorrow morning.', best: false, reply: 'Acute promyelocytic leukemia (APL) carries a high risk of fatal hemorrhagic DIC within hours — it must be confirmed and called STAT!' },
                                 { text: 'Send the slide to an outside reference lab for routine 5-day flow cytometry before telling the ED.', best: false, reply: 'Never delay notifying Hematology/ED for suspected APL while awaiting reference flow/FISH — clinicians start ATRA empirically based on urgent smear morphology!' },
                                 { text: 'Report “atypical lymphocytes” so we don’t alarm the clinical team prematurely.', best: false, reply: 'Misclassifying hypergranular promyelocytes with Auer rods could cost the patient’s life — escalate STAT for pathologist confirmation and immediate clinical call.' }
@@ -2743,7 +2808,7 @@
                 title: 'Capital Purchase vs. Reagent Rental',
                 steps: [
                     {
-                        text: 'Hi Director — Alex Rivera from Apex Diagnostics! As your hematology volume grows toward a Top-Tier autoloader analyzer, how are you thinking about Capital Purchase ($125k upfront) vs. our $0-upfront Reagent Rental plan?',
+                        text: 'Hi Director — {VENDOR_NAME}, your hematology analyzer vendor representative! As your hematology volume grows toward a Top-Tier autoloader analyzer, how are you thinking about Capital Purchase ($125k upfront) vs. a $0-upfront Reagent Rental plan?',
                         choices: [
                             { text: 'Reagent Rental preserves cash upfront ($0 capital) by rolling equipment & service into higher per-test reagent costs and a daily fee — great for cash flow when scaling early.', best: true, reply: 'Exactly right! Many growing labs start on Reagent Rental to avoid a $125k capital outlay, while high-volume labs with strong cash reserves save long-term via outright purchase.' },
                             { text: 'Reagent Rental means reagents and service contracts are completely free forever.', best: false, reply: 'Haha, I wish! Reagent Rental eliminates the upfront purchase price, but builds equipment + service recovery into a higher per-test reagent rate and daily commitment.' },
@@ -2759,7 +2824,7 @@
                 title: 'Preventive Maintenance Documentation',
                 steps: [
                     {
-                        text: 'Checking in from Apex Diagnostics! Our field engineer just finished servicing your hematology bench. How long should your laboratory retain preventive maintenance and QC records under CLIA/CAP?',
+                        text: 'Checking in from your hematology analyzer vendor team! Our field engineer just finished servicing your hematology bench. How long should your laboratory retain preventive maintenance and QC records under CLIA/CAP?',
                         choices: [
                             { text: 'Retain instrument maintenance, function checks, and QC records for at least 2 years (or longer if required by state law or immunohematology/pathology rules).', best: true, reply: 'Spot on! Keeping at least 2 years of maintenance and QC logs ensures smooth sailing through your 2-year CAP reaccreditation cycle.' },
                             { text: 'Discard maintenance logs at the end of each week once QC passes.', best: false, reply: 'Inspectors review up to 2 years of continuous maintenance and QC records — tossing them weekly would trigger a major deficiency!' },
@@ -2782,6 +2847,9 @@
         }
 
         function getStatChatContacts() {
+            const personas = ensureStatChatPersonas();
+            const hemePersona = personas.clinician_hematology;
+            const vendorPersona = personas.vendor_diagnostics;
             const hemeUnlock = getHematologyClinicianUnlockInfo();
             const hemeSubtitle = hemeUnlock.unlocked
                 ? 'Hematology Service'
@@ -2792,10 +2860,10 @@
                 {
                     id: 'clinician_hematology',
                     kind: 'clinician',
-                    name: 'Dr. Elena Vance, MD',
+                    name: hemePersona.displayName,
                     subtitle: hemeSubtitle,
                     badge: 'Clinician',
-                    avatarHtml: `<div class="personnel-role-sprite" aria-hidden="true">${getHematologistPortraitSvg()}</div>`,
+                    avatarHtml: getStatChatPersonaAvatarHtml(hemePersona, getHematologistPortraitSvg),
                     casePool: HEMATOLOGY_CONSULT_CASES
                 }
             ];
@@ -2816,10 +2884,10 @@
             contacts.push({
                 id: 'vendor_diagnostics',
                 kind: 'vendor',
-                name: 'Alex Rivera',
-                subtitle: 'Apex Diagnostics Vendor',
+                name: vendorPersona.displayName,
+                subtitle: 'Instrument Vendor Rep',
                 badge: 'Vendor',
-                avatarHtml: `<div class="personnel-role-sprite" aria-hidden="true">${getVendorPortraitSvg()}</div>`,
+                avatarHtml: getStatChatPersonaAvatarHtml(vendorPersona, getVendorPortraitSvg),
                 casePool: VENDOR_STATCHAT_SCENARIOS
             });
             return contacts;
@@ -2861,7 +2929,7 @@
             thread.lastUpdatedDay = currentDay;
             thread.messages.push({
                 sender: 'them',
-                text: chosen.steps[0].text,
+                text: formatStatChatTemplateText(chosen.steps[0].text),
                 day: currentDay,
                 caseTitle: chosen.title
             });
@@ -3345,12 +3413,12 @@
 
             thread.messages.push({
                 sender: 'me',
-                text: choice.text,
+                text: formatStatChatTemplateText(choice.text),
                 day: currentDay
             });
             thread.messages.push({
                 sender: 'them',
-                text: choice.reply,
+                text: formatStatChatTemplateText(choice.reply),
                 day: currentDay,
                 tone: choice.best ? 'positive' : 'nudge'
             });
@@ -3363,7 +3431,7 @@
                     thread.stepIndex++;
                     thread.messages.push({
                         sender: 'them',
-                        text: activeCase.steps[thread.stepIndex].text,
+                        text: formatStatChatTemplateText(activeCase.steps[thread.stepIndex].text),
                         day: currentDay
                     });
                 } else {
@@ -3556,8 +3624,8 @@
                             <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
                             <strong>${escapeStatChatHtml(activeContact.name)}</strong>
                             <p>${hemeUnlock.hasAnalyzer
-                                ? `Your Moderate/High-Complexity Hematology Analyzer was installed on Day ${hemeUnlock.installedDay}. Dr. Elena Vance will begin sending Hematology StatChats on <strong>Day ${hemeUnlock.unlockDay}</strong> (${hemeUnlock.daysRemaining} day${hemeUnlock.daysRemaining === 1 ? '' : 's'} remaining).`
-                                : 'Dr. Elena Vance, MD (Hematology Service) will begin sending clinical consults via StatChat <strong>30 days after</strong> you install a Moderate- or High-Complexity Hematology Analyzer (Mid-Range or Top-Tier).'}</p>
+                                ? `Your Moderate/High-Complexity Hematology Analyzer was installed on Day ${hemeUnlock.installedDay}. ${escapeStatChatHtml(activeContact.name)} will begin sending Hematology StatChats on <strong>Day ${hemeUnlock.unlockDay}</strong> (${hemeUnlock.daysRemaining} day${hemeUnlock.daysRemaining === 1 ? '' : 's'} remaining).`
+                                : `${escapeStatChatHtml(activeContact.name)} (Hematology Service) will begin sending clinical consults via StatChat <strong>30 days after</strong> you install a Moderate- or High-Complexity Hematology Analyzer (Mid-Range or Top-Tier).`}</p>
                        </div>`
                     : `<div class="statchat-empty-thread">
                             <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
@@ -4580,6 +4648,9 @@
             const role = personnelRoles.find(item => item.id === roleId);
             if (!role || role.playerRole || currentDay < role.unlockDay) return;
             const usedNames = new Set(personnel.map(m => m.name).filter(Boolean));
+            const personas = ensureStatChatPersonas();
+            if (personas.clinician_hematology?.fullName) usedNames.add(personas.clinician_hematology.fullName);
+            if (personas.vendor_diagnostics?.fullName) usedNames.add(personas.vendor_diagnostics.fullName);
             const identity = generateStaffIdentity(role.id, usedNames);
             personnel.push({
                 id: `staff_${personnelIdCounter++}`,

@@ -749,6 +749,7 @@
             document.addEventListener('pointerup', handlePersonnelPointerUp);
             if (restored) renderOwnedInstrumentSprites();
             else renderPersonnelFloorDock();
+            ensureInitialStatChatMessage();
             updateUI();
             const saveStatus = document.getElementById('save-status');
             if (restored && saveStatus) saveStatus.textContent = 'Saved progress loaded from this browser';
@@ -776,6 +777,7 @@
                 complianceState,
                 delegationState,
                 completedClinicalConsults,
+                statChatState,
                 ownedInstruments,
                 personnel,
                 personnelIdCounter,
@@ -896,6 +898,7 @@
             pendingDelegationApproval = null;
             completedClinicalConsults = [];
             activeConsultSession = null;
+            statChatState = createDefaultStatChatState();
             personnelIdCounter = 0;
             instrumentIdCounter = 0;
             precisionRunCounter = 0;
@@ -915,6 +918,7 @@
             analyzerResults = null;
             analyzerFlags = [];
             renderOwnedInstrumentSprites();
+            ensureInitialStatChatMessage();
             updateUI();
         }
 
@@ -1047,6 +1051,14 @@
                 quizState.completedModules = Array.isArray(save.quizState.completedModules) ? save.quizState.completedModules : [];
             }
             completedClinicalConsults = Array.isArray(save.completedClinicalConsults) ? save.completedClinicalConsults : [];
+            statChatState = createDefaultStatChatState();
+            if (save.statChatState && typeof save.statChatState === 'object') {
+                statChatState.threads = save.statChatState.threads && typeof save.statChatState.threads === 'object' ? save.statChatState.threads : {};
+                statChatState.activeThreadId = save.statChatState.activeThreadId || 'clinician_hematology';
+                statChatState.completedCaseIds = Array.isArray(save.statChatState.completedCaseIds) ? save.statChatState.completedCaseIds : [...completedClinicalConsults];
+                statChatState.lastIncomingDay = Number.isFinite(save.statChatState.lastIncomingDay) ? save.statChatState.lastIncomingDay : 0;
+                statChatState.floorNotifThreadId = save.statChatState.floorNotifThreadId || null;
+            }
             (save.quizAnswers || []).forEach((answer, index) => {
                 const question = westgardQuizBank[index];
                 if (question) Object.assign(question, answer);
@@ -1081,6 +1093,7 @@
                 console.warn('Could not cache cloud save locally:', error);
             }
             renderOwnedInstrumentSprites();
+            ensureInitialStatChatMessage();
             updateUI();
             if (complianceState.capInspectionStatus === 'results-ready') openCapInspectionAlert();
             return true;
@@ -1097,6 +1110,10 @@
             if (activeStaffProfileId && document.getElementById('staff-profile-modal')?.style.display === 'flex') {
                 openStaffProfileModal(activeStaffProfileId);
             }
+            if (document.getElementById('clinical-services-modal')?.style.display === 'flex') {
+                renderClinicalServicesModal();
+            }
+            renderStatChatFloorNotification();
         };
 
         function getLabFloorSafeBounds(w = 72, h = 72) {
@@ -2105,6 +2122,7 @@
             }
             updateQCDataOnDayAdvance();
             collectCompetencyNotifications();
+            checkPeriodicStatChatMessages();
             updateUI();
             if (activeInstrumentDetailId && document.getElementById('instrument-detail-modal').style.display === 'flex') openInstrumentDetail(activeInstrumentDetailId);
             if (document.getElementById('clinical-services-modal')?.style.display === 'flex') renderClinicalServicesModal();
@@ -2152,6 +2170,8 @@
             if (complianceModal.style.display === 'flex') renderComplianceModal();
             updateCertificateFrame();
             updatePersonnelAlertBadge();
+            updateStatChatBadge();
+            renderStatChatFloorNotification();
             scheduleGameSave();
         }
 
@@ -2306,10 +2326,21 @@
             `;
         }
 
-        /* --- CLINICAL SERVICES, HEMATOLOGY CONSULTATIONS & SEND-OUTS MODALS --- */
-        let activeClinicalServicesTab = 'directory';
+        /* --- STATCHAT (LIS CLINICAL, PERSONNEL & VENDOR MESSAGING) & LAB OPERATIONS --- */
+        let activeClinicalServicesTab = 'statchat';
         let activeConsultSession = null;
         let completedClinicalConsults = [];
+
+        function createDefaultStatChatState() {
+            return {
+                threads: {},
+                activeThreadId: 'clinician_hematology',
+                completedCaseIds: [],
+                lastIncomingDay: 0,
+                floorNotifThreadId: null
+            };
+        }
+        let statChatState = createDefaultStatChatState();
 
         function getHematologistPortraitSvg() {
             return `<svg viewBox="0 0 64 64" class="pixel-avatar-svg" role="img" aria-label="Dr. Elena Vance, MD - Hematologist" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
@@ -2344,295 +2375,680 @@
             </svg>`;
         }
 
+        function getVendorPortraitSvg() {
+            return `<svg viewBox="0 0 64 64" class="pixel-avatar-svg" role="img" aria-label="Alex Rivera - Diagnostics Vendor" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+                <rect x="0" y="0" width="64" height="64" rx="8" fill="#0f172a"/>
+                <rect x="0" y="0" width="64" height="20" fill="#1e3a5f" opacity="0.5"/>
+                <rect x="20" y="10" width="24" height="8" fill="#1f2937"/>
+                <rect x="18" y="15" width="28" height="6" fill="#1f2937"/>
+                <rect x="20" y="18" width="24" height="15" fill="#e0ac82"/>
+                <rect x="25" y="24" width="3" height="3" fill="#0f172a"/>
+                <rect x="36" y="24" width="3" height="3" fill="#0f172a"/>
+                <rect x="28" y="29" width="8" height="2" fill="#8b4d3b"/>
+                <rect x="28" y="33" width="8" height="5" fill="#cf966b"/>
+                <rect x="14" y="38" width="36" height="26" fill="#1e293b"/>
+                <rect x="26" y="38" width="12" height="26" fill="#e2e8f0"/>
+                <rect x="30" y="40" width="4" height="20" fill="#0ea5e9"/>
+                <rect x="41" y="46" width="8" height="9" rx="1" fill="#38bdf8"/>
+                <rect x="43" y="48" width="4" height="2" fill="#0f172a"/>
+            </svg>`;
+        }
+
         const HEMATOLOGY_CONSULT_CASES = [
             {
                 id: 'heme_plt_clumping',
                 title: 'Critical Low Platelets Without Bleeding',
-                summary: 'Outpatient platelet count of 14 × 10³/µL with no bruising or petechiae.',
                 steps: [
                     {
-                        speaker: 'Dr. Elena Vance, MD',
-                        text: 'Hi Director — thanks for picking up. My outpatient clinic patient just resulted with a critical platelet count of 14 × 10³/µL on your hematology analyzer, yet she has zero petechiae, ecchymoses, or mucosal bleeding. Should I send her to the ED for an urgent platelet transfusion?',
+                        text: 'Hi Director — my outpatient clinic patient just resulted with a critical platelet count of 14 × 10³/µL on your hematology analyzer, yet she has zero bruising or petechiae. Should I send her to the ED for an urgent platelet transfusion?',
                         choices: [
-                            {
-                                text: 'Hold off on transfusion — let’s inspect the peripheral smear immediately to rule out EDTA-induced platelet clumping (pseudothrombocytopenia).',
-                                best: true,
-                                reply: 'Exactly what I was hoping you’d say! Your bench tech just pulled the slide and confirmed prominent platelet clumps along the feathered edge — classic EDTA pseudothrombocytopenia.'
-                            },
-                            {
-                                text: 'Yes, 14 × 10³/µL is a critical platelet value — admit her and transfuse immediately.',
-                                best: false,
-                                reply: 'Wait — she has zero bleeding symptoms, and transfusing platelets carries real risks (TRALI, allergic reactions, alloimmunization). Shouldn’t we review the peripheral smear first to rule out pseudothrombocytopenia?'
-                            },
-                            {
-                                text: 'Just re-run the exact same lavender-top EDTA tube on the analyzer to double-check.',
-                                best: false,
-                                reply: 'Good instinct to verify, but re-running the same EDTA tube will usually give the same falsely low count because EDTA-dependent antibodies keep the platelets clumped. Pulling a peripheral smear is the key first step!'
-                            }
+                            { text: 'Hold off on transfusion — let’s inspect the peripheral smear immediately to rule out EDTA-induced platelet clumping (pseudothrombocytopenia).', best: true, reply: 'Exactly what I hoped to hear! Your bench tech pulled the smear and confirmed prominent platelet clumps along the feathered edge — classic EDTA pseudothrombocytopenia.' },
+                            { text: 'Yes, 14 × 10³/µL is a critical platelet value — admit her and transfuse platelets immediately.', best: false, reply: 'Hold on — she has zero bleeding symptoms, and platelet transfusions carry real risks (TRALI, reactions, alloimmunization). Shouldn’t we check the peripheral smear for pseudothrombocytopenia first?' },
+                            { text: 'Re-run the exact same lavender-top EDTA tube on the analyzer to confirm the count.', best: false, reply: 'Re-running the same EDTA tube usually gives the same falsely low count because EDTA-dependent antibodies keep platelets clumped. Pulling a peripheral smear first is the right move!' },
+                            { text: 'Cancel the CBC altogether and tell the patient to repeat it next month.', best: false, reply: 'We can’t ignore a critical platelet flag without verifying whether it’s true thrombocytopenia or an in-vitro artifact — a quick smear review settles this today!' }
                         ]
                     },
                     {
-                        speaker: 'Dr. Elena Vance, MD',
                         text: 'Now that we confirmed EDTA platelet clumping on the smear, what tube should my clinic redraw so your lab can report an accurate platelet count?',
                         choices: [
-                            {
-                                text: 'Redraw in a light-blue-top sodium citrate tube and multiply the analyzer platelet count by 1.1 to correct for the liquid anticoagulant dilution.',
-                                best: true,
-                                reply: 'Perfect — we redrew in sodium citrate and the corrected platelet count came back 238 × 10³/µL! You just saved this patient an unnecessary ED visit and platelet transfusion. Appreciate the great lab consult!'
-                            },
-                            {
-                                text: 'Redraw in a gold-top serum separator (SST) tube so there’s no EDTA.',
-                                best: false,
-                                reply: 'Careful — blood in an SST clots, which consumes all the platelets into the fibrin clot! We need an alternative anticoagulant like sodium citrate (light-blue top, applying the 1.1× dilution factor).'
-                            },
-                            {
-                                text: 'Redraw in EDTA again, but chill the tube on ice during transport.',
-                                best: false,
-                                reply: 'Chilling actually worsens EDTA-dependent platelet clumping (many anti-GPIIb/IIIa autoantibodies bind stronger at lower temperatures). Switching to a sodium citrate tube (×1.1 correction) solves it cleanly.'
-                            }
+                            { text: 'Redraw in a light-blue-top sodium citrate tube and multiply the platelet count by 1.1 to correct for anticoagulant dilution.', best: true, reply: 'Perfect — the sodium citrate redraw came back at 238 × 10³/µL (corrected)! You just saved this patient an unnecessary ED visit and transfusion. Thanks for the fast consult!' },
+                            { text: 'Redraw in a gold-top serum separator (SST) tube so there is no EDTA present.', best: false, reply: 'Careful — blood in an SST clots, which consumes all the platelets into the fibrin clot! Try an alternative liquid anticoagulant instead.' },
+                            { text: 'Redraw in EDTA again, but chill the specimen on ice during transport.', best: false, reply: 'Chilling actually worsens EDTA-dependent platelet clumping! Switching to sodium citrate (light-blue top with a 1.1× dilution correction) solves it cleanly.' },
+                            { text: 'Draw a gray-top sodium fluoride/potassium oxalate tube.', best: false, reply: 'Gray-top tubes are for glucose/lactate preservation, not CBC platelet counts. A light-blue sodium citrate tube (applying the 1.1× correction factor) is the standard fix.' }
                         ]
                     }
                 ],
-                takeaway: 'Always confirm unexpected critical thrombocytopenia with a peripheral smear before transfusion; redraw EDTA pseudothrombocytopenia in sodium citrate (×1.1 dilution factor).'
+                takeaway: 'Always verify unexpected critical thrombocytopenia on a peripheral smear before transfusing; redraw EDTA pseudothrombocytopenia in sodium citrate (×1.1 dilution correction).'
             },
             {
                 id: 'heme_cold_agglutinin',
                 title: 'Rule of 3 Mismatch & MCHC 49 g/dL',
-                summary: 'Inpatient CBC with Hgb 11.8, Hct 24%, MCV 118 fL, and MCHC 49 g/dL.',
                 steps: [
                     {
-                        speaker: 'Dr. Elena Vance, MD',
-                        text: 'Director, I have a puzzling inpatient CBC on my consult service: Hemoglobin is 11.8 g/dL, Hematocrit is 24%, MCV is 118 fL, and MCHC is 49 g/dL. Those numbers seem physiologically impossible — what is causing this?',
+                        text: 'Director, I’m reviewing an inpatient CBC: Hemoglobin 11.8 g/dL, Hematocrit 24%, MCV 118 fL, and MCHC 49 g/dL. Those numbers seem physiologically impossible — what’s happening?',
                         choices: [
-                            {
-                                text: 'That violates the Rule of 3 (Hgb × 3 ≈ Hct) with a markedly elevated MCHC (>38 g/dL) — classic cold agglutinin clumping RBCs in the sample.',
-                                best: true,
-                                reply: 'Spot on! Cold autoantibodies cause RBC doublets and triplets to be counted as a single giant cell — falsely lowering RBC count and Hct while spiking MCV and MCHC.'
-                            },
-                            {
-                                text: 'It’s typical for hereditary spherocytosis.',
-                                best: false,
-                                reply: 'Hereditary spherocytosis can bump MCHC slightly (around 36–38 g/dL), but an MCHC of 49 g/dL paired with an MCV of 118 fL is almost always an analytic artifact from a cold agglutinin!'
-                            },
-                            {
-                                text: 'It’s an expected pattern in acute gastrointestinal hemorrhage.',
-                                best: false,
-                                reply: 'Acute blood loss stays normocytic and normochromic with a normal MCHC — an MCHC of 49 g/dL is physically impossible in vivo and points straight to cold agglutination.'
-                            }
+                            { text: 'That violates the Rule of 3 (Hgb × 3 ≈ Hct) with an impossibly high MCHC (>38 g/dL) — classic cold agglutinin clumping RBCs in the tube.', best: true, reply: 'Spot on! Cold autoantibodies cause RBC doublets and triplets to be counted as giant single cells — falsely dropping RBC/Hct while spiking MCV and MCHC.' },
+                            { text: 'It’s the classic automated pattern for hereditary spherocytosis.', best: false, reply: 'Hereditary spherocytosis nudges MCHC slightly (~36–38 g/dL), but an MCHC of 49 g/dL with an MCV of 118 fL is an analytic artifact from RBC clumping!' },
+                            { text: 'It’s an expected early finding in acute gastrointestinal bleeding.', best: false, reply: 'Acute hemorrhage stays normocytic/normochromic with a normal MCHC — an MCHC of 49 g/dL cannot occur physiologically in vivo.' },
+                            { text: 'It indicates severe iron deficiency anemia.', best: false, reply: 'Iron deficiency lowers MCV and MCHC (microcytic, hypochromic) — the exact opposite of MCV 118 and MCHC 49!' }
                         ]
                     },
                     {
-                        speaker: 'Dr. Elena Vance, MD',
                         text: 'Agreed! How should your hematology bench handle this specimen before releasing the final verified CBC?',
                         choices: [
-                            {
-                                text: 'Pre-warm the specimen in a 37 °C water bath for 15–30 minutes and immediately re-run to disperse the RBC agglutinates.',
-                                best: true,
-                                reply: 'Awesome — after 37 °C pre-warming, the RBCs dispersed, MCV dropped to 89 fL, Hct rose to 35.1%, and MCHC normalized to 33.6 g/dL. Thanks for catching that before it hit the chart!'
-                            },
-                            {
-                                text: 'Dilute the sample 1:10 with cold saline and re-run.',
-                                best: false,
-                                reply: 'Cold saline will actually make cold agglutinins clump even tighter! Pre-warming the tube at 37 °C (or doing a warm saline replacement if severe) disperses the clumps.'
-                            },
-                            {
-                                text: 'Cancel the Hemoglobin and release only the MCHC and MCV.',
-                                best: false,
-                                reply: 'Actually, Hemoglobin is the ONE parameter still accurate in cold agglutination because RBCs are lysed before measuring Hgb! Pre-warming at 37 °C fixes RBC, Hct, MCV, and MCHC.'
-                            }
+                            { text: 'Pre-warm the specimen in a 37 °C water bath for 15–30 minutes and immediately re-run to disperse the RBC agglutinates.', best: true, reply: 'Awesome — after 37 °C warming, the RBCs dispersed cleanly: MCV 89 fL, Hct 35.1%, and MCHC 33.6 g/dL. Appreciate you catching that before it hit the chart!' },
+                            { text: 'Dilute the sample 1:10 with cold saline and re-run.', best: false, reply: 'Cold saline will make cold agglutinins clump even tighter! Warm the specimen at 37 °C instead.' },
+                            { text: 'Cancel the Hemoglobin and release only the MCHC and MCV.', best: false, reply: 'Hemoglobin is actually the ONE parameter still accurate here because RBCs are lysed before measuring Hgb — warming at 37 °C corrects RBC, Hct, MCV, and MCHC.' },
+                            { text: 'Centrifuge the specimen and run the plasma layer on the hematology analyzer.', best: false, reply: 'Plasma has no RBCs to count! Pre-warming the whole-blood tube at 37 °C for 15–30 minutes disperses the cold agglutinates.' }
                         ]
                     }
                 ],
-                takeaway: 'An MCHC > 38 g/dL with a broken Rule of 3 flags cold agglutination (or severe lipemia/hemolysis). Pre-warm at 37 °C for 15–30 min and re-run immediately.'
+                takeaway: 'An MCHC > 38 g/dL with a broken Rule of 3 flags cold agglutination (or lipemia/hemolysis). Pre-warm at 37 °C for 15–30 min and re-run immediately.'
             },
             {
                 id: 'heme_manual_diffs',
-                title: 'Bringing Manual Differentials In-House',
-                summary: 'Clinic turnaround delays from reference lab send-outs and blast reporting.',
+                title: 'Manual Differentials & Circulating Blasts',
                 steps: [
                     {
-                        speaker: 'Dr. Elena Vance, MD',
-                        text: 'Hi Director — my oncology clinic is seeing delayed turnaround times whenever abnormal CBCs reflex to a reference lab for manual differential review. What does CLIA require for your lab to perform microscopic manual differentials in-house?',
+                        text: 'Hi Director — my oncology clinic is seeing delays when abnormal CBCs reflex to a reference lab for manual differential review. What does CLIA require for your lab to bring manual differentials in-house?',
                         choices: [
-                            {
-                                text: 'Manual microscopic differentials are CLIA High-Complexity testing — we need a High-Complexity CLIA certificate and qualified MLS testing personnel.',
-                                best: true,
-                                reply: 'That explains why it takes planning! Having a High-Complexity certificate and qualified MLS staff lets us cut send-outs down to 1–2% and get smears back the same shift.'
-                            },
-                            {
-                                text: 'Our MLAs can read manual differentials under a Certificate of Waiver starting tomorrow.',
-                                best: false,
-                                reply: 'Careful — manual peripheral smear differentials are strictly High-Complexity testing under CLIA, never waived, and MLAs are only permitted to perform CLIA-waived tests.'
-                            },
-                            {
-                                text: 'We can turn off smear reviews and autoverify all abnormal differential flags straight into the EHR.',
-                                best: false,
-                                reply: 'Definitely not safe — autoverifying unresolved blast or immature-cell flags risks missing acute leukemia or microangiopathic hemolytic anemia!'
-                            }
+                            { text: 'Microscopic manual differentials are CLIA High-Complexity testing — we need a High-Complexity CLIA certificate and qualified MLS testing personnel.', best: true, reply: 'That makes total sense! Once you hold a High-Complexity certificate with MLS staffing, cutting send-outs to 1–2% will hugely speed up oncology care.' },
+                            { text: 'Our MLAs can start reading manual diffs under our Certificate of Waiver tomorrow.', best: false, reply: 'Manual peripheral smear differentials are strictly High Complexity under CLIA — never waived — and MLAs are limited to waived testing.' },
+                            { text: 'Turn off smear review rules and autoverify all abnormal differential flags straight into the EHR.', best: false, reply: 'Definitely unsafe — autoverifying unresolved blast or immature-cell flags risks missing acute leukemia or schistocytes!' },
+                            { text: 'Upgrade to Moderate Complexity only, since manual microscopy is Moderate Complexity.', best: false, reply: 'Actually, manual microscopic peripheral blood differentials are classified as High Complexity under CLIA!' }
                         ]
                     },
                     {
-                        speaker: 'Dr. Elena Vance, MD',
-                        text: 'Once manual diffs are running in-house, what is your lab’s protocol if a technologist spots circulating blasts on a newly diagnosed patient’s peripheral smear?',
+                        text: 'Once manual diffs run in-house, what is your lab’s protocol if a technologist spots circulating blasts on a newly diagnosed patient’s peripheral smear?',
                         choices: [
-                            {
-                                text: 'Prompt pathologist smear review and urgent clinician phone call with documented read-back of patient identity and critical finding.',
-                                best: true,
-                                reply: 'Exactly the gold standard we rely on. Documented critical-value read-back and fast pathologist correlation let my team start the leukemia workup immediately. Great working with you!'
-                            },
-                            {
-                                text: 'Release it quietly to the EHR inbox for routine review next week.',
-                                best: false,
-                                reply: 'New circulating blasts (possible acute leukemia / APL) are an urgent clinical finding that requires prompt pathologist confirmation and direct clinician communication with read-back!'
-                            },
-                            {
-                                text: 'Hold the report until the next Proficiency Testing event confirms the bench is passing.',
-                                best: false,
-                                reply: 'PT is an ongoing quality check — urgent patient findings shouldn’t wait months! Direct pathologist review and critical-value call with read-back is the right pathway.'
-                            }
+                            { text: 'Prompt pathologist smear review and urgent clinician phone call with documented read-back of patient ID and critical finding.', best: true, reply: 'Exactly the gold standard we rely on — documented critical-value read-back and rapid pathologist correlation let us launch the leukemia workup immediately. Thank you!' },
+                            { text: 'Release it quietly to the EHR inbox for routine review next week.', best: false, reply: 'New circulating blasts (possible acute leukemia / APL) are an urgent finding requiring prompt pathologist confirmation and direct clinician communication with read-back!' },
+                            { text: 'Hold the report until the next Proficiency Testing event confirms the bench passes.', best: false, reply: 'PT is an ongoing quality program — urgent patient results must never wait months for a PT cycle!' },
+                            { text: 'Have the phlebotomist text the patient directly with the blast percentage.', best: false, reply: 'Critical hematology findings must be confirmed by pathology and communicated directly to the responsible clinician with documented read-back.' }
                         ]
                     }
                 ],
-                takeaway: 'Microscopic manual differentials are CLIA High-Complexity testing requiring qualified staffing, and new critical smear findings (like blasts) require prompt pathology review plus documented clinician read-back.'
+                takeaway: 'Microscopic manual differentials are CLIA High Complexity, and newly identified circulating blasts require prompt pathology review plus urgent clinician call with documented read-back.'
             },
             {
                 id: 'heme_new_analyzer',
                 title: 'New Hematology Analyzer Go-Live',
-                summary: 'Verification prerequisites and communicating reference range shifts to clinicians.',
                 steps: [
                     {
-                        speaker: 'Dr. Elena Vance, MD',
-                        text: 'I heard you’re planning to upgrade to a higher-throughput hematology analyzer! Can we start routing my inpatient leukemia service CBCs to it the same afternoon the vendor installs it?',
+                        text: 'I heard your lab is preparing to bring a new automated hematology analyzer online! Can we route my inpatient leukemia CBCs to it the same afternoon the vendor installs it?',
                         choices: [
-                            {
-                                text: 'Not yet — CLIA requires completing 4-part method verification (Accuracy, Precision, AMR, Reference Intervals), SOP sign-off, QC/PT setup, and LIS mapping first.',
-                                best: true,
-                                reply: 'I appreciate your rigor! Completing all four CLIA verification studies plus LIS mapping ensures my patients’ counts, flags, and critical alerts transmit reliably from day one.'
-                            },
-                            {
-                                text: 'Yes — since it’s FDA-cleared, we can go live immediately after a single passing QC run.',
-                                best: false,
-                                reply: 'Even for unmodified FDA-cleared non-waived analyzers, CLIA (§493.1253) requires verifying Accuracy, Precision, Reportable Range (AMR), and Reference Intervals before testing patients.'
-                            },
-                            {
-                                text: 'No — we must perform a full 6-parameter LDT validation including analytical sensitivity and specificity.',
-                                best: false,
-                                reply: 'Close, though full 6-parameter validation (adding LoD and analytical specificity) applies to modified tests or LDTs. Unmodified FDA-cleared instruments require 4-part verification.'
-                            }
+                            { text: 'Not yet — CLIA requires completing 4-part method verification (Accuracy, Precision, AMR, Reference Intervals), SOP sign-off, QC/PT setup, and LIS mapping first.', best: true, reply: 'I appreciate your thoroughness! Completing all four CLIA verification studies plus LIS mapping ensures my patients’ counts, flags, and critical alerts transmit reliably from day one.' },
+                            { text: 'Yes — since it’s FDA-cleared, we can test patients immediately after one control passes.', best: false, reply: 'Even for unmodified FDA-cleared non-waived instruments, CLIA (§493.1253) requires verifying Accuracy, Precision, Reportable Range (AMR), and Reference Intervals first.' },
+                            { text: 'No — we must perform a full 6-parameter LDT validation including analytical sensitivity and specificity.', best: false, reply: 'Full 6-parameter validation (adding LoD and analytical specificity) applies to modified assays or LDTs — unmodified FDA-cleared instruments require 4-part verification.' },
+                            { text: 'Yes — as long as we notify the vendor, CLIA waives pre-launch verification.', best: false, reply: 'CLIA never waives method verification for non-waived moderate- or high-complexity analyzers!' }
                         ]
                     },
                     {
-                        speaker: 'Dr. Elena Vance, MD',
-                        text: 'If your method comparison shows a small shift in the adult platelet reference interval on the new platform, how should we roll out that change to the hospital?',
+                        text: 'If your method comparison shows a small shift in the adult platelet reference interval on the new platform, how should we roll that out to clinical teams?',
                         choices: [
-                            {
-                                text: 'Distribute a clinical go-live memo explaining the method comparison bias and updated reference ranges, and verify the new ranges transmit accurately in the EHR/LIS.',
-                                best: true,
-                                reply: 'Proactive clinical communication plus verified LIS reference ranges prevents confusion when trending chemotherapy patients longitudinally. Looking forward to the go-live!'
-                            },
-                            {
-                                text: 'Make the switch silently so clinicians aren’t bothered by extra emails.',
-                                best: false,
-                                reply: 'Unannounced shifts in methodology or reference intervals can lead clinicians to misinterpret longitudinal trends in oncology patients. Always notify clinical services ahead of go-live!'
-                            },
-                            {
-                                text: 'Leave the old analyzer’s reference ranges hardcoded in the EHR indefinitely.',
-                                best: false,
-                                reply: 'EHR reference ranges must match the verified active instrument — keeping outdated ranges violates CAP/CLIA reporting accuracy standards.'
-                            }
+                            { text: 'Send a pre-go-live clinical memo summarizing method comparison bias and updated reference ranges, and verify the new ranges transmit accurately in the EHR/LIS.', best: true, reply: 'Proactive clinical communication plus verified LIS reference ranges prevents confusion when trending chemotherapy patients longitudinally. Looking forward to go-live!' },
+                            { text: 'Switch silently so clinicians aren’t bothered by extra announcements.', best: false, reply: 'Unannounced shifts in methodology or reference ranges can lead clinicians to misinterpret longitudinal oncology trends. Always communicate changes ahead of go-live!' },
+                            { text: 'Keep the old analyzer’s reference ranges hardcoded in the EHR permanently.', best: false, reply: 'EHR reference ranges must reflect the verified active instrument — keeping outdated ranges violates CAP/CLIA reporting standards.' },
+                            { text: 'Delete reference ranges from the EHR report altogether.', best: false, reply: 'CLIA requires patient reports to display appropriate reference intervals alongside quantitative results!' }
                         ]
                     }
                 ],
-                takeaway: 'Unmodified FDA-cleared non-waived instruments require 4-part CLIA verification, LIS verification, SOP sign-off, and proactive clinical communication when reference ranges change.'
+                takeaway: 'Unmodified FDA-cleared non-waived instruments require 4-part CLIA verification, LIS verification, SOP sign-off, and proactive clinical communication for any reference-range shifts.'
             }
         ];
 
-        function openClinicalServicesModal() {
+        const STAFF_STATCHAT_SCENARIOS = {
+            mla: [
+                {
+                    id: 'mla_unlabeled_tube',
+                    title: 'Unlabeled Clinic Specimen',
+                    steps: [
+                        {
+                            text: 'Hi Director — a urine specimen cup just arrived from the clinic with a requisition form attached, but the cup itself has NO patient name or second identifier on it. What should I do?',
+                            choices: [
+                                { text: 'Reject the unlabeled specimen, document the rejection in the LIS, and ask the clinic to collect a properly labeled specimen with two patient identifiers.', best: true, reply: 'Got it! I’ve rejected the unlabeled cup, logged the pre-analytic rejection, and notified the clinic for a properly labeled recollection.' },
+                                { text: 'Write the patient’s name from the requisition onto the cup yourself and run the pregnancy test.', best: false, reply: 'Wait — I was trained never to guess or relabel an unlabeled routine specimen myself because of misidentification risk! Shouldn’t we reject it and request a recollection?' },
+                                { text: 'Run the test now and ask the clinic nurse to verify the name by phone later.', best: false, reply: 'Testing an unlabeled specimen risks reporting results on the wrong patient! Routine unlabeled specimens should be rejected.' },
+                                { text: 'Leave it on the counter until tomorrow’s shift decides.', best: false, reply: 'That would delay patient care and degrade the specimen — we should reject it promptly and notify the clinic right away.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Never test or relabel a routine unlabeled specimen; reject it, document the error, and request a properly labeled recollection with two patient identifiers.'
+                },
+                {
+                    id: 'mla_invalid_hcg',
+                    title: 'Missing Control Line on Urine hCG',
+                    steps: [
+                        {
+                            text: 'Quick question on the Waived Urine Pregnancy Test Bench: a patient cassette shows a faint pink line in the Test (T) area, but NO Control (C) line appeared after 3 minutes. Can I report it as Positive?',
+                            choices: [
+                                { text: 'No — without an internal procedural Control (C) line, the test is INVALID. Do not report it; repeat with a fresh cassette and check kit expiration and storage.', best: true, reply: 'Thank you! I voided that invalid cassette, checked the lot expiration, and repeated on a fresh cassette — the Control (C) line developed cleanly.' },
+                                { text: 'Yes — any visible Test (T) line means the patient is pregnant regardless of the Control line.', best: false, reply: 'Per the CLIA-waived manufacturer IFU, if the internal Control (C) line fails to appear, the entire cassette is invalid and cannot be reported!' },
+                                { text: 'Report it as Negative since the Control line didn’t show up.', best: false, reply: 'An invalid cassette cannot be reported as Negative OR Positive — we have to discard it and repeat with a fresh cassette per IFU.' },
+                                { text: 'Wait 45 minutes to see if a Control line slowly appears later.', best: false, reply: 'Reading past the IFU read window causes false evaporation lines! We must repeat on a fresh cassette within the exact IFU timing.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'For CLIA-waived lateral flow cassettes, a missing Control (C) line invalidates the result — follow manufacturer IFU strictly and repeat on a fresh cassette.'
+                },
+                {
+                    id: 'mla_manual_diff_request',
+                    title: 'Scope of Practice: Manual Smear Request',
+                    steps: [
+                        {
+                            text: 'Director, a clinic provider just walked into the lab asking me to make a quick blood smear and tell them whether there are blasts on an abnormal POC CBC. Should I look under the microscope for them?',
+                            choices: [
+                                { text: 'Politely decline — manual peripheral smear review is CLIA High-Complexity testing outside MLA scope. Route the specimen to a qualified MLS or reference lab.', best: true, reply: 'Will do! I politely explained our CLIA scope limits and routed the specimen properly so a qualified MLS / pathologist handles the review.' },
+                                { text: 'Sure — take a quick look and give them an informal verbal impression.', best: false, reply: 'Even an informal verbal impression of a peripheral smear is unauthorized High-Complexity testing for an MLA and a major CLIA/CAP violation!' },
+                                { text: 'Tell them our waived POC analyzer already rules out acute leukemia.', best: false, reply: 'A waived benchtop POC hematology analyzer cannot rule out blasts or leukemia — abnormal flags must be routed for proper differential review.' },
+                                { text: 'Release the abnormal flag without any follow-up.', best: false, reply: 'Abnormal flags on a waived POC analyzer need appropriate referral or qualified follow-up, not silence.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Under CLIA, MLAs are limited to waived testing and specimen support — never perform or verbally report moderate- or high-complexity interpretations.'
+                },
+                {
+                    id: 'mla_clotted_edta',
+                    title: 'Clotted Lavender-Top CBC Tube',
+                    steps: [
+                        {
+                            text: 'I just checked a lavender-top EDTA tube for a starter CBC and noticed a visible fibrin clot clinging to the rim. Can I fish the clot out with a wooden stick and run the remaining blood?',
+                            choices: [
+                                { text: 'No — reject the clotted EDTA tube and request a redraw. Clotting traps platelets and cells, producing falsely low counts and risking analyzer probe clogs.', best: true, reply: 'Makes complete sense! I rejected the clotted specimen, documented it, and called for a properly mixed redraw.' },
+                                { text: 'Yes — remove the clot carefully and run the liquid blood left in the tube.', best: false, reply: 'Even after removing the visible clot, platelets and RBCs have already been consumed into it, so the CBC counts would be completely inaccurate — plus microclots can plug the probe!' },
+                                { text: 'Vortex the tube hard for 2 minutes to dissolve the clot.', best: false, reply: 'Vortexing won’t reverse fibrin clotting and will lyse the red cells! A clotted EDTA tube must be rejected and redrawn.' },
+                                { text: 'Run it anyway and add a note saying “slightly clotted.”', best: false, reply: 'A clotted CBC specimen produces unreliable platelet and cell counts and must never be reported for patient care.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Never run a clotted EDTA tube — clots falsely depress platelets/cell counts and clog analyzer aspiration probes. Reject and request a redraw.'
+                }
+            ],
+            mlt: [
+                {
+                    id: 'mlt_pt_referral',
+                    title: 'Outside Lab Calling About PT Results',
+                    steps: [
+                        {
+                            text: 'Director, a technologist from a sister clinic across town just called asking what Hemoglobin value we got on our CAP Proficiency Testing sample before the submission deadline. Can I share our result just to compare?',
+                            choices: [
+                                { text: 'Absolutely NOT — politely refuse and document the call. Sharing or referring PT samples/results between labs before the deadline is a severe CLIA violation risking certificate revocation.', best: true, reply: 'Good thing I checked with you! I firmly declined to discuss any PT values and logged the incident for our QA record.' },
+                                { text: 'Yes — it’s a sister clinic in the same town, so comparing PT results is good teamwork.', best: false, reply: 'Careful! Under CLIA (§493.801), ANY inter-laboratory communication or referral of Proficiency Testing samples or results before the deadline can trigger immediate sanctions and CLIA revocation!' },
+                                { text: 'Only share whether our value was high or low without giving the exact number.', best: false, reply: 'Even hinting at PT results with another lab before the submission deadline violates CLIA’s strict ban on PT communication!' },
+                                { text: 'Send them half our PT vial so they can double-check it on their instrument.', best: false, reply: 'Intentional PT referral is one of the fastest ways to lose a CLIA certificate and get banned from directing a lab for 2 years!' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'CLIA strictly prohibits inter-laboratory communication or referral of Proficiency Testing samples/results prior to the submission deadline — violations risk CLIA certificate revocation.'
+                },
+                {
+                    id: 'mlt_reagent_lot',
+                    title: 'New Hematology Reagent Lot Verification',
+                    steps: [
+                        {
+                            text: 'A brand-new lot number of hematology lyse and diluent reagents just arrived on the bench. Should I swap them onto our moderate-complexity analyzer and resume patient testing immediately?',
+                            choices: [
+                                { text: 'Perform lot-to-lot verification first (parallel testing of QC and/or patient specimens comparing old vs. new lot within acceptance criteria) before releasing patient results.', best: true, reply: 'On it! I ran parallel QC and patient comparisons between the old and new reagent lots — all parameters matched cleanly within tolerance and are documented.' },
+                                { text: 'Swap them straight in — FDA-cleared commercial reagent lots are guaranteed identical.', best: false, reply: 'Even FDA-cleared reagent lots can exhibit lot-to-lot shifts! CAP/CLIA require verifying new reagent lots prior to clinical use.' },
+                                { text: 'Run a full 20-day precision and reference-interval study from scratch.', best: false, reply: 'A full initial method verification isn’t needed for a new reagent lot of the same method — targeted lot-to-lot parallel verification with QC/patient samples is the standard requirement.' },
+                                { text: 'Mix half of the old bottle into the new bottle to average out any shift.', best: false, reply: 'Never pool different reagent lot numbers! That destroys lot traceability and can destabilize the reagent.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Always verify new reagent lots against the current lot (parallel QC/patient check) and document acceptability before reporting patient results; never pool different lots.'
+                },
+                {
+                    id: 'mlt_critical_readback',
+                    title: 'Critical Hemoglobin Read-Back Pushback',
+                    steps: [
+                        {
+                            text: 'I’m calling a critical Hemoglobin of 5.2 g/dL to the inpatient floor, and the unit clerk says “Just post it in the EHR, the doctor will see it later.” How should I handle this?',
+                            choices: [
+                                { text: 'Insist on speaking directly with an authorized licensed caregiver (RN/MD/NP/PA), obtain a full read-back of patient ID and value, and document who received it and when.', best: true, reply: 'Done! I escalated to the charge RN, got a verified read-back of both patient identifiers and the 5.2 g/dL Hemoglobin, and logged the timestamp in the LIS.' },
+                                { text: 'Post it in the EHR without calling further since the clerk acknowledged it.', best: false, reply: 'Posting passively to the EHR or leaving a critical value with a non-clinical clerk violates CAP/Joint Commission critical-value read-back safety standards!' },
+                                { text: 'Wait until morning rounds to call the physician directly.', best: false, reply: 'A Hemoglobin of 5.2 g/dL is an immediate life-threatening critical value — escalate right away to an authorized licensed provider or charge nurse.' },
+                                { text: 'Suppress the result until a repeat tube is drawn tomorrow.', best: false, reply: 'Never delay a verified critical value! Communicate immediately to an authorized licensed caregiver with documented read-back.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Critical values must be communicated promptly to an authorized licensed caregiver with documented read-back of patient identity, test, and result.'
+                },
+                {
+                    id: 'mlt_qc_level2_fail',
+                    title: 'Level 2 QC Failure (>3 SD)',
+                    steps: [
+                        {
+                            text: 'Morning QC just finished on our hematology analyzer: Level 1 (Normal) passed right on the mean, but Level 2 (Abnormal Low) failed at +3.4 SD. Can I release normal patient CBCs while we troubleshoot Level 2?',
+                            choices: [
+                                { text: 'No — hold ALL patient results on that analyte/channel until the Level 2 QC failure is investigated, resolved, and repeat QC passes within control limits.', best: true, reply: 'Understood — I’ve held all patient reporting, inspected the control vial and probe, resolved the outlier, and confirmed both QC levels are back in control!' },
+                                { text: 'Yes — release normal patients since Level 1 passed, and only hold abnormal patients.', best: false, reply: 'An out-of-control QC level indicates potential analytical failure across the run — CLIA (§493.1256) prohibits releasing patient results when required QC fails.' },
+                                { text: 'Repeat Level 2 five times until one run lands inside 2 SD, then release.', best: false, reply: '“Testing into compliance” by repeatedly rerunning without troubleshooting is a classic CAP/CLIA citation!' },
+                                { text: 'Turn off Level 2 QC for today and run only Level 1.', best: false, reply: 'Non-waived hematology analyzers require at least two levels of external QC each day of testing — you cannot skip a failing level!' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Never release patient results when required QC is out of control, and never repeatedly rerun QC without investigating the root cause.'
+                }
+            ],
+            mls: [
+                {
+                    id: 'mls_patient_lookback',
+                    title: 'Patient-Impact Lookback After QC Shift',
+                    steps: [
+                        {
+                            text: 'Director, we just uncovered a systematic calibration drift on our high-throughput hematology analyzer (2₂ₛ / 10ₓ) that likely started partway through yesterday’s evening shift. We fixed the calibration and QC now passes — are we finished?',
+                            choices: [
+                                { text: 'Not yet — perform a patient-impact lookback on all specimens reported since the last acceptable QC run, retest available specimens, and issue corrected reports if clinically significant.', best: true, reply: 'Great catch! I pulled every patient run since the last acceptable QC, retested archived tubes on the recalibrated channel, and flagged two discordant results for corrected reports.' },
+                                { text: 'Yes — once today’s post-calibration QC passes, previous shifts are automatically closed.', best: false, reply: 'Under CLIA/CAP, fixing the instrument is only half the job — you MUST evaluate whether patients reported since the last good QC were affected!' },
+                                { text: 'Delete yesterday’s patient results from the EHR silently without notifying clinicians.', best: false, reply: 'Never silently alter or delete released patient results! Any clinically significant error requires a documented corrected report and clinician notification.' },
+                                { text: 'Wait until the next CAP inspection to see if the inspector notices.', best: false, reply: 'Patient safety comes first — performing a timely lookback and issuing corrected reports when needed is required by CLIA and CAP.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Whenever systematic QC failure is discovered, always evaluate patient results reported back to the last acceptable QC run and issue corrected reports if clinically affected.'
+                },
+                {
+                    id: 'mls_ldt_modification',
+                    title: 'Provider Requesting Off-Label Assay Modification',
+                    steps: [
+                        {
+                            text: 'A clinical researcher asked if we can modify our FDA-cleared hematology analyzer to report a non-cleared body fluid type outside the manufacturer’s IFU. Does our usual 4-part verification cover this?',
+                            choices: [
+                                { text: 'No — modifying an FDA-cleared assay beyond its IFU makes it a High-Complexity Laboratory Developed Test (LDT) requiring full 6-parameter validation (adding Analytical Sensitivity/LoD and Analytical Specificity).', best: true, reply: 'Crystal clear! I let them know an off-label modification triggers full CLIA High-Complexity validation (Accuracy, Precision, AMR, Reference Intervals, Analytical Sensitivity, and Analytical Specificity) before clinical reporting.' },
+                                { text: 'Yes — standard 4-part verification covers any body fluid we want to run.', best: false, reply: '4-part verification applies ONLY to unmodified FDA-cleared assays used strictly per IFU! Off-label modifications require full 6-parameter CLIA validation.' },
+                                { text: 'No validation is needed as long as the requesting physician signs a waiver.', best: false, reply: 'A physician’s note never bypasses CLIA §493.1253(b)(2) analytical validation requirements!' },
+                                { text: 'We can report it under our Certificate of Waiver as a research test.', best: false, reply: 'If results are used for clinical patient care, they fall under CLIA High-Complexity validation rules — never Certificate of Waiver.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Unmodified FDA-cleared tests require 4-part verification; modifying an assay or using it off-label makes it a High-Complexity LDT requiring full 6-parameter validation (adding LoD & Analytical Specificity).'
+                },
+                {
+                    id: 'mls_apl_auer_rods',
+                    title: 'Stat Peripheral Smear: Suspected APL',
+                    steps: [
+                        {
+                            text: 'STAT message Director! While performing a manual differential on an ED patient with pancytopenia and bruising, I see abnormal hypergranular promyelocytes with multiple Auer rods (faggot cells). What’s our immediate priority?',
+                            choices: [
+                                { text: 'Immediate pathologist slide confirmation and STAT phone call to Hematology/ED with documented read-back — suspected APL is a life-threatening DIC emergency requiring urgent ATRA.', best: true, reply: 'Pathology confirmed immediately and Dr. Vance’s team was called with full read-back — they’re starting ATRA and DIC labs right now. Amazing teamwork!' },
+                                { text: 'Batch the smear for routine pathology sign-out tomorrow morning.', best: false, reply: 'Acute promyelocytic leukemia (APL) carries a high risk of fatal hemorrhagic DIC within hours — it must be confirmed and called STAT!' },
+                                { text: 'Send the slide to an outside reference lab for routine 5-day flow cytometry before telling the ED.', best: false, reply: 'Never delay notifying Hematology/ED for suspected APL while awaiting reference flow/FISH — clinicians start ATRA empirically based on urgent smear morphology!' },
+                                { text: 'Report “atypical lymphocytes” so we don’t alarm the clinical team prematurely.', best: false, reply: 'Misclassifying hypergranular promyelocytes with Auer rods could cost the patient’s life — escalate STAT for pathologist confirmation and immediate clinical call.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Suspected APL (hypergranular promyelocytes / faggot cells with Auer rods) is a hematologic emergency requiring immediate pathologist review and STAT clinician call with read-back.'
+                },
+                {
+                    id: 'mls_competency_cadence',
+                    title: 'CLIA 6-Element Competency Schedule',
+                    steps: [
+                        {
+                            text: 'Hi Director — I’m auditing our training binders before inspection. For a newly hired tech performing non-waived hematology testing, how often must all 6 CLIA competency elements be assessed?',
+                            choices: [
+                                { text: 'At 6 months, again at 12 months during their first year of testing, and annually thereafter — signed by the Director or a formally delegated supervisor.', best: true, reply: 'Perfect — our binder schedule is set to 6 months, 12 months, and annually thereafter across all 6 CLIA elements!' },
+                                { text: 'Once at hire and then every 2 years right before CAP reaccreditation.', best: false, reply: 'CLIA requires semi-annual (6-month and 12-month) 6-element competency assessments during the first year, then annually every year thereafter!' },
+                                { text: 'Only when a technologist fails a Proficiency Testing challenge.', best: false, reply: '6-element competency assessments are mandatory on a fixed CLIA schedule (6 months, 12 months, and annually) for every non-waived testing employee!' },
+                                { text: 'Monthly for every analyzer in the lab.', best: false, reply: 'Monthly review is for QC — competency assessments follow the 6-month, 12-month, and annual CLIA cadence.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'CLIA requires 6-element competency assessments for non-waived testing personnel at 6 months, 12 months, and annually thereafter.'
+                }
+            ]
+        };
+
+        const VENDOR_STATCHAT_SCENARIOS = [
+            {
+                id: 'vendor_reagent_rental',
+                title: 'Capital Purchase vs. Reagent Rental',
+                steps: [
+                    {
+                        text: 'Hi Director — Alex Rivera from Apex Diagnostics! As your hematology volume grows toward a Top-Tier autoloader analyzer, how are you thinking about Capital Purchase ($125k upfront) vs. our $0-upfront Reagent Rental plan?',
+                        choices: [
+                            { text: 'Reagent Rental preserves cash upfront ($0 capital) by rolling equipment & service into higher per-test reagent costs and a daily fee — great for cash flow when scaling early.', best: true, reply: 'Exactly right! Many growing labs start on Reagent Rental to avoid a $125k capital outlay, while high-volume labs with strong cash reserves save long-term via outright purchase.' },
+                            { text: 'Reagent Rental means reagents and service contracts are completely free forever.', best: false, reply: 'Haha, I wish! Reagent Rental eliminates the upfront purchase price, but builds equipment + service recovery into a higher per-test reagent rate and daily commitment.' },
+                            { text: 'Reagent Rental exempts the analyzer from CLIA method verification and PT.', best: false, reply: 'No matter how you finance an analyzer, CLIA verification, QC, PT, SOP, and LIS mapping requirements are 100% identical!' },
+                            { text: 'Capital purchase forbids you from buying reagents later.', best: false, reply: 'Both models buy reagents — capital purchase just gives you a lower per-test reagent cost in exchange for paying for the hardware upfront.' }
+                        ]
+                    }
+                ],
+                takeaway: 'Reagent Rental trades higher per-test reagent/daily fees for $0 upfront capital outlay, whereas Capital Purchase lowers ongoing per-test costs when cash is available.'
+            },
+            {
+                id: 'vendor_pm_docs',
+                title: 'Preventive Maintenance Documentation',
+                steps: [
+                    {
+                        text: 'Checking in from Apex Diagnostics! Our field engineer just finished servicing your hematology bench. How long should your laboratory retain preventive maintenance and QC records under CLIA/CAP?',
+                        choices: [
+                            { text: 'Retain instrument maintenance, function checks, and QC records for at least 2 years (or longer if required by state law or immunohematology/pathology rules).', best: true, reply: 'Spot on! Keeping at least 2 years of maintenance and QC logs ensures smooth sailing through your 2-year CAP reaccreditation cycle.' },
+                            { text: 'Discard maintenance logs at the end of each week once QC passes.', best: false, reply: 'Inspectors review up to 2 years of continuous maintenance and QC records — tossing them weekly would trigger a major deficiency!' },
+                            { text: 'Only keep records for 30 days.', best: false, reply: 'CLIA §493.1105 requires retaining general lab QC and instrument maintenance records for at least 2 years!' },
+                            { text: 'Vendor engineers keep the only copy so the lab doesn’t need any records.', best: false, reply: 'The laboratory itself must maintain accessible service and maintenance documentation on-site (or electronically) for inspection!' }
+                        ]
+                    }
+                ],
+                takeaway: 'Under CLIA (42 CFR §493.1105), retain general laboratory QC and instrument maintenance/function-check records for at least 2 years.'
+            }
+        ];
+
+        function getStatChatCaseById(caseId) {
+            return HEMATOLOGY_CONSULT_CASES.find(c => c.id === caseId)
+                || STAFF_STATCHAT_SCENARIOS.mla.find(c => c.id === caseId)
+                || STAFF_STATCHAT_SCENARIOS.mlt.find(c => c.id === caseId)
+                || STAFF_STATCHAT_SCENARIOS.mls.find(c => c.id === caseId)
+                || VENDOR_STATCHAT_SCENARIOS.find(c => c.id === caseId)
+                || null;
+        }
+
+        function getStatChatContacts() {
+            const contacts = [
+                {
+                    id: 'clinician_hematology',
+                    kind: 'clinician',
+                    name: 'Dr. Elena Vance, MD',
+                    subtitle: 'Hematology Service',
+                    badge: 'Clinician',
+                    avatarHtml: `<div class="personnel-role-sprite" aria-hidden="true">${getHematologistPortraitSvg()}</div>`,
+                    casePool: HEMATOLOGY_CONSULT_CASES
+                }
+            ];
+            personnel.forEach(member => {
+                const rolePool = STAFF_STATCHAT_SCENARIOS[member.roleId] || STAFF_STATCHAT_SCENARIOS.mlt;
+                contacts.push({
+                    id: member.id,
+                    kind: 'staff',
+                    roleId: member.roleId,
+                    member,
+                    name: getPersonnelDisplayName(member),
+                    subtitle: getPersonnelShortLabel(member),
+                    badge: 'Lab Staff',
+                    avatarHtml: getPersonnelAvatarHtml(member),
+                    casePool: rolePool
+                });
+            });
+            contacts.push({
+                id: 'vendor_diagnostics',
+                kind: 'vendor',
+                name: 'Alex Rivera',
+                subtitle: 'Apex Diagnostics Vendor',
+                badge: 'Vendor',
+                avatarHtml: `<div class="personnel-role-sprite" aria-hidden="true">${getVendorPortraitSvg()}</div>`,
+                casePool: VENDOR_STATCHAT_SCENARIOS
+            });
+            return contacts;
+        }
+
+        function ensureStatChatThread(contactId) {
+            statChatState.threads ||= {};
+            if (!statChatState.threads[contactId]) {
+                statChatState.threads[contactId] = {
+                    id: contactId,
+                    unread: false,
+                    activeCaseId: null,
+                    stepIndex: 0,
+                    awaitingRetry: false,
+                    messages: [],
+                    lastUpdatedDay: currentDay
+                };
+            }
+            return statChatState.threads[contactId];
+        }
+
+        function triggerStatChatIncoming(contactId, specificCaseId = null, { notifyFloor = true } = {}) {
+            const contact = getStatChatContacts().find(c => c.id === contactId);
+            if (!contact || !contact.casePool?.length) return false;
+            const thread = ensureStatChatThread(contactId);
+            const completedSet = new Set(statChatState.completedCaseIds || []);
+            let chosen = specificCaseId
+                ? contact.casePool.find(c => c.id === specificCaseId)
+                : contact.casePool.find(c => !completedSet.has(c.id));
+            if (!chosen) {
+                chosen = contact.casePool[Math.floor(Math.random() * contact.casePool.length)];
+            }
+            if (!chosen) return false;
+
+            thread.activeCaseId = chosen.id;
+            thread.stepIndex = 0;
+            thread.awaitingRetry = false;
+            thread.unread = true;
+            thread.lastUpdatedDay = currentDay;
+            thread.messages.push({
+                sender: 'them',
+                text: chosen.steps[0].text,
+                day: currentDay,
+                caseTitle: chosen.title
+            });
+            if (thread.messages.length > 32) {
+                thread.messages = thread.messages.slice(-32);
+            }
+            statChatState.lastIncomingDay = currentDay;
+
+            if (notifyFloor) {
+                const modalOpen = document.getElementById('clinical-services-modal')?.style.display === 'flex';
+                if (!modalOpen || statChatState.activeThreadId !== contactId || activeClinicalServicesTab !== 'statchat') {
+                    statChatState.floorNotifThreadId = contactId;
+                } else {
+                    thread.unread = false;
+                }
+            }
+            updateStatChatBadge();
+            renderStatChatFloorNotification();
+            scheduleGameSave();
+            return true;
+        }
+
+        function ensureInitialStatChatMessage() {
+            const hemeThread = statChatState.threads?.['clinician_hematology'];
+            if (!hemeThread || !hemeThread.messages?.length) {
+                triggerStatChatIncoming('clinician_hematology', 'heme_plt_clumping', { notifyFloor: true });
+            }
+        }
+
+        function checkPeriodicStatChatMessages() {
+            const contacts = getStatChatContacts();
+            const unreadCount = contacts.filter(c => statChatState.threads?.[c.id]?.unread).length;
+            if (unreadCount >= 3) return;
+            const daysSinceLast = currentDay - (statChatState.lastIncomingDay || 0);
+            if (daysSinceLast < 2) return;
+
+            // Prioritize hired staff & Hematology with realistic periodic cadence
+            const eligible = contacts.filter(c => {
+                if (c.kind === 'vendor' && ownedInstruments.length === 0) return false;
+                const t = statChatState.threads?.[c.id];
+                if (t?.activeCaseId) return false; // Already has an unanswered question open
+                return true;
+            });
+            if (!eligible.length) return;
+
+            const shouldSend = daysSinceLast >= 4 || Math.random() < 0.45;
+            if (!shouldSend) return;
+
+            const staffEligible = eligible.filter(c => c.kind === 'staff');
+            const pool = staffEligible.length && Math.random() < 0.65 ? staffEligible : eligible;
+            const chosenContact = pool[Math.floor(Math.random() * pool.length)];
+            if (chosenContact) {
+                triggerStatChatIncoming(chosenContact.id, null, { notifyFloor: true });
+            }
+        }
+
+        function getStatChatUnreadCount() {
+            const contacts = getStatChatContacts();
+            return contacts.reduce((sum, c) => sum + (statChatState.threads?.[c.id]?.unread ? 1 : 0), 0);
+        }
+
+        function updateStatChatBadge() {
+            const badge = document.getElementById('statchat-alert-badge');
+            if (!badge) return;
+            const count = getStatChatUnreadCount();
+            badge.hidden = count === 0;
+            badge.textContent = String(count);
+        }
+
+        function dismissStatChatFloorNotification(event) {
+            if (event) event.stopPropagation();
+            statChatState.floorNotifThreadId = null;
+            renderStatChatFloorNotification();
+        }
+
+        function renderStatChatFloorNotification() {
+            const box = document.getElementById('statchat-floor-notif');
+            if (!box) return;
+            const targetId = statChatState.floorNotifThreadId;
+            if (!targetId) {
+                box.hidden = true;
+                box.innerHTML = '';
+                return;
+            }
+            const contact = getStatChatContacts().find(c => c.id === targetId);
+            const thread = statChatState.threads?.[targetId];
+            if (!contact || !thread || !thread.messages?.length) {
+                box.hidden = true;
+                box.innerHTML = '';
+                return;
+            }
+            const lastMsg = [...thread.messages].reverse().find(m => m.sender === 'them') || thread.messages[thread.messages.length - 1];
+            const preview = (lastMsg?.text || '').length > 86 ? `${lastMsg.text.slice(0, 86)}…` : (lastMsg?.text || '');
+            box.hidden = false;
+            box.innerHTML = `
+                <div class="statchat-notif-card" role="button" tabindex="0" onclick="openStatChatThread('${contact.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStatChatThread('${contact.id}');}">
+                    <span class="statchat-notif-avatar">${contact.avatarHtml}</span>
+                    <div class="statchat-notif-body">
+                        <div class="statchat-notif-top">
+                            <span class="statchat-notif-kicker">StatChat · ${contact.badge}</span>
+                            <button type="button" class="statchat-notif-close" onclick="dismissStatChatFloorNotification(event)" aria-label="Dismiss notification">&times;</button>
+                        </div>
+                        <strong>${contact.name}</strong>
+                        <p>${preview}</p>
+                        <span class="statchat-notif-cta">Click to reply in StatChat ▸</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openStatChatThread(contactId) {
             if (activeInstrument) return;
-            activeClinicalServicesTab = 'directory';
-            activeConsultSession = null;
+            activeClinicalServicesTab = 'statchat';
+            statChatState.activeThreadId = contactId;
+            const thread = ensureStatChatThread(contactId);
+            thread.unread = false;
+            if (statChatState.floorNotifThreadId === contactId) {
+                statChatState.floorNotifThreadId = null;
+            }
             renderClinicalServicesModal();
             document.getElementById('clinical-services-modal').style.display = 'flex';
+            updateStatChatBadge();
+            renderStatChatFloorNotification();
+            const log = document.getElementById('statchat-messages-log');
+            if (log) log.scrollTop = log.scrollHeight;
+            scheduleGameSave();
+        }
+
+        function openClinicalServicesModal() {
+            if (activeInstrument) return;
+            activeClinicalServicesTab = 'statchat';
+            const contacts = getStatChatContacts();
+            const unreadContact = contacts.find(c => statChatState.threads?.[c.id]?.unread);
+            if (unreadContact) {
+                statChatState.activeThreadId = unreadContact.id;
+            } else if (!contacts.some(c => c.id === statChatState.activeThreadId)) {
+                statChatState.activeThreadId = 'clinician_hematology';
+            }
+            const activeThread = ensureStatChatThread(statChatState.activeThreadId);
+            activeThread.unread = false;
+            if (statChatState.floorNotifThreadId === statChatState.activeThreadId) {
+                statChatState.floorNotifThreadId = null;
+            }
+            renderClinicalServicesModal();
+            document.getElementById('clinical-services-modal').style.display = 'flex';
+            updateStatChatBadge();
+            renderStatChatFloorNotification();
+            const log = document.getElementById('statchat-messages-log');
+            if (log) log.scrollTop = log.scrollHeight;
         }
         function closeClinicalServicesModal() {
             document.getElementById('clinical-services-modal').style.display = 'none';
-            activeConsultSession = null;
         }
-        function switchClinicalServicesTab(tab) {
-            activeClinicalServicesTab = tab;
-            if (tab !== 'consult') activeConsultSession = null;
+        function toggleStatChatOperationsView() {
+            activeClinicalServicesTab = activeClinicalServicesTab === 'operations' ? 'statchat' : 'operations';
             renderClinicalServicesModal();
         }
-        function startHematologyConsult(caseId = null) {
-            let chosen = caseId
-                ? HEMATOLOGY_CONSULT_CASES.find(c => c.id === caseId)
-                : HEMATOLOGY_CONSULT_CASES.find(c => !completedClinicalConsults.includes(c.id)) || HEMATOLOGY_CONSULT_CASES[0];
-            if (!chosen) chosen = HEMATOLOGY_CONSULT_CASES[0];
-            activeClinicalServicesTab = 'consult';
-            activeConsultSession = {
-                serviceId: 'hematology',
-                caseId: chosen.id,
-                stepIndex: 0,
-                finished: false,
-                awaitingRetry: false,
-                messages: [
-                    {
-                        sender: 'clinician',
-                        name: 'Dr. Elena Vance, MD',
-                        text: chosen.steps[0].text
-                    }
-                ]
-            };
+        function selectStatChatFolder(contactId) {
+            statChatState.activeThreadId = contactId;
+            const thread = ensureStatChatThread(contactId);
+            thread.unread = false;
+            if (statChatState.floorNotifThreadId === contactId) {
+                statChatState.floorNotifThreadId = null;
+            }
             renderClinicalServicesModal();
+            updateStatChatBadge();
+            renderStatChatFloorNotification();
+            const log = document.getElementById('statchat-messages-log');
+            if (log) log.scrollTop = log.scrollHeight;
+            scheduleGameSave();
         }
-        function selectConsultChoice(choiceIndex) {
-            if (!activeConsultSession || activeConsultSession.finished) return;
-            const consultCase = HEMATOLOGY_CONSULT_CASES.find(c => c.id === activeConsultSession.caseId);
-            const step = consultCase?.steps[activeConsultSession.stepIndex];
+        function selectStatChatReply(contactId, choiceIndex) {
+            const thread = ensureStatChatThread(contactId);
+            const activeCase = getStatChatCaseById(thread.activeCaseId);
+            const step = activeCase?.steps[thread.stepIndex];
             const choice = step?.choices[choiceIndex];
-            if (!choice) return;
+            if (!activeCase || !choice) return;
 
-            activeConsultSession.messages.push({
-                sender: 'director',
-                name: 'Medical Director (You)',
+            thread.messages.push({
+                sender: 'me',
                 text: choice.text,
-                isBest: choice.best
+                day: currentDay
             });
-            activeConsultSession.messages.push({
-                sender: 'clinician',
-                name: 'Dr. Elena Vance, MD',
+            thread.messages.push({
+                sender: 'them',
                 text: choice.reply,
+                day: currentDay,
                 tone: choice.best ? 'positive' : 'nudge'
             });
+            thread.lastUpdatedDay = currentDay;
+            thread.unread = false;
 
             if (choice.best) {
-                activeConsultSession.awaitingRetry = false;
-                if (activeConsultSession.stepIndex + 1 < consultCase.steps.length) {
-                    activeConsultSession.stepIndex++;
-                    const nextStep = consultCase.steps[activeConsultSession.stepIndex];
-                    activeConsultSession.messages.push({
-                        sender: 'clinician',
-                        name: 'Dr. Elena Vance, MD',
-                        text: nextStep.text
+                thread.awaitingRetry = false;
+                if (thread.stepIndex + 1 < activeCase.steps.length) {
+                    thread.stepIndex++;
+                    thread.messages.push({
+                        sender: 'them',
+                        text: activeCase.steps[thread.stepIndex].text,
+                        day: currentDay
                     });
                 } else {
-                    activeConsultSession.finished = true;
-                    if (!completedClinicalConsults.includes(consultCase.id)) {
-                        completedClinicalConsults.push(consultCase.id);
-                        recordTurnEvent({
-                            category: 'event',
-                            severity: 'info',
-                            title: `Hematology Consult Completed: ${consultCase.title}`,
-                            detail: `Advised Dr. Elena Vance, MD on ${consultCase.title}.`
-                        });
-                        scheduleGameSave();
+                    thread.activeCaseId = null;
+                    thread.stepIndex = 0;
+                    thread.lastTakeaway = activeCase.takeaway;
+                    statChatState.completedCaseIds ||= [];
+                    if (!statChatState.completedCaseIds.includes(activeCase.id)) {
+                        statChatState.completedCaseIds.push(activeCase.id);
+                    }
+                    if (!completedClinicalConsults.includes(activeCase.id)) {
+                        completedClinicalConsults.push(activeCase.id);
                     }
                 }
             } else {
-                activeConsultSession.awaitingRetry = true;
+                thread.awaitingRetry = true;
+            }
+            if (thread.messages.length > 32) {
+                thread.messages = thread.messages.slice(-32);
             }
             renderClinicalServicesModal();
-            const log = document.getElementById('consult-chat-log');
+            updateStatChatBadge();
+            const log = document.getElementById('statchat-messages-log');
+            if (log) log.scrollTop = log.scrollHeight;
+            scheduleGameSave();
+        }
+        function requestNewStatChatMessage(contactId) {
+            triggerStatChatIncoming(contactId, null, { notifyFloor: false });
+            const thread = ensureStatChatThread(contactId);
+            thread.unread = false;
+            renderClinicalServicesModal();
+            updateStatChatBadge();
+            const log = document.getElementById('statchat-messages-log');
             if (log) log.scrollTop = log.scrollHeight;
         }
         function toggleManualDifferentials() {
@@ -2651,155 +3067,174 @@
         }
         function renderClinicalServicesModal() {
             const container = document.getElementById('clinical-services-content');
+            const toggleBtn = document.getElementById('statchat-ops-toggle-btn');
+            const titleEl = document.getElementById('clinical-services-title');
             if (!container) return;
-            const fin = calculateDailyFinancials();
-            const canEnableDiff = complianceState.complexity === 'high' && hasQualifiedHighComplexityStaff();
 
-            if (activeClinicalServicesTab === 'consult' && activeConsultSession) {
-                const consultCase = HEMATOLOGY_CONSULT_CASES.find(c => c.id === activeConsultSession.caseId) || HEMATOLOGY_CONSULT_CASES[0];
-                const currentStep = consultCase.steps[activeConsultSession.stepIndex];
-                const nextUnfinished = HEMATOLOGY_CONSULT_CASES.find(c => c.id !== consultCase.id && !completedClinicalConsults.includes(c.id))
-                    || HEMATOLOGY_CONSULT_CASES[(HEMATOLOGY_CONSULT_CASES.indexOf(consultCase) + 1) % HEMATOLOGY_CONSULT_CASES.length];
+            if (toggleBtn) {
+                toggleBtn.textContent = activeClinicalServicesTab === 'operations'
+                    ? '← Back to StatChat'
+                    : 'Lab Operations & Manual Diffs';
+            }
+            if (titleEl) {
+                titleEl.textContent = activeClinicalServicesTab === 'operations'
+                    ? 'Lab Operations & Manual Differentials'
+                    : 'StatChat';
+            }
 
-                const messagesHtml = activeConsultSession.messages.map(msg => {
-                    const isDirector = msg.sender === 'director';
-                    const avatarHtml = isDirector
-                        ? `<span class="consult-msg-avatar">${personnelRoleSprite('medical_director')}</span>`
-                        : `<span class="consult-msg-avatar">${getHematologistPortraitSvg()}</span>`;
+            if (activeClinicalServicesTab === 'operations') {
+                const fin = calculateDailyFinancials();
+                const canEnableDiff = complianceState.complexity === 'high' && hasQualifiedHighComplexityStaff();
+                container.innerHTML = `
+                    <div class="statchat-ops-scroll">
+                        <div class="scoreboard-summary">
+                            <div class="scoreboard-kpi"><span>Daily Test Volume</span><strong>${fin.totalVolume} / day</strong></div>
+                            <div class="scoreboard-kpi"><span>CBC Reimbursement</span><strong>$${fin.cbcRate.toFixed(2)}</strong></div>
+                            <div class="scoreboard-kpi"><span>Daily Gross Revenue</span><strong>+$${fin.grossRevenue.toFixed(2)}</strong></div>
+                            <div class="scoreboard-kpi"><span>Daily Net Margin</span><strong style="color:${fin.dailyNet >= 0 ? 'var(--positive-color)' : 'var(--negative-color)'}">${fin.dailyNet >= 0 ? '+' : '-'}$${Math.abs(fin.dailyNet).toFixed(2)}</strong></div>
+                        </div>
+                        ${!complianceState.certificate ? '<div class="instrument-readiness-warning">File CMS-116 in <strong>Compliance</strong> to obtain your CLIA certificate before patient testing can generate revenue.</div>' : ''}
+                        <div class="compliance-section">
+                            <h3>In-House Manual Differentials (High Complexity)</h3>
+                            <div class="compliance-status">
+                                <div>
+                                    <strong>${fin.manualDiffActive ? 'Active · Low Send-Out Loss (1–2%)' : 'Inactive · Abnormal Diffs Sent Out'}</strong>
+                                    <p class="devtools-note">${canEnableDiff ? 'Perform microscopic manual differentials in-house to slash abnormal send-out losses on non-waived analyzers.' : 'Requires High Complexity CLIA certificate and at least one MLS on staff.'}</p>
+                                </div>
+                                <button class="compliance-action" ${!canEnableDiff ? 'disabled' : ''} onclick="toggleManualDifferentials()">${complianceState.manualDiffEnabled ? 'Disable Manual Diffs' : 'Enable In-House Manual Diffs'}</button>
+                            </div>
+                        </div>
+                        <div class="compliance-section">
+                            <h3>Analyzer Throughput &amp; Bottlenecks</h3>
+                            ${fin.analyzerBreakdown.length ? `
+                                <div class="board-table-wrap">
+                                    <table class="scoreboard-table">
+                                        <thead><tr><th>Analyzer</th><th>Status</th><th>Staff</th><th>Machine Cap</th><th>Staff Cap</th><th>Daily Volume</th><th>Send-Outs</th></tr></thead>
+                                        <tbody>
+                                            ${fin.analyzerBreakdown.map(row => `
+                                                <tr>
+                                                    <td><strong>${row.name}</strong>${row.isRental ? ' <span class="rental-pill">Rental</span>' : ''}</td>
+                                                    <td><span class="status-badge ${getBadgeClass(row.status)}">${row.status}</span></td>
+                                                    <td>${row.workerTitle}</td>
+                                                    <td>${row.machineCapacity}/day</td>
+                                                    <td>${row.staffCapacity ? `${row.staffCapacity}/day` : '—'}</td>
+                                                    <td><strong>${row.volume}/day</strong></td>
+                                                    <td>${row.sendOutCount}/day (${Math.round(row.sendOutRate * 100)}%)</td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ` : '<p class="devtools-note">No analyzers purchased yet. Open Purchase Catalogue to buy your starter Benchtop POC Hematology Analyzer.</p>'}
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const contacts = getStatChatContacts();
+            if (!contacts.some(c => c.id === statChatState.activeThreadId)) {
+                statChatState.activeThreadId = contacts[0]?.id || 'clinician_hematology';
+            }
+            const activeContact = contacts.find(c => c.id === statChatState.activeThreadId) || contacts[0];
+            const activeThread = ensureStatChatThread(activeContact.id);
+            const activeCase = getStatChatCaseById(activeThread.activeCaseId);
+            const currentStep = activeCase?.steps[activeThread.stepIndex] || null;
+
+            // Sort folder tabs: unread first, then clinicians, hired staff, vendors
+            const sortedContacts = [...contacts].sort((a, b) => {
+                const aUnread = statChatState.threads?.[a.id]?.unread ? 1 : 0;
+                const bUnread = statChatState.threads?.[b.id]?.unread ? 1 : 0;
+                if (aUnread !== bUnread) return bUnread - aUnread;
+                const aActive = statChatState.threads?.[a.id]?.activeCaseId ? 1 : 0;
+                const bActive = statChatState.threads?.[b.id]?.activeCaseId ? 1 : 0;
+                if (aActive !== bActive) return bActive - aActive;
+                return 0;
+            });
+
+            const folderTabsHtml = sortedContacts.map(contact => {
+                const t = statChatState.threads?.[contact.id];
+                const isActive = contact.id === activeContact.id;
+                const hasUnread = Boolean(t?.unread);
+                const hasPending = Boolean(t?.activeCaseId);
+                return `
+                    <button type="button" class="statchat-folder-tab ${isActive ? 'active' : ''} ${hasUnread ? 'unread' : ''}" onclick="selectStatChatFolder('${contact.id}')">
+                        <span class="statchat-tab-avatar">${contact.avatarHtml}</span>
+                        <span class="statchat-tab-meta">
+                            <strong>${contact.name}</strong>
+                            <small>${contact.subtitle}</small>
+                        </span>
+                        ${hasUnread ? '<span class="statchat-unread-dot" title="Unread message"></span>' : hasPending ? '<span class="statchat-pending-dot" title="Awaiting reply"></span>' : ''}
+                    </button>`;
+            }).join('');
+
+            const messagesHtml = activeThread.messages.length
+                ? activeThread.messages.map(msg => {
+                    const isMe = msg.sender === 'me';
+                    const avatarHtml = isMe ? personnelRoleSprite('medical_director') : activeContact.avatarHtml;
+                    const senderName = isMe ? 'Medical Director (You)' : activeContact.name;
                     const toneClass = msg.tone === 'positive' ? ' tone-positive' : msg.tone === 'nudge' ? ' tone-nudge' : '';
+                    const topicHeader = msg.caseTitle ? `<span class="statchat-case-banner">RE: ${msg.caseTitle}</span>` : '';
                     return `
-                        <div class="consult-msg ${isDirector ? 'from-director' : 'from-clinician'}${toneClass}">
-                            ${avatarHtml}
-                            <div class="consult-msg-bubble">
-                                <span class="consult-msg-sender">${msg.name}</span>
+                        <div class="statchat-msg ${isMe ? 'from-me' : 'from-them'}${toneClass}">
+                            <span class="statchat-msg-avatar">${avatarHtml}</span>
+                            <div class="statchat-msg-bubble">
+                                <div class="statchat-msg-head">
+                                    <strong>${senderName}</strong>
+                                    <span>Day ${msg.day ?? currentDay}</span>
+                                </div>
+                                ${topicHeader}
                                 <p>${msg.text}</p>
                             </div>
                         </div>`;
-                }).join('');
+                }).join('')
+                : `<div class="statchat-empty-thread">
+                        <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
+                        <strong>${activeContact.name}</strong>
+                        <p>No messages yet from ${activeContact.name}. They will message you periodically as lab situations arise, or you can check in now.</p>
+                        <button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">Check In with ${activeContact.name.split(' ')[0]}</button>
+                   </div>`;
 
-                const choicesHtml = activeConsultSession.finished
-                    ? `
-                        <div class="consult-takeaway-card">
-                            <strong>✓ Consult Resolved — Clinical &amp; Lab Takeaway</strong>
-                            <p>${consultCase.takeaway}</p>
-                            <div class="consult-finish-actions">
-                                <button type="button" class="compliance-action" onclick="startHematologyConsult('${nextUnfinished.id}')">Next Hematology Consult ▸</button>
-                                <button type="button" class="quiz-back-btn" onclick="switchClinicalServicesTab('directory')">Back to Clinical Services</button>
-                            </div>
-                        </div>`
-                    : `
-                        <div class="consult-choices-panel">
-                            <span class="consult-choices-label">${activeConsultSession.awaitingRetry ? 'Try another response for Dr. Elena Vance:' : 'Choose your response as Medical Director:'}</span>
-                            <div class="consult-choices-list">
-                                ${currentStep.choices.map((choice, idx) => `
-                                    <button type="button" class="consult-choice-btn" onclick="selectConsultChoice(${idx})">
-                                        <span class="consult-choice-letter">${String.fromCharCode(65 + idx)}</span>
-                                        <span>${choice.text}</span>
-                                    </button>`).join('')}
-                            </div>
-                        </div>`;
-
-                const topicPills = HEMATOLOGY_CONSULT_CASES.map((c, idx) => {
-                    const done = completedClinicalConsults.includes(c.id);
-                    const active = c.id === consultCase.id;
-                    return `<button type="button" class="consult-topic-pill ${active ? 'active' : ''} ${done ? 'done' : ''}" onclick="startHematologyConsult('${c.id}')">${done ? '✓ ' : ''}Case ${idx + 1}: ${c.title}</button>`;
-                }).join('');
-
-                container.innerHTML = `
-                    <div class="consult-topbar">
-                        <button type="button" class="quiz-back-btn" onclick="switchClinicalServicesTab('directory')">← Back to Clinical Services</button>
-                        <div class="consult-clinician-chip">
-                            <span class="consult-mini-portrait">${getHematologistPortraitSvg()}</span>
-                            <div>
-                                <strong>Dr. Elena Vance, MD</strong>
-                                <small>Clinical Hematology · ${consultCase.title}</small>
-                            </div>
+            const replyComposerHtml = currentStep
+                ? `
+                    <div class="statchat-reply-dock">
+                        <div class="statchat-reply-label">${activeThread.awaitingRetry ? `Try another reply to ${activeContact.name}:` : `Select your reply to ${activeContact.name}:`}</div>
+                        <div class="statchat-choices-grid">
+                            ${currentStep.choices.map((choice, idx) => `
+                                <button type="button" class="statchat-choice-btn" onclick="selectStatChatReply('${activeContact.id}', ${idx})">
+                                    <span class="consult-choice-letter">${String.fromCharCode(65 + idx)}</span>
+                                    <span>${choice.text}</span>
+                                </button>`).join('')}
                         </div>
-                    </div>
-                    <div class="consult-topic-bar">${topicPills}</div>
-                    <div class="consult-chat-log" id="consult-chat-log">${messagesHtml}</div>
-                    ${choicesHtml}
-                `;
-                return;
-            }
-
-            const tabsHtml = `
-                <div class="personnel-folder-tabs" style="margin-bottom:14px;">
-                    <button type="button" class="personnel-folder-btn ${activeClinicalServicesTab === 'directory' ? 'active' : ''}" onclick="switchClinicalServicesTab('directory')">Clinical Services <span>1</span></button>
-                    <button type="button" class="personnel-folder-btn ${activeClinicalServicesTab === 'operations' ? 'active' : ''}" onclick="switchClinicalServicesTab('operations')">Operations &amp; Manual Diffs</button>
-                </div>`;
-
-            if (activeClinicalServicesTab === 'directory') {
-                const doneCount = completedClinicalConsults.length;
-                const totalCases = HEMATOLOGY_CONSULT_CASES.length;
-                container.innerHTML = `
-                    ${tabsHtml}
-                    <div class="clinical-service-grid">
-                        <article class="clinical-service-card hematology-service-card">
-                            <div class="clinical-service-card-top">
-                                <div class="clinical-service-portrait">${getHematologistPortraitSvg()}</div>
-                                <div class="clinical-service-heading">
-                                    <span class="clinical-service-dept">Clinical Service · Hematology</span>
-                                    <h3>Dr. Elena Vance, MD</h3>
-                                    <span class="clinical-service-role">Chief of Clinical Hematology · Attending Hematologist</span>
-                                    <div class="clinical-service-badges">
-                                        <span class="status-badge badge-pass">Active Service</span>
-                                        <span class="clinical-consult-progress">${doneCount} / ${totalCases} Consults Completed</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <p class="clinical-service-bio">Leads inpatient and outpatient hematology consults, malignant hematology workups, peripheral smear correlations, and critical CBC escalations with your laboratory.</p>
-                            <div class="clinical-service-footer">
-                                <span class="devtools-note" style="margin:0;">${fin.totalVolume} daily lab tests · ${fin.manualDiffActive ? 'In-House Manual Diffs Active' : 'Abnormal Diffs Sent Out'}</span>
-                                <button type="button" class="compliance-action clinical-contact-btn" onclick="startHematologyConsult()">Contact Hematology</button>
-                            </div>
-                        </article>
-                    </div>
-                `;
-                return;
-            }
+                    </div>`
+                : `
+                    <div class="statchat-caughtup-bar">
+                        <div>
+                            ${activeThread.lastTakeaway ? `<span class="statchat-takeaway-inline"><strong>✓ Takeaway:</strong> ${activeThread.lastTakeaway}</span>` : `<span class="devtools-note" style="margin:0;">No open question from ${activeContact.name} right now.</span>`}
+                        </div>
+                        <button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">New Message / Check In</button>
+                    </div>`;
 
             container.innerHTML = `
-                ${tabsHtml}
-                <div class="scoreboard-summary">
-                    <div class="scoreboard-kpi"><span>Daily Test Volume</span><strong>${fin.totalVolume} / day</strong></div>
-                    <div class="scoreboard-kpi"><span>CBC Reimbursement</span><strong>$${fin.cbcRate.toFixed(2)}</strong></div>
-                    <div class="scoreboard-kpi"><span>Daily Gross Revenue</span><strong>+$${fin.grossRevenue.toFixed(2)}</strong></div>
-                    <div class="scoreboard-kpi"><span>Daily Net Margin</span><strong style="color:${fin.dailyNet >= 0 ? 'var(--positive-color)' : 'var(--negative-color)'}">${fin.dailyNet >= 0 ? '+' : '-'}$${Math.abs(fin.dailyNet).toFixed(2)}</strong></div>
-                </div>
-                ${!complianceState.certificate ? '<div class="instrument-readiness-warning">File CMS-116 in <strong>Compliance</strong> to obtain your CLIA certificate before patient testing can generate revenue.</div>' : ''}
-                <div class="compliance-section">
-                    <h3>In-House Manual Differentials (High Complexity)</h3>
-                    <div class="compliance-status">
-                        <div>
-                            <strong>${fin.manualDiffActive ? 'Active · Low Send-Out Loss (1–2%)' : 'Inactive · Abnormal Diffs Sent Out'}</strong>
-                            <p class="devtools-note">${canEnableDiff ? 'Perform microscopic manual differentials in-house to slash abnormal send-out losses on non-waived analyzers.' : 'Requires High Complexity CLIA certificate and at least one MLS on staff.'}</p>
-                        </div>
-                        <button class="compliance-action" ${!canEnableDiff ? 'disabled' : ''} onclick="toggleManualDifferentials()">${complianceState.manualDiffEnabled ? 'Disable Manual Diffs' : 'Enable In-House Manual Diffs'}</button>
-                    </div>
-                </div>
-                <div class="compliance-section">
-                    <h3>Analyzer Throughput &amp; Bottlenecks</h3>
-                    ${fin.analyzerBreakdown.length ? `
-                        <div class="board-table-wrap">
-                            <table class="scoreboard-table">
-                                <thead><tr><th>Analyzer</th><th>Status</th><th>Staff</th><th>Machine Cap</th><th>Staff Cap</th><th>Daily Volume</th><th>Send-Outs</th></tr></thead>
-                                <tbody>
-                                    ${fin.analyzerBreakdown.map(row => `
-                                        <tr>
-                                            <td><strong>${row.name}</strong>${row.isRental ? ' <span class="rental-pill">Rental</span>' : ''}</td>
-                                            <td><span class="status-badge ${getBadgeClass(row.status)}">${row.status}</span></td>
-                                            <td>${row.workerTitle}</td>
-                                            <td>${row.machineCapacity}/day</td>
-                                            <td>${row.staffCapacity ? `${row.staffCapacity}/day` : '—'}</td>
-                                            <td><strong>${row.volume}/day</strong></td>
-                                            <td>${row.sendOutCount}/day (${Math.round(row.sendOutRate * 100)}%)</td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        </div>
-                    ` : '<p class="devtools-note">No analyzers purchased yet. Open Purchase Catalogue to buy your starter Benchtop POC Hematology Analyzer.</p>'}
+                <div class="statchat-shell">
+                    <aside class="statchat-sidebar" aria-label="StatChat contacts">
+                        <div class="statchat-sidebar-title">Inbox &amp; Contacts</div>
+                        <div class="statchat-folder-list">${folderTabsHtml}</div>
+                    </aside>
+                    <section class="statchat-main" aria-label="StatChat conversation">
+                        <header class="statchat-thread-header">
+                            <div class="statchat-thread-person">
+                                <span class="statchat-thread-avatar">${activeContact.avatarHtml}</span>
+                                <div>
+                                    <h3>${activeContact.name}</h3>
+                                    <span>${activeContact.badge} · ${activeContact.subtitle}</span>
+                                </div>
+                            </div>
+                            ${activeCase ? `<span class="statchat-active-topic">${activeCase.title}</span>` : '<span class="status-badge badge-pass">Caught Up</span>'}
+                        </header>
+                        <div class="statchat-messages-log" id="statchat-messages-log">${messagesHtml}</div>
+                        ${replyComposerHtml}
+                    </section>
                 </div>
             `;
         }
@@ -3052,6 +3487,7 @@
             labFloor.style.cursor = 'default';
             if (isArrangeMode) toggleArrangeMode();
             renderOwnedInstrumentSprites();
+            ensureInitialStatChatMessage();
             updateUI();
         }
         function toggleArrangeMode() {
@@ -4237,6 +4673,15 @@
                     delegationState[posId] = { assigneeId: null, writtenPermission: false, issuedDay: null };
                 }
             });
+            if (statChatState.threads?.[member.id]) {
+                delete statChatState.threads[member.id];
+            }
+            if (statChatState.floorNotifThreadId === member.id) {
+                statChatState.floorNotifThreadId = null;
+            }
+            if (statChatState.activeThreadId === member.id) {
+                statChatState.activeThreadId = 'clinician_hematology';
+            }
             personnel.splice(memberIndex, 1);
             syncLegacyDelegationFlags();
             renderOwnedInstrumentSprites();

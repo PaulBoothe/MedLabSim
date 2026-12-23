@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lab Director Simulator - Main View</title>
-    <link rel="stylesheet" href="styles.css?v=18">
+    <link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
 
@@ -20,6 +20,7 @@
             <div class="floor-compliance-row"><span>Valid for</span><strong id="floor-certificate-validity"></strong></div>
             <div class="floor-compliance-row"><span id="floor-inspection-label">Inspection window</span><strong id="floor-inspection-window"></strong></div>
         </section>
+        <div id="statchat-floor-notif" class="statchat-floor-notif" hidden aria-live="polite"></div>
     </div>
 
     <!-- Sidebar -->
@@ -36,7 +37,7 @@
 
     <!-- Bottom Menu -->
     <div class="bottom-panel">
-        <div class="menu-group"><button class="menu-btn" onclick="openRoster()">Instruments</button><button class="menu-btn" id="personnel-menu-btn" onclick="openPersonnelModal()">Personnel <span class="nav-alert-badge" id="personnel-alert-badge" hidden>0</span></button><button class="menu-btn" onclick="openClinicalServicesModal()">Clinical Services</button><button class="menu-btn" onclick="openSendOutsModal()">Send-Outs</button><button class="menu-btn menu-btn-accent" onclick="window.labCloud && window.labCloud.openScoreboardModal()">Scoreboard</button><button class="menu-btn menu-btn-accent" onclick="window.labCloud && window.labCloud.openAchievementsModal('mine')">Achievements</button></div>
+        <div class="menu-group"><button class="menu-btn" onclick="openRoster()">Instruments</button><button class="menu-btn" id="personnel-menu-btn" onclick="openPersonnelModal()">Personnel <span class="nav-alert-badge" id="personnel-alert-badge" hidden>0</span></button><button class="menu-btn" id="statchat-menu-btn" onclick="openClinicalServicesModal()">StatChat <span class="nav-alert-badge" id="statchat-alert-badge" hidden>0</span></button><button class="menu-btn" onclick="openSendOutsModal()">Send-Outs</button><button class="menu-btn menu-btn-accent" onclick="window.labCloud && window.labCloud.openScoreboardModal()">Scoreboard</button><button class="menu-btn menu-btn-accent" onclick="window.labCloud && window.labCloud.openAchievementsModal('mine')">Achievements</button></div>
         <button class="advance-btn" onclick="advanceShift()">Advance Day</button>
     </div>
 
@@ -50,7 +51,7 @@
     <div class="modal-overlay delegation-permission-overlay" id="delegation-permission-modal" role="dialog" aria-modal="true" aria-labelledby="delegation-permission-title"><div class="modal-content delegation-permission-content"><div class="modal-header"><div><span class="cap-form-kicker">CLIA / CAP Written Authorization</span><h2 id="delegation-permission-title">Issue Written Permission</h2></div><button class="close-btn" onclick="closeDelegationPermissionModal()">&times;</button></div><div id="delegation-permission-body"></div></div></div>
     <div class="modal-overlay delegation-permission-overlay" id="role-info-modal" role="dialog" aria-modal="true" aria-labelledby="role-info-title"><div class="modal-content role-info-modal-content"><div class="modal-header"><div><span class="cap-form-kicker">Position Credentials &amp; CLIA Eligibility</span><h2 id="role-info-title">Role Information</h2></div><button class="close-btn" onclick="closeRoleInfoModal()">&times;</button></div><div id="role-info-body"></div></div></div>
     <div class="modal-overlay delegation-permission-overlay" id="staff-profile-modal" role="dialog" aria-modal="true" aria-labelledby="staff-profile-title"><div class="modal-content staff-profile-modal-content"><div class="modal-header"><div><span class="cap-form-kicker">Personnel File · Employee Profile</span><h2 id="staff-profile-title">Employee Profile</h2></div><button class="close-btn" onclick="closeStaffProfileModal()">&times;</button></div><div id="staff-profile-body"></div></div></div>
-    <div class="modal-overlay board-modal-overlay" id="clinical-services-modal" role="dialog" aria-modal="true" aria-labelledby="clinical-services-title"><div class="modal-content wide-modal clinical-services-modal-content"><div class="modal-header"><div><span class="cap-form-kicker">Hospital Clinical Liaison &amp; Operations</span><h2 id="clinical-services-title">Clinical Services</h2></div><button class="close-btn" onclick="closeClinicalServicesModal()">&times;</button></div><div id="clinical-services-content"></div></div></div>
+    <div class="modal-overlay board-modal-overlay" id="clinical-services-modal" role="dialog" aria-modal="true" aria-labelledby="clinical-services-title"><div class="modal-content wide-modal statchat-modal-content"><div class="modal-header statchat-modal-header"><div><span class="cap-form-kicker">LIS Clinical &amp; Laboratory Messenger</span><h2 id="clinical-services-title">StatChat</h2></div><div class="statchat-header-actions"><button type="button" class="quiz-back-btn" id="statchat-ops-toggle-btn" onclick="toggleStatChatOperationsView()">Lab Operations &amp; Manual Diffs</button><button class="close-btn" onclick="closeClinicalServicesModal()">&times;</button></div></div><div id="clinical-services-content" class="statchat-modal-body"></div></div></div>
     <div class="modal-overlay board-modal-overlay" id="budget-modal" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title"><div class="modal-content wide-modal budget-modal-content"><div class="modal-header"><div><span class="cap-form-kicker">Financial Ledger · Daily Breakdown</span><h2 id="budget-modal-title">Laboratory Budget &amp; Daily Profitability</h2></div><button class="close-btn" onclick="closeBudgetModal()">&times;</button></div><div id="budget-modal-content"></div></div></div>
     <div class="modal-overlay board-modal-overlay" id="workcell-modal" role="dialog" aria-modal="true" aria-labelledby="workcell-modal-title"><div class="modal-content wide-modal workcell-modal-content"><div class="modal-header"><div><span class="cap-form-kicker">Shared Workcell · Shift Load &amp; Throughput</span><h2 id="workcell-modal-title">Workcell Shift Breakdown</h2></div><button class="close-btn" onclick="closeWorkcellModal()">&times;</button></div><div id="workcell-modal-content"></div></div></div>
     <div class="modal-overlay board-modal-overlay" id="sendouts-modal" role="dialog" aria-modal="true" aria-labelledby="sendouts-title"><div class="modal-content wide-modal"><div class="modal-header"><div><h2 id="sendouts-title">Reference Lab Send-Outs</h2><p class="devtools-note">Abnormal CBCs and manual differentials that cannot be completed in-house are routed to a reference laboratory.</p></div><button class="close-btn" onclick="closeSendOutsModal()">&times;</button></div><div id="sendouts-content"></div></div></div>
@@ -253,7 +254,7 @@
 
     <div id="achievement-toast-stack" class="achievement-toast-stack" aria-live="polite"></div>
 
-    <script src="app.js?v=27"></script>
+    <script src="app.js?v=28"></script>
     <script type="module" src="firebase-features.js?v=6"></script>
 </body>
 </html>

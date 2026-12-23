@@ -1110,9 +1110,6 @@
             if (activeStaffProfileId && document.getElementById('staff-profile-modal')?.style.display === 'flex') {
                 openStaffProfileModal(activeStaffProfileId);
             }
-            if (document.getElementById('clinical-services-modal')?.style.display === 'flex') {
-                renderClinicalServicesModal();
-            }
             renderStatChatFloorNotification();
         };
 
@@ -3053,42 +3050,161 @@
             renderStatChatFloorNotification();
         };
 
+        function buildLiveStatChatMessagesMarkup(threadId, live, activeDmPlayer) {
+            const isGroup = threadId === 'live_lounge';
+            const headerAvatar = isGroup
+                ? `<div class="personnel-role-sprite" aria-hidden="true">${getDirectorLoungeIconSvg()}</div>`
+                : `<div class="personnel-role-sprite" aria-hidden="true">${activeDmPlayer?.avatarSvg || ''}</div>`;
+            const headerTitle = isGroup ? 'Director Lounge' : (activeDmPlayer?.username || 'Director');
+            const liveMsgs = isGroup
+                ? (live.loungeMessages || [])
+                : (activeDmPlayer?.chatId ? (live.dmMessagesByChatId?.[activeDmPlayer.chatId] || []) : []);
+
+            if (!live.signedIn) {
+                return `<div class="statchat-empty-thread">
+                        <span class="statchat-empty-avatar">${headerAvatar}</span>
+                        <strong>Sign In to Use Live Player Chat</strong>
+                        <p>Log in or create a free account to chat in real time inside the Director Lounge and send 1-on-1 Direct Messages to other signed-up players.</p>
+                        <button type="button" class="compliance-action" onclick="closeClinicalServicesModal(); window.labCloud && window.labCloud.openAuthModal('login')">Log In / Sign Up</button>
+                   </div>`;
+            }
+            if (!liveMsgs.length) {
+                return `<div class="statchat-empty-thread">
+                        <span class="statchat-empty-avatar">${headerAvatar}</span>
+                        <strong>${escapeStatChatHtml(headerTitle)}</strong>
+                        <p>${isGroup ? 'No messages in the Director Lounge yet. Say hello to fellow Lab Directors!' : `Start a private 1-on-1 conversation with ${escapeStatChatHtml(headerTitle)}.`}</p>
+                   </div>`;
+            }
+            return liveMsgs.map(msg => {
+                const isMe = msg.senderUid === live.currentUid;
+                const avatarSvg = isMe
+                    ? personnelRoleSprite('medical_director')
+                    : `<div class="personnel-role-sprite" aria-hidden="true">${live.getAvatarSvgForUid ? live.getAvatarSvgForUid(msg.senderUid, `${msg.senderUsername} avatar`) : (activeDmPlayer?.avatarSvg || '')}</div>`;
+                const senderLabel = isMe ? `${live.currentUsername} (You)` : msg.senderUsername;
+                return `
+                    <div class="statchat-msg ${isMe ? 'from-me' : 'from-them'}">
+                        <span class="statchat-msg-avatar">${avatarSvg}</span>
+                        <div class="statchat-msg-bubble">
+                            <div class="statchat-msg-head">
+                                <strong>${escapeStatChatHtml(senderLabel)}</strong>
+                                <span>${escapeStatChatHtml(formatLiveChatTime(msg.createdAtMs))}</span>
+                            </div>
+                            <p>${escapeStatChatHtml(msg.text)}</p>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function buildStatChatFolderListMarkup(contacts, live, livePlayersSorted) {
+            const loungeTabHtml = `
+                <div class="statchat-section-label">Live Channels</div>
+                <button type="button" class="statchat-folder-tab ${statChatState.activeThreadId === 'live_lounge' ? 'active' : ''} ${live.loungeUnread ? 'unread' : ''}" onclick="selectStatChatFolder('live_lounge')">
+                    <span class="statchat-tab-avatar"><div class="personnel-role-sprite" aria-hidden="true">${getDirectorLoungeIconSvg()}</div></span>
+                    <span class="statchat-tab-meta">
+                        <strong>Director Lounge</strong>
+                        <small>All signed-up players</small>
+                    </span>
+                    ${live.loungeUnread ? '<span class="statchat-unread-dot" title="New message"></span>' : ''}
+                </button>`;
+
+            const directorsSectionHtml = `
+                <div class="statchat-section-label">Other Directors (${livePlayersSorted.length})</div>
+                ${live.signedIn
+                    ? (livePlayersSorted.length
+                        ? livePlayersSorted.map(p => {
+                            const tid = `live_dm_${p.uid}`;
+                            const isActive = statChatState.activeThreadId === tid;
+                            return `
+                                <button type="button" class="statchat-folder-tab ${isActive ? 'active' : ''} ${p.unread ? 'unread' : ''}" onclick="selectStatChatFolder('${escapeStatChatHtml(tid)}')">
+                                    <span class="statchat-tab-avatar"><div class="personnel-role-sprite" aria-hidden="true">${p.avatarSvg}</div></span>
+                                    <span class="statchat-tab-meta">
+                                        <strong>${escapeStatChatHtml(p.username)}</strong>
+                                        <small>Day ${p.currentDay} · ${p.totalScore.toLocaleString()} pts</small>
+                                    </span>
+                                    ${p.unread ? '<span class="statchat-unread-dot" title="Unread DM"></span>' : ''}
+                                </button>`;
+                        }).join('')
+                        : '<div class="statchat-sidebar-empty">No other signed-up players yet.</div>')
+                    : '<button type="button" class="statchat-signin-pill" onclick="closeClinicalServicesModal(); window.labCloud && window.labCloud.openAuthModal(\'login\')">Log in to message players</button>'}`;
+
+            const sortedNpcContacts = [...contacts].sort((a, b) => {
+                const aUnread = statChatState.threads?.[a.id]?.unread ? 1 : 0;
+                const bUnread = statChatState.threads?.[b.id]?.unread ? 1 : 0;
+                if (aUnread !== bUnread) return bUnread - aUnread;
+                const aActive = statChatState.threads?.[a.id]?.activeCaseId ? 1 : 0;
+                const bActive = statChatState.threads?.[b.id]?.activeCaseId ? 1 : 0;
+                if (aActive !== bActive) return bActive - aActive;
+                return 0;
+            });
+
+            const npcSectionHtml = `
+                <div class="statchat-section-label">Lab &amp; Clinical Teams</div>
+                ${sortedNpcContacts.map(contact => {
+                    const t = statChatState.threads?.[contact.id];
+                    const isActive = contact.id === statChatState.activeThreadId;
+                    const hasUnread = Boolean(t?.unread);
+                    const hasPending = Boolean(t?.activeCaseId);
+                    return `
+                        <button type="button" class="statchat-folder-tab ${isActive ? 'active' : ''} ${hasUnread ? 'unread' : ''}" onclick="selectStatChatFolder('${contact.id}')">
+                            <span class="statchat-tab-avatar">${contact.avatarHtml}</span>
+                            <span class="statchat-tab-meta">
+                                <strong>${escapeStatChatHtml(contact.name)}</strong>
+                                <small>${escapeStatChatHtml(contact.subtitle)}</small>
+                            </span>
+                            ${hasUnread ? '<span class="statchat-unread-dot" title="Unread message"></span>' : hasPending ? '<span class="statchat-pending-dot" title="Awaiting reply"></span>' : ''}
+                        </button>`;
+                }).join('')}`;
+
+            return `${loungeTabHtml}${directorsSectionHtml}${npcSectionHtml}`;
+        }
+
         window.onLiveStatChatUpdated = () => {
             updateStatChatBadge();
             renderStatChatFloorNotification();
             const modalOpen = document.getElementById('clinical-services-modal')?.style.display === 'flex';
-            if (modalOpen && activeClinicalServicesTab === 'statchat') {
-                const activeInput = document.getElementById('statchat-live-input');
-                const draftVal = activeInput ? activeInput.value : null;
-                const wasFocused = activeInput && document.activeElement === activeInput;
-                const selStart = wasFocused ? activeInput.selectionStart : null;
-                const selEnd = wasFocused ? activeInput.selectionEnd : null;
-                if (isLiveThreadId(statChatState.activeThreadId)) {
-                    window.labCloud?.markLiveChatRead?.(statChatState.activeThreadId);
-                    updateStatChatBadge();
-                }
-                renderClinicalServicesModal();
-                const restoredInput = document.getElementById('statchat-live-input');
-                if (restoredInput && draftVal !== null) {
-                    restoredInput.value = draftVal;
-                    if (wasFocused) {
-                        restoredInput.focus();
-                        if (selStart !== null && selEnd !== null) restoredInput.setSelectionRange(selStart, selEnd);
+            if (!modalOpen || activeClinicalServicesTab !== 'statchat') return;
+
+            const threadId = statChatState.activeThreadId;
+            if (isLiveThreadId(threadId)) {
+                window.labCloud?.markLiveChatRead?.(threadId);
+                updateStatChatBadge();
+                const logEl = document.getElementById('statchat-messages-log');
+                const inputEl = document.getElementById('statchat-live-input');
+                const folderListEl = document.getElementById('statchat-folder-list');
+                const live = getLiveChatSnapshot();
+                if (logEl && inputEl && live.signedIn) {
+                    const livePlayersSorted = [...(live.players || [])].sort((a, b) =>
+                        (b.unread ? 1 : 0) - (a.unread ? 1 : 0) ||
+                        (b.updatedAtMs || 0) - (a.updatedAtMs || 0) ||
+                        a.username.localeCompare(b.username)
+                    );
+                    const activeDmPlayer = threadId.startsWith('live_dm_')
+                        ? livePlayersSorted.find(p => p.uid === threadId.slice('live_dm_'.length))
+                        : null;
+                    if (threadId === 'live_lounge' || activeDmPlayer) {
+                        if (folderListEl) {
+                            folderListEl.innerHTML = buildStatChatFolderListMarkup(getStatChatContacts(), live, livePlayersSorted);
+                        }
+                        logEl.innerHTML = buildLiveStatChatMessagesMarkup(threadId, live, activeDmPlayer);
+                        logEl.scrollTop = logEl.scrollHeight;
+                        return;
                     }
                 }
-                const log = document.getElementById('statchat-messages-log');
-                if (log) log.scrollTop = log.scrollHeight;
             }
+            renderClinicalServicesModal();
+            const log = document.getElementById('statchat-messages-log');
+            if (log) log.scrollTop = log.scrollHeight;
         };
 
         async function submitLiveStatChatMessage(event, threadId) {
             if (event) event.preventDefault();
-            if (isSendingLiveStatChat || !window.labCloud) return;
+            if (isSendingLiveStatChat || !window.labCloud) return false;
             const input = document.getElementById('statchat-live-input');
             const errEl = document.getElementById('statchat-live-error');
             const text = (input?.value || '').trim();
-            if (!text) return;
+            if (!text) return false;
             if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+            if (input) input.value = '';
             isSendingLiveStatChat = true;
             const sendBtn = document.getElementById('statchat-live-send-btn');
             if (sendBtn) sendBtn.disabled = true;
@@ -3099,19 +3215,22 @@
                     const otherUid = threadId.slice('live_dm_'.length);
                     await window.labCloud.sendDirectMessage(otherUid, text);
                 }
-                if (input) input.value = '';
             } catch (error) {
                 console.error('Failed to send StatChat message:', error);
-                if (errEl) {
-                    errEl.hidden = false;
-                    errEl.textContent = error?.message || 'Unable to send message right now. Check that you are signed in.';
+                const curInput = document.getElementById('statchat-live-input');
+                if (curInput && !curInput.value) curInput.value = text;
+                const curErr = document.getElementById('statchat-live-error');
+                if (curErr) {
+                    curErr.hidden = false;
+                    curErr.textContent = error?.message || 'Unable to send message right now. Check that you are signed in.';
                 }
             } finally {
                 isSendingLiveStatChat = false;
-                if (sendBtn) sendBtn.disabled = false;
-                const restoredInput = document.getElementById('statchat-live-input');
-                restoredInput?.focus();
+                const curSend = document.getElementById('statchat-live-send-btn');
+                if (curSend) curSend.disabled = false;
+                document.getElementById('statchat-live-input')?.focus();
             }
+            return false;
         }
 
         function openClinicalServicesModal() {
@@ -3322,65 +3441,7 @@
                 statChatState.activeThreadId = contacts[0]?.id || 'clinician_hematology';
             }
 
-            // Build Left Folder-Tab List: 1) Live Director Lounge, 2) Other Signed-Up Directors, 3) Lab & Clinical NPCs
-            const loungeTabHtml = `
-                <div class="statchat-section-label">Live Channels</div>
-                <button type="button" class="statchat-folder-tab ${statChatState.activeThreadId === 'live_lounge' ? 'active' : ''} ${live.loungeUnread ? 'unread' : ''}" onclick="selectStatChatFolder('live_lounge')">
-                    <span class="statchat-tab-avatar"><div class="personnel-role-sprite" aria-hidden="true">${getDirectorLoungeIconSvg()}</div></span>
-                    <span class="statchat-tab-meta">
-                        <strong>Director Lounge</strong>
-                        <small>All signed-up players</small>
-                    </span>
-                    ${live.loungeUnread ? '<span class="statchat-unread-dot" title="New message"></span>' : ''}
-                </button>`;
-
-            const directorsSectionHtml = `
-                <div class="statchat-section-label">Other Directors (${livePlayersSorted.length})</div>
-                ${live.signedIn
-                    ? (livePlayersSorted.length
-                        ? livePlayersSorted.map(p => {
-                            const tid = `live_dm_${p.uid}`;
-                            const isActive = statChatState.activeThreadId === tid;
-                            return `
-                                <button type="button" class="statchat-folder-tab ${isActive ? 'active' : ''} ${p.unread ? 'unread' : ''}" onclick="selectStatChatFolder('${escapeStatChatHtml(tid)}')">
-                                    <span class="statchat-tab-avatar"><div class="personnel-role-sprite" aria-hidden="true">${p.avatarSvg}</div></span>
-                                    <span class="statchat-tab-meta">
-                                        <strong>${escapeStatChatHtml(p.username)}</strong>
-                                        <small>Day ${p.currentDay} · ${p.totalScore.toLocaleString()} pts</small>
-                                    </span>
-                                    ${p.unread ? '<span class="statchat-unread-dot" title="Unread DM"></span>' : ''}
-                                </button>`;
-                        }).join('')
-                        : '<div class="statchat-sidebar-empty">No other signed-up players yet.</div>')
-                    : '<button type="button" class="statchat-signin-pill" onclick="closeClinicalServicesModal(); window.labCloud && window.labCloud.openAuthModal(\'login\')">Log in to message players</button>'}`;
-
-            const sortedNpcContacts = [...contacts].sort((a, b) => {
-                const aUnread = statChatState.threads?.[a.id]?.unread ? 1 : 0;
-                const bUnread = statChatState.threads?.[b.id]?.unread ? 1 : 0;
-                if (aUnread !== bUnread) return bUnread - aUnread;
-                const aActive = statChatState.threads?.[a.id]?.activeCaseId ? 1 : 0;
-                const bActive = statChatState.threads?.[b.id]?.activeCaseId ? 1 : 0;
-                if (aActive !== bActive) return bActive - aActive;
-                return 0;
-            });
-
-            const npcSectionHtml = `
-                <div class="statchat-section-label">Lab &amp; Clinical Teams</div>
-                ${sortedNpcContacts.map(contact => {
-                    const t = statChatState.threads?.[contact.id];
-                    const isActive = contact.id === statChatState.activeThreadId;
-                    const hasUnread = Boolean(t?.unread);
-                    const hasPending = Boolean(t?.activeCaseId);
-                    return `
-                        <button type="button" class="statchat-folder-tab ${isActive ? 'active' : ''} ${hasUnread ? 'unread' : ''}" onclick="selectStatChatFolder('${contact.id}')">
-                            <span class="statchat-tab-avatar">${contact.avatarHtml}</span>
-                            <span class="statchat-tab-meta">
-                                <strong>${escapeStatChatHtml(contact.name)}</strong>
-                                <small>${escapeStatChatHtml(contact.subtitle)}</small>
-                            </span>
-                            ${hasUnread ? '<span class="statchat-unread-dot" title="Unread message"></span>' : hasPending ? '<span class="statchat-pending-dot" title="Awaiting reply"></span>' : ''}
-                        </button>`;
-                }).join('')}`;
+            const folderListHtml = buildStatChatFolderListMarkup(contacts, live, livePlayersSorted);
 
             let rightPaneHtml = '';
 
@@ -3394,49 +3455,15 @@
                     ? 'Shared live group chat · All signed-up Lab Directors'
                     : `Direct Message · Day ${activeDmPlayer.currentDay} · ${activeDmPlayer.certificateLabel} · ${activeDmPlayer.totalScore.toLocaleString()} pts`;
 
-                const liveMsgs = isGroup
-                    ? (live.loungeMessages || [])
-                    : (activeDmPlayer.chatId ? (live.dmMessagesByChatId?.[activeDmPlayer.chatId] || []) : []);
-
-                const liveMsgsHtml = !live.signedIn
-                    ? `<div class="statchat-empty-thread">
-                            <span class="statchat-empty-avatar">${headerAvatar}</span>
-                            <strong>Sign In to Use Live Player Chat</strong>
-                            <p>Log in or create a free account to chat in real time inside the Director Lounge and send 1-on-1 Direct Messages to other signed-up players.</p>
-                            <button type="button" class="compliance-action" onclick="closeClinicalServicesModal(); window.labCloud && window.labCloud.openAuthModal('login')">Log In / Sign Up</button>
-                       </div>`
-                    : liveMsgs.length
-                        ? liveMsgs.map(msg => {
-                            const isMe = msg.senderUid === live.currentUid;
-                            const avatarSvg = isMe
-                                ? personnelRoleSprite('medical_director')
-                                : `<div class="personnel-role-sprite" aria-hidden="true">${live.getAvatarSvgForUid ? live.getAvatarSvgForUid(msg.senderUid, `${msg.senderUsername} avatar`) : (activeDmPlayer?.avatarSvg || '')}</div>`;
-                            const senderLabel = isMe ? `${live.currentUsername} (You)` : msg.senderUsername;
-                            return `
-                                <div class="statchat-msg ${isMe ? 'from-me' : 'from-them'}">
-                                    <span class="statchat-msg-avatar">${avatarSvg}</span>
-                                    <div class="statchat-msg-bubble">
-                                        <div class="statchat-msg-head">
-                                            <strong>${escapeStatChatHtml(senderLabel)}</strong>
-                                            <span>${escapeStatChatHtml(formatLiveChatTime(msg.createdAtMs))}</span>
-                                        </div>
-                                        <p>${escapeStatChatHtml(msg.text)}</p>
-                                    </div>
-                                </div>`;
-                        }).join('')
-                        : `<div class="statchat-empty-thread">
-                                <span class="statchat-empty-avatar">${headerAvatar}</span>
-                                <strong>${escapeStatChatHtml(headerTitle)}</strong>
-                                <p>${isGroup ? 'No messages in the Director Lounge yet. Say hello to fellow Lab Directors!' : `Start a private 1-on-1 conversation with ${escapeStatChatHtml(activeDmPlayer.username)}.`}</p>
-                           </div>`;
+                const liveMsgsHtml = buildLiveStatChatMessagesMarkup(statChatState.activeThreadId, live, activeDmPlayer);
 
                 const composerHtml = live.signedIn
                     ? `
-                        <form class="statchat-live-composer" onsubmit="submitLiveStatChatMessage(event, '${escapeStatChatHtml(statChatState.activeThreadId)}')">
+                        <form class="statchat-live-composer" onsubmit="return submitLiveStatChatMessage(event, '${escapeStatChatHtml(statChatState.activeThreadId)}')">
                             <div class="statchat-live-error" id="statchat-live-error" hidden></div>
                             <div class="statchat-live-input-row">
-                                <input type="text" id="statchat-live-input" class="statchat-live-input" maxlength="500" autocomplete="off" placeholder="${isGroup ? 'Message everyone in Director Lounge...' : `Message ${escapeStatChatHtml(activeDmPlayer.username)}...`}">
-                                <button type="submit" id="statchat-live-send-btn" class="compliance-action statchat-live-send-btn">Send</button>
+                                <input type="text" id="statchat-live-input" class="statchat-live-input" maxlength="500" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitLiveStatChatMessage(null,'${escapeStatChatHtml(statChatState.activeThreadId)}');}" placeholder="${isGroup ? 'Message everyone in Director Lounge...' : `Message ${escapeStatChatHtml(activeDmPlayer.username)}...`}">
+                                <button type="button" id="statchat-live-send-btn" class="compliance-action statchat-live-send-btn" onclick="submitLiveStatChatMessage(null, '${escapeStatChatHtml(statChatState.activeThreadId)}')">Send</button>
                             </div>
                             <span class="statchat-phi-note">Training simulator chat · Do not enter real patient information (PHI).</span>
                         </form>`
@@ -3527,10 +3554,8 @@
                 <div class="statchat-shell">
                     <aside class="statchat-sidebar" aria-label="StatChat contacts">
                         <div class="statchat-sidebar-title">StatChat Inbox</div>
-                        <div class="statchat-folder-list">
-                            ${loungeTabHtml}
-                            ${directorsSectionHtml}
-                            ${npcSectionHtml}
+                        <div class="statchat-folder-list" id="statchat-folder-list">
+                            ${folderListHtml}
                         </div>
                     </aside>
                     <section class="statchat-main" aria-label="StatChat conversation">

@@ -328,7 +328,7 @@ function stopLiveChatListeners() {
         window.onLiveStatChatUpdated();
     }
 }
-function attachDirectChatMessagesListener(chatId) {
+function attachDirectChatMessagesListener(chatId, force = false) {
     if (!currentUser || !chatId) return;
     if (liveActiveDmChatId === chatId && liveActiveDmUnsub) return;
     if (liveActiveDmUnsub) {
@@ -336,7 +336,7 @@ function attachDirectChatMessagesListener(chatId) {
         liveActiveDmUnsub = null;
     }
     liveActiveDmChatId = chatId;
-    if (!liveDirectChats.has(chatId)) {
+    if (!force && !liveDirectChats.has(chatId)) {
         // Parent doc does not exist yet; wait until first message creates it
         if (!liveDmMessagesByChatId.has(chatId)) liveDmMessagesByChatId.set(chatId, []);
         if (typeof window.onLiveStatChatUpdated === 'function') window.onLiveStatChatUpdated();
@@ -511,6 +511,7 @@ async function sendLoungeMessage(rawText) {
     if (!currentUser) throw new Error('Sign in to send messages in Director Lounge.');
     const text = String(rawText || '').trim().slice(0, 500);
     if (!text) return false;
+    if (!liveLoungeUnsub) startLiveChatListeners(currentUser);
     const senderUsername = getValidCurrentUsername();
     await addDoc(collection(db, 'loungeMessages'), {
         senderUid: currentUser.uid,
@@ -526,6 +527,7 @@ async function sendDirectMessage(otherUid, rawText) {
     if (!otherUid || otherUid === currentUser.uid) return false;
     const text = String(rawText || '').trim().slice(0, 500);
     if (!text) return false;
+    if (!liveDirectChatsUnsub) startLiveChatListeners(currentUser);
     const senderUsername = getValidCurrentUsername();
     const participants = [currentUser.uid, otherUid].sort();
     const chatId = participants.join('__');
@@ -555,7 +557,7 @@ async function sendDirectMessage(otherUid, rawText) {
         text,
         createdAt: serverTimestamp()
     });
-    attachDirectChatMessagesListener(chatId);
+    attachDirectChatMessagesListener(chatId, true);
     markLiveChatRead(`live_dm_${otherUid}`);
     return true;
 }
@@ -821,9 +823,6 @@ function renderAccountPanel() {
                 </div>
             </div>
         `;
-    }
-    if (typeof window.refreshPersonnelViews === 'function') {
-        window.refreshPersonnelViews();
     }
 }
 
@@ -1615,6 +1614,9 @@ async function saveAvatarSelection() {
     currentAvatar = sanitizeAvatar(draftAvatar);
     saveLocalAvatar(currentAvatar);
     renderAccountPanel();
+    if (typeof window.refreshPersonnelViews === 'function') {
+        window.refreshPersonnelViews();
+    }
 
     if (currentUser && typeof window.getGameSaveSnapshot === 'function') {
         if (saveBtn) {
@@ -1797,6 +1799,9 @@ onAuthStateChanged(auth, async user => {
             await hydrateUserFromCloud(user, { preferLocalSnapshot: false });
         }
         startLiveChatListeners(user);
+        if (typeof window.refreshPersonnelViews === 'function') {
+            window.refreshPersonnelViews();
+        }
     } else {
         stopLiveChatListeners();
         currentProfile = null;
@@ -1805,6 +1810,9 @@ onAuthStateChanged(auth, async user => {
             evaluateAchievements(window.getGameSaveSnapshot(), { showToasts: false });
         }
         renderAccountPanel();
+        if (typeof window.refreshPersonnelViews === 'function') {
+            window.refreshPersonnelViews();
+        }
     }
 });
 
@@ -1813,3 +1821,6 @@ if (typeof window.getGameSaveSnapshot === 'function') {
     evaluateAchievements(window.getGameSaveSnapshot(), { showToasts: false });
 }
 renderAccountPanel();
+if (typeof window.refreshPersonnelViews === 'function') {
+    window.refreshPersonnelViews();
+}

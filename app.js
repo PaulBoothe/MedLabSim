@@ -379,6 +379,7 @@
         let isResettingGame = false;
         let currentDay = 1; let currentBudget = gameConfig.startingBudget;
         let cumulativeSendOutCount = 0; let cumulativeSendOutCost = 0;
+        let activeWaivedTestingDays = 0; let activeNonWaivedTestingDays = 0;
         const complianceState = {
             certificate: null,
             certificationPath: null,
@@ -448,14 +449,15 @@
                 waived: true,
                 requiredComplexity: 'waived',
                 machineCapacity: 20,
-                shiftLoad: 0.55,
+                dailyDemandCap: 20,
+                shiftLoad: 0.45,
                 staffThroughput: { mla: 20, mlt: 20, mls: 20, lead_tech: 20 },
                 allowedRoles: ['mla', 'mlt', 'mls', 'lead_tech'],
                 reagentCostPerTest: 0.90,
                 abnormalSendOutRate: 0.25,
                 manualDiffSendOutRate: 0.25,
                 dailyServiceContract: 0,
-                summary: 'CLIA-waived benchtop hematology analyzer for starter CBC testing (20 samples/day, 55% staff shift load). High 25% abnormal send-out rate; snap waived benches next to it to share 1 MLA.',
+                summary: 'CLIA-waived benchtop hematology analyzer for starter CBC testing (up to 20/day clinic demand cap, 45% staff shift load). High 25% abnormal send-out rate; snap waived benches next to it to share 1 MLA.',
                 ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Point-of-Care Hematology</h3>
                     <ul><li>Follow manufacturer instructions for use (IFU) and run built-in electronic checks.</li><li>Flagged abnormal specimens (25%) require referral send-out to a moderate/high-complexity laboratory.</li></ul>`,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="18" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="66" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="14" y="20" width="68" height="62" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.8"/><path d="M14 27a7 7 0 0 1 7-7h54a7 7 0 0 1 7 7v5H14v-5Z" fill="#0d9488"/><rect x="20" y="24.5" width="22" height="3" rx="1.2" fill="#ccfbf1"/><circle cx="71" cy="26" r="2" fill="#4ade80"/><rect x="20" y="37" width="32" height="22" rx="3" fill="#061626" stroke="#475569" stroke-width="1.5"/><rect x="24" y="41" width="14" height="2.4" rx="1" fill="#2dd4bf"/><rect x="24" y="46" width="11" height="2.4" rx="1" fill="#38bdf8"/><rect x="24" y="51" width="16" height="2.4" rx="1" fill="#f87171"/><path d="M40 53c1.5-5 3.5-5 5-1 1-2.5 2-2.5 3.5 1" fill="none" stroke="#4ade80" stroke-width="1.5" stroke-linecap="round"/><rect x="57" y="37" width="19" height="32" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="66.5" y1="39" x2="66.5" y2="48" stroke="#cbd5e1" stroke-width="2"/><rect x="62" y="48" width="9" height="3.8" rx="1.2" fill="#a855f7"/><rect x="63" y="51.8" width="7" height="12" rx="1.2" fill="#dc2626"/><rect x="63.8" y="54" width="5.4" height="4.5" fill="#f8fafc" opacity="0.92"/><rect x="20" y="64" width="32" height="12" rx="2.5" fill="#cbd5e1"/><circle cx="28" cy="70" r="3.4" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="36" y="68" width="12" height="4" rx="1.5" fill="#0f172a"/></svg>`
@@ -475,17 +477,74 @@
                 waived: true,
                 requiredComplexity: 'waived',
                 machineCapacity: 10,
-                shiftLoad: 0.25,
+                dailyDemandCap: 10,
+                shiftLoad: 0.20,
                 staffThroughput: { mla: 10, mlt: 10, mls: 10, lead_tech: 10 },
                 allowedRoles: ['mla', 'mlt', 'mls', 'lead_tech'],
                 reagentCostPerTest: 0.60,
                 abnormalSendOutRate: 0.03,
                 manualDiffSendOutRate: 0.03,
                 dailyServiceContract: 0,
-                summary: 'CLIA-waived qualitative urine hCG cassette station ($8.61/test · 10/day · 25% shift load). Snap next to your starter analyzer to share 1 MLA’s shift for high-margin add-on revenue.',
+                summary: 'CLIA-waived qualitative urine hCG cassette station ($8.61/test · 10/day lab-wide demand cap · 20% shift load). Snap next to your starter analyzer to share 1 MLA’s shift.',
                 ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Qualitative Urine hCG</h3>
                     <ul><li>Dispense 3 drops of urine into the cassette sample well, start the 3-minute timer, and confirm the internal procedural Control (C) line appears.</li><li>Run external positive &amp; negative controls with each new lot/shipment. Rare equivocal/quantitative requests (3%) reflex to serum β-hCG send-out.</li></ul>`,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="16" width="76" height="66" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/><path d="M10 24a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v5H10v-5Z" fill="#db2777"/><rect x="16" y="21" width="24" height="3" rx="1.2" fill="#fce7f3"/><circle cx="75" cy="22.5" r="2" fill="#4ade80"/><rect x="16" y="34" width="22" height="40" rx="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.4"/><circle cx="27" cy="43" r="4" fill="#fde047" stroke="#ca8a04" stroke-width="1.2"/><rect x="21" y="51" width="12" height="17" rx="2" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/><line x1="23" y1="56" x2="31" y2="56" stroke="#ec4899" stroke-width="2.2"/><line x1="23" y1="62" x2="31" y2="62" stroke="#ec4899" stroke-width="2.2"/><rect x="43" y="34" width="37" height="19" rx="3.5" fill="#0f172a" stroke="#475569" stroke-width="1.4"/><text x="61.5" y="47" text-anchor="middle" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#4ade80">03:00</text><rect x="45" y="58" width="16" height="17" rx="2.5" fill="#fef08a" stroke="#ca8a04" stroke-width="1.4"/><rect x="44" y="55" width="18" height="4" rx="1.5" fill="#f97316"/><path d="M67 73l9-14 3 2-9 14-3-2Z" fill="#cbd5e1" stroke="#475569" stroke-width="1"/><circle cx="77" cy="59" r="3.2" fill="#38bdf8"/></svg>`
+            },
+            {
+                id: 'urinalysis_dipstick_station',
+                tierLabel: 'Tier 1 · Waived Rapid Test · CLIA-Waived',
+                name: 'Waived Urinalysis Dipstick Bench',
+                testLabel: 'UA Dipstick',
+                revenuePerTest: 4.50,
+                price: 450,
+                color: '#0f172a',
+                w: 66,
+                h: 66,
+                abv: 'UA',
+                floorLabel: 'UA Dipstick',
+                waived: true,
+                requiredComplexity: 'waived',
+                machineCapacity: 15,
+                dailyDemandCap: 15,
+                shiftLoad: 0.15,
+                staffThroughput: { mla: 15, mlt: 15, mls: 15, lead_tech: 15 },
+                allowedRoles: ['mla', 'mlt', 'mls', 'lead_tech'],
+                reagentCostPerTest: 0.45,
+                abnormalSendOutRate: 0.08,
+                manualDiffSendOutRate: 0.08,
+                dailyServiceContract: 0,
+                summary: 'CLIA-waived chemical urinalysis dipstick & reflectance reader ($4.50/test · 15/day lab-wide demand cap · 15% shift load). Snap into your waived workcell to share 1 MLA.',
+                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Chemical Urinalysis Dipstick</h3>
+                    <ul><li>Keep reagent strip bottle tightly capped with desiccant and check expiration before dipping into well-mixed, room-temperature urine.</li><li>Read each chemical pad at the exact IFU timing (or place on the waived reflectance strip reader). Positive leukocyte/nitrite or blood flags (8%) reflex to microscopic UA/culture send-out.</li></ul>`,
+                icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="16" width="76" height="66" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/><path d="M10 24a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v5H10v-5Z" fill="#d97706"/><rect x="16" y="21" width="24" height="3" rx="1.2" fill="#fef3c7"/><circle cx="75" cy="22.5" r="2" fill="#4ade80"/><rect x="16" y="35" width="20" height="39" rx="3" fill="#f8fafc" stroke="#64748b" stroke-width="1.4"/><rect x="18" y="32" width="16" height="5" rx="1.5" fill="#475569"/><rect x="20" y="42" width="12" height="5" fill="#fde047"/><rect x="20" y="49" width="12" height="5" fill="#4ade80"/><rect x="20" y="56" width="12" height="5" fill="#38bdf8"/><rect x="20" y="63" width="12" height="5" fill="#a855f7"/><rect x="42" y="34" width="38" height="22" rx="3.5" fill="#0f172a" stroke="#475569" stroke-width="1.4"/><rect x="46" y="38" width="30" height="10" rx="1.5" fill="#06202a"/><text x="61" y="46" text-anchor="middle" font-family="Courier New, monospace" font-size="8" font-weight="700" fill="#fde047">UA READY</text><rect x="47" y="50" width="28" height="3" rx="1" fill="#334155"/><rect x="44" y="61" width="34" height="9" rx="2" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/><rect x="48" y="63.5" width="4" height="4" fill="#eab308"/><rect x="54" y="63.5" width="4" height="4" fill="#22c55e"/><rect x="60" y="63.5" width="4" height="4" fill="#38bdf8"/><rect x="66" y="63.5" width="4" height="4" fill="#f97316"/><rect x="72" y="63.5" width="4" height="4" fill="#ec4899"/></svg>`
+            },
+            {
+                id: 'rapid_strep_flu_station',
+                tierLabel: 'Tier 1 · Waived Rapid Test · CLIA-Waived',
+                name: 'Waived Rapid Strep / Flu Bench',
+                testLabel: 'Strep / Flu',
+                revenuePerTest: 14.50,
+                price: 650,
+                color: '#0f172a',
+                w: 66,
+                h: 66,
+                abv: 'RESP',
+                floorLabel: 'Strep / Flu',
+                waived: true,
+                requiredComplexity: 'waived',
+                machineCapacity: 12,
+                dailyDemandCap: 12,
+                shiftLoad: 0.20,
+                staffThroughput: { mla: 12, mlt: 12, mls: 12, lead_tech: 12 },
+                allowedRoles: ['mla', 'mlt', 'mls', 'lead_tech'],
+                reagentCostPerTest: 3.20,
+                abnormalSendOutRate: 0.10,
+                manualDiffSendOutRate: 0.10,
+                dailyServiceContract: 0,
+                summary: 'CLIA-waived rapid Group A Strep & Influenza A/B bench ($14.50/test · 12/day lab-wide demand cap · 20% shift load). High-margin waived respiratory testing for your starter workcell.',
+                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Rapid Group A Strep &amp; Influenza A/B</h3>
+                    <ul><li>Extract throat or nasopharyngeal swab in reagent tube per manufacturer IFU, dispense into the cartridge, and verify the internal Control (C) line within the exact read window.</li><li>Run external positive &amp; negative swab controls with each new kit lot/shipment. Negative pediatric Group A Strep screens and discordant flu specimens (10%) reflex to backup culture/PCR send-out.</li></ul>`,
+                icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="16" width="76" height="66" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/><path d="M10 24a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v5H10v-5Z" fill="#0284c7"/><rect x="16" y="21" width="24" height="3" rx="1.2" fill="#e0f2fe"/><circle cx="75" cy="22.5" r="2" fill="#4ade80"/><rect x="15" y="34" width="38" height="24" rx="3.5" fill="#0f172a" stroke="#475569" stroke-width="1.4"/><text x="34" y="44" text-anchor="middle" font-family="Courier New, monospace" font-size="8" font-weight="700" fill="#38bdf8">GAS / FLU</text><rect x="20" y="48" width="28" height="5" rx="1.5" fill="#1e293b"/><rect x="22" y="49.5" width="10" height="2" fill="#4ade80"/><rect x="35" y="49.5" width="10" height="2" fill="#f43f5e"/><rect x="16" y="63" width="36" height="12" rx="2.5" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/><line x1="24" y1="66" x2="24" y2="72" stroke="#0284c7" stroke-width="2.2"/><line x1="32" y1="66" x2="32" y2="72" stroke="#ef4444" stroke-width="2.2"/><line x1="40" y1="66" x2="40" y2="72" stroke="#22c55e" stroke-width="2.2"/><rect x="60" y="38" width="8" height="34" rx="3" fill="#bae6fd" stroke="#0284c7" stroke-width="1.3"/><rect x="60" y="54" width="8" height="18" rx="2" fill="#38bdf8" opacity="0.6"/><line x1="64" y1="30" x2="64" y2="56" stroke="#f8fafc" stroke-width="2"/><circle cx="64" cy="57" r="2.5" fill="#f8fafc"/><rect x="73" y="42" width="8" height="30" rx="3" fill="#fecdd3" stroke="#e11d48" stroke-width="1.3"/><rect x="73" y="56" width="8" height="16" rx="2" fill="#fb7185" opacity="0.65"/></svg>`
             },
             {
                 id: 'mid_range_analyzer',
@@ -501,15 +560,20 @@
                 floorLabel: 'Mid Heme',
                 waived: false,
                 requiredComplexity: 'moderate',
+                supportsReagentRental: true,
+                reagentRentalReqType: 'waived',
+                reagentRentalMinActiveDays: 20,
                 machineCapacity: 120,
                 shiftLoad: 0.80,
                 staffThroughput: { mlt: 85, mls: 120, lead_tech: 120 },
                 allowedRoles: ['mlt', 'mls', 'lead_tech'],
                 reagentCostPerTest: 1.45,
+                reagentRentalCostPerTest: 2.65,
+                dailyServiceContract: 18,
+                reagentRentalDailyFee: 32,
                 abnormalSendOutRate: 0.10,
                 manualDiffSendOutRate: 0.02,
-                dailyServiceContract: 18,
-                summary: '5-part differential benchtop hematology analyzer (85–120 CBCs/day per tech, 80% shift load). Cuts abnormal send-outs to 10% (2% w/ manual diff).',
+                summary: '5-part differential benchtop hematology analyzer (85–120 CBCs/day per tech, 80% shift load). Cuts abnormal send-outs to 10% (2% w/ manual diff). Available via capital purchase or $0-upfront Reagent Rental (after 20 active waived testing days).',
                 ifu: hematologyIfuHtml,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="73" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="8" y="10" width="50" height="47" rx="5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><path d="M8 15a5 5 0 0 1 5-5h40a5 5 0 0 1 5 5v4H8v-4Z" fill="#0284c7"/><rect x="12" y="13" width="16" height="2.5" rx="1" fill="#e0f2fe"/><circle cx="48" cy="14.2" r="1.6" fill="#4ade80"/><circle cx="53" cy="14.2" r="1.6" fill="#38bdf8"/><rect x="12" y="22" width="30" height="29" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/><path d="M14 24h9l-9 11V24Z" fill="#ffffff" opacity="0.06"/><path d="M16 25c4 0 5 3 8 3" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><path d="M38 25c-4 0-5 3-8 3" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-linecap="round"/><rect x="24" y="23" width="6" height="9" rx="1.5" fill="#94a3b8"/><rect x="25.5" y="25" width="3" height="5" fill="#e2e8f0"/><line x1="27" y1="32" x2="27" y2="39" stroke="#cbd5e1" stroke-width="1.6"/><rect x="23" y="38" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="24" y="41.2" width="6" height="8" rx="1" fill="#dc2626"/><rect x="24.5" y="42.5" width="5" height="3.2" fill="#f8fafc" opacity="0.9"/><rect x="22" y="48.5" width="10" height="2" rx="1" fill="#475569"/><rect x="45" y="22" width="9" height="29" rx="2" fill="#cbd5e1"/><circle cx="49.5" cy="27.5" r="3" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="47" y="33" width="5" height="2" rx="1" fill="#38bdf8"/><rect x="46.5" y="38" width="6" height="10" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="1"/><rect x="57" y="37" width="6" height="8" rx="1" fill="#475569"/><rect x="60" y="13" width="31" height="32" rx="3.5" fill="#0f172a" stroke="#64748b" stroke-width="1.8"/><rect x="62.5" y="15.5" width="26" height="24" rx="2" fill="#061626"/><line x1="65" y1="32" x2="77" y2="32" stroke="#334155" stroke-width="1"/><line x1="65" y1="18" x2="65" y2="32" stroke="#334155" stroke-width="1"/><circle cx="67.5" cy="29.5" r="1.2" fill="#38bdf8"/><circle cx="69.5" cy="28.5" r="1.1" fill="#38bdf8"/><circle cx="68.5" cy="27" r="1" fill="#38bdf8"/><circle cx="71" cy="25.5" r="1.2" fill="#4ade80"/><circle cx="72.5" cy="26.5" r="1" fill="#4ade80"/><circle cx="73" cy="22" r="1.4" fill="#a855f7"/><circle cx="74.8" cy="23.2" r="1.2" fill="#a855f7"/><circle cx="71.5" cy="21" r="1.1" fill="#a855f7"/><circle cx="75.2" cy="20" r="1" fill="#fbbf24"/><rect x="79" y="18.5" width="8" height="1.8" rx="0.8" fill="#38bdf8"/><rect x="79" y="21.8" width="6.5" height="1.8" rx="0.8" fill="#4ade80"/><rect x="79" y="25.1" width="7.5" height="1.8" rx="0.8" fill="#f87171"/><path d="M78.5 32c1.5-5 3.5-5 5-1.5 1.2-2.5 2.5-2.5 3.8 1.5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/><rect x="64" y="35.5" width="16" height="2" rx="1" fill="#1e3a5f"/><circle cx="85" cy="36.5" r="1.5" fill="#4ade80"/><rect x="6" y="54" width="84" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="6" y="54" width="84" height="4" rx="2" fill="#cbd5e1"/><rect x="11" y="59" width="74" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="13" y="76" width="70" height="3.5" rx="1" fill="#1e293b"/><rect x="17" y="67.5" width="58" height="11" rx="2" fill="#0284c7" stroke="#38bdf8" stroke-width="1"/><rect x="19" y="73.5" width="54" height="3.5" rx="1" fill="#0369a1"/><g><rect x="21" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="21.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="21.8" y="62.5" width="4.9" height="8.5" rx="0.8" fill="#dc2626"/><rect x="22.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="32" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="32.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="32.8" y="62" width="4.9" height="9" rx="0.8" fill="#dc2626"/><rect x="33.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="43" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="43.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="43.8" y="63" width="4.9" height="8" rx="0.8" fill="#dc2626"/><rect x="44.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="54" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="54.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="54.8" y="62.2" width="4.9" height="8.8" rx="0.8" fill="#dc2626"/><rect x="55.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="65" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="65.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="65.8" y="62.8" width="4.9" height="8.2" rx="0.8" fill="#dc2626"/><rect x="66.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/></g><rect x="78" y="63" width="4.5" height="13" rx="1.5" fill="#1e293b" stroke="#475569" stroke-width="1"/><circle cx="80.2" cy="66.5" r="1.2" fill="#4ade80"/><rect x="79.2" y="70" width="2" height="4" rx="0.8" fill="#38bdf8"/></svg>`
             },
@@ -528,7 +592,8 @@
                 waived: false,
                 requiredComplexity: 'moderate',
                 supportsReagentRental: true,
-                reagentRentalMinDay: 30,
+                reagentRentalReqType: 'nonwaived',
+                reagentRentalMinActiveDays: 60,
                 machineCapacity: 350,
                 shiftLoad: 0.75,
                 staffThroughput: { mlt: 250, mls: 350, lead_tech: 350 },
@@ -539,7 +604,7 @@
                 reagentRentalDailyFee: 55,
                 abnormalSendOutRate: 0.06,
                 manualDiffSendOutRate: 0.01,
-                summary: 'Autoloader-boosted flagship hematology analyzer (250–350 CBCs/day per tech, 75% shift load). Available via capital purchase or $0-upfront Reagent Rental (Day 30+).',
+                summary: 'Autoloader-boosted flagship hematology analyzer (250–350 CBCs/day per tech, 75% shift load). Available via capital purchase or $0-upfront Reagent Rental (requires 60 days of active non-waived testing).',
                 ifu: hematologyIfuHtml,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="86" width="12" height="5" rx="2" fill="#334155"/><rect x="76" y="86" width="12" height="5" rx="2" fill="#334155"/><rect x="5" y="8" width="54" height="48" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/><path d="M5 13a5 5 0 0 1 5-5h44a5 5 0 0 1 5 5v5H5v-5Z" fill="#4f46e5"/><rect x="9" y="11.5" width="20" height="2.8" rx="1" fill="#e0e7ff"/><rect x="33" y="11.5" width="10" height="2.8" rx="1" fill="#fbbf24"/><circle cx="50" cy="13" r="1.7" fill="#4ade80"/><circle cx="55" cy="13" r="1.7" fill="#38bdf8"/><rect x="9" y="21" width="22" height="30" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="20" y1="23" x2="20" y2="36" stroke="#cbd5e1" stroke-width="1.8"/><rect x="16" y="36" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="17" y="39.2" width="6" height="9" rx="1" fill="#dc2626"/><rect x="34" y="21" width="21" height="30" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="44.5" y1="23" x2="44.5" y2="36" stroke="#cbd5e1" stroke-width="1.8"/><rect x="40.5" y="36" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="41.5" y="39.2" width="6" height="9" rx="1" fill="#dc2626"/><rect x="61" y="10" width="31" height="36" rx="3.5" fill="#0f172a" stroke="#a78bfa" stroke-width="1.8"/><rect x="63.5" y="12.5" width="26" height="27" rx="2" fill="#061626"/><circle cx="67.5" cy="27" r="1.4" fill="#38bdf8"/><circle cx="70" cy="25" r="1.4" fill="#4ade80"/><circle cx="73" cy="21" r="1.6" fill="#a855f7"/><circle cx="75.5" cy="18.5" r="1.3" fill="#fbbf24"/><rect x="79" y="16" width="8" height="2" rx="0.8" fill="#38bdf8"/><rect x="79" y="20" width="7" height="2" rx="0.8" fill="#4ade80"/><rect x="79" y="24" width="8" height="2" rx="0.8" fill="#f43f5e"/><path d="M66 34c3-5 6-5 9-1 2-3 5-3 9 1" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round"/><rect x="4" y="54" width="88" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="4" y="54" width="88" height="4" rx="2" fill="#c7d2fe"/><rect x="8" y="59" width="80" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="11" y="67.5" width="74" height="11" rx="2" fill="#4338ca" stroke="#818cf8" stroke-width="1"/><g><rect x="14" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="14.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="24" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="24.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="34" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="34.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="44" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="44.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="54" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="54.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="64" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="64.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/><rect x="74" y="56.5" width="6" height="3.5" rx="1" fill="#a855f7"/><rect x="74.7" y="62.2" width="4.6" height="8.5" fill="#dc2626"/></g></svg>`
             }
@@ -820,6 +885,8 @@
                 currentBudget,
                 cumulativeSendOutCount,
                 cumulativeSendOutCost,
+                activeWaivedTestingDays,
+                activeNonWaivedTestingDays,
                 complianceState,
                 delegationState,
                 completedClinicalConsults,
@@ -906,6 +973,8 @@
             currentBudget = gameConfig.startingBudget;
             cumulativeSendOutCount = 0;
             cumulativeSendOutCost = 0;
+            activeWaivedTestingDays = 0;
+            activeNonWaivedTestingDays = 0;
             pendingTurnEvents = [];
             highlightQcOnDetailId = null;
             Object.assign(complianceState, {
@@ -991,6 +1060,8 @@
             if (Number.isFinite(save.currentBudget)) currentBudget = save.currentBudget;
             if (Number.isFinite(save.cumulativeSendOutCount)) cumulativeSendOutCount = Math.max(0, Math.floor(save.cumulativeSendOutCount));
             if (Number.isFinite(save.cumulativeSendOutCost)) cumulativeSendOutCost = Math.max(0, save.cumulativeSendOutCost);
+            if (Number.isFinite(save.activeWaivedTestingDays)) activeWaivedTestingDays = Math.max(0, Math.floor(save.activeWaivedTestingDays));
+            if (Number.isFinite(save.activeNonWaivedTestingDays)) activeNonWaivedTestingDays = Math.max(0, Math.floor(save.activeNonWaivedTestingDays));
             if (save.complianceState && typeof save.complianceState === 'object') Object.assign(complianceState, save.complianceState);
             complianceState.manualDiffEnabled = Boolean(complianceState.manualDiffEnabled);
             complianceState.deficiencies = Array.isArray(complianceState.deficiencies) ? complianceState.deficiencies : [];
@@ -2120,6 +2191,9 @@
             let sendOutCount = 0;
             let sendOutCost = 0;
             let serviceCost = 0;
+            let hasActiveWaivedRun = false;
+            let hasActiveNonWaivedRun = false;
+            const remainingDemandByCatalog = new Map();
             const analyzerBreakdown = [];
 
             ownedInstruments.forEach(inst => {
@@ -2135,7 +2209,24 @@
                 const totalWorkerLoad = worker ? (workerShiftLoad.get(worker.id) || 0) : 0;
                 const shiftScale = totalWorkerLoad > 1 ? (1 / totalWorkerLoad) : 1;
                 const rawVolume = canRun ? Math.min(catalog.machineCapacity, staffCap) : 0;
-                const volume = canRun ? Math.max(1, Math.round(rawVolume * shiftScale)) : 0;
+                let volume = canRun ? Math.max(1, Math.round(rawVolume * shiftScale)) : 0;
+                let demandCapped = false;
+                const dailyDemandCap = Number.isFinite(catalog.dailyDemandCap) ? catalog.dailyDemandCap : null;
+                if (canRun && dailyDemandCap !== null) {
+                    if (!remainingDemandByCatalog.has(catalog.id)) {
+                        remainingDemandByCatalog.set(catalog.id, dailyDemandCap);
+                    }
+                    const remaining = remainingDemandByCatalog.get(catalog.id);
+                    if (volume > remaining) {
+                        volume = Math.max(0, remaining);
+                        demandCapped = true;
+                    }
+                    remainingDemandByCatalog.set(catalog.id, Math.max(0, remaining - volume));
+                }
+                if (volume > 0) {
+                    if (catalog.waived) hasActiveWaivedRun = true;
+                    else hasActiveNonWaivedRun = true;
+                }
                 const testLabel = catalog.testLabel || 'CBC';
                 const unitPrice = Math.round((catalog.revenuePerTest ?? gameConfig.revenuePerTest) * revenueBonus * 100) / 100;
                 const unitReagent = isRental ? (catalog.reagentRentalCostPerTest || catalog.reagentCostPerTest) : catalog.reagentCostPerTest;
@@ -2162,6 +2253,8 @@
                     isRental,
                     workerTitle: worker ? getPersonnelShortLabel(worker) : 'Unassigned',
                     machineCapacity: catalog.machineCapacity,
+                    dailyDemandCap,
+                    demandCapped,
                     staffCapacity: staffCap,
                     shiftLoadPct: Math.round((catalog.shiftLoad ?? 0.5) * 100),
                     workerShiftPct: Math.round(totalWorkerLoad * 100),
@@ -2188,6 +2281,8 @@
                 revenueBonus,
                 testingAllowed,
                 manualDiffActive,
+                hasActiveWaivedRun,
+                hasActiveNonWaivedRun,
                 totalVolume,
                 grossRevenue: Math.round(grossRevenue * 100) / 100,
                 reagentCost: Math.round(reagentCost * 100) / 100,
@@ -2205,6 +2300,8 @@
         function advanceShift() {
             currentDay++;
             const fin = calculateDailyFinancials();
+            if (fin.hasActiveWaivedRun) activeWaivedTestingDays++;
+            if (fin.hasActiveNonWaivedRun) activeNonWaivedTestingDays++;
             currentBudget = Math.round((currentBudget + fin.dailyNet) * 100) / 100;
             cumulativeSendOutCount += fin.sendOutCount;
             cumulativeSendOutCost = Math.round((cumulativeSendOutCost + fin.sendOutCost) * 100) / 100;
@@ -2364,13 +2461,16 @@
             const incomeRowsHtml = fin.analyzerBreakdown.length
                 ? fin.analyzerBreakdown.map(row => {
                     const scaleNote = row.shiftScale < 1 ? ` · shared shift ${Math.round(row.shiftScale * 100)}%` : '';
+                    const capNote = row.demandCapped && row.dailyDemandCap ? ` · clinic demand cap ${row.dailyDemandCap}/day` : '';
                     const formula = row.volume > 0
-                        ? `min(Machine ${row.machineCapacity}, ${row.workerTitle} ${row.staffCapacity})${scaleNote} = <strong>${row.volume} ${row.testLabel}</strong> × $${row.unitPrice.toFixed(2)}`
-                        : (row.status !== 'Online'
-                            ? `Offline (0 ${row.testLabel}/day)`
-                            : !fin.testingAllowed
-                                ? 'Paused — CLIA certificate required / testing disabled'
-                                : `No qualified staff assigned (0 ${row.testLabel}/day)`);
+                        ? `min(Machine ${row.machineCapacity}, ${row.workerTitle} ${row.staffCapacity})${scaleNote}${capNote} = <strong>${row.volume} ${row.testLabel}</strong> × $${row.unitPrice.toFixed(2)}`
+                        : (row.demandCapped && row.dailyDemandCap
+                            ? `0 ${row.testLabel}/day — lab-wide clinic demand cap (${row.dailyDemandCap}/day) already met by another bench`
+                            : row.status !== 'Online'
+                                ? `Offline (0 ${row.testLabel}/day)`
+                                : !fin.testingAllowed
+                                    ? 'Paused — CLIA certificate required / testing disabled'
+                                    : `No qualified staff assigned (0 ${row.testLabel}/day)`);
                     return `<div class="budget-math-row"><div><strong>${row.name}</strong><span class="budget-formula">${formula}</span></div><strong class="${row.revenue > 0 ? 'net-positive' : 'budget-zero'}">+$${row.revenue.toFixed(2)}</strong></div>`;
                 }).join('')
                 : '<div class="budget-math-row"><div><strong>No Analyzers Installed</strong><span class="budget-formula">Purchase an analyzer and assign qualified staff to generate test revenue.</span></div><strong class="budget-zero">+$0.00</strong></div>';
@@ -2833,6 +2933,40 @@
                         }
                     ],
                     takeaway: 'Never run a clotted EDTA tube — clots falsely depress platelets/cell counts and clog analyzer aspiration probes. Reject and request a redraw.'
+                },
+                {
+                    id: 'mla_ua_dipstick_timing',
+                    title: 'Open Urinalysis Strip Bottle & Pad Timing',
+                    isEligible: ctx => ctx.runningUrinalysis,
+                    steps: [
+                        {
+                            text: 'Hi Director — on our Waived Urinalysis Dipstick Bench, I noticed the reagent strip bottle cap was left off overnight and the strips look slightly discolored. Should I use them anyway so we don’t waste supplies?',
+                            choices: [
+                                { text: 'No — discard moisture-exposed or discolored strips, open a fresh unexpired bottle, keep the desiccant cap tightly closed, and run external controls per IFU.', best: true, reply: 'Good call! I discarded the moisture-damaged strips, opened a fresh sealed bottle, verified external QC controls, and reminded everyone to recap immediately after pulling a strip.' },
+                                { text: 'Yes — dipstick pads still work fine even if exposed to humidity overnight.', best: false, reply: 'Humidity rapidly degrades chemical reagent pads (especially leukocyte esterase, nitrite, and glucose), producing false results — manufacturer IFU requires discarding exposed/discolored strips!' },
+                                { text: 'Leave the strip soaking in the urine cup for 5 minutes to reactivate the dried pads.', best: false, reply: 'Over-soaking washes reagent dyes off the pads and causes pad run-over! Dip briefly, blot the edge, and read at the exact IFU timing.' },
+                                { text: 'Only report the pads that still look normal and guess the rest.', best: false, reply: 'Never partially report or guess from compromised reagent strips — open a fresh sealed lot and verify controls per IFU.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Keep CLIA-waived urinalysis dipstick bottles tightly capped with desiccant, discard discolored/moisture-exposed strips, and follow exact IFU read timings.'
+                },
+                {
+                    id: 'mla_rapid_strep_backup',
+                    title: 'Negative Pediatric Rapid Group A Strep',
+                    isEligible: ctx => ctx.runningRapidStrepFlu,
+                    steps: [
+                        {
+                            text: 'Quick question on our Waived Rapid Strep / Flu Bench: a 7-year-old clinic patient with fever and exudative pharyngitis just tested NEGATIVE on the rapid Group A Strep antigen cartridge (Control line passed). Are we finished?',
+                            choices: [
+                                { text: 'No — per manufacturer IFU and clinical guidelines, negative rapid Group A Strep tests in children/adolescents should reflex to a backup throat culture (or molecular PCR) send-out.', best: true, reply: 'Got it! I documented the negative rapid antigen result and routed the backup throat swab to our reference lab for Group A Strep culture to protect against missed rheumatic fever.' },
+                                { text: 'Yes — a negative rapid antigen test rules out Group A Strep 100% of the time in children.', best: false, reply: 'Rapid Group A Strep antigen tests have lower sensitivity (~70–90%) in children — IFU and guidelines require backup throat culture/PCR on negative pediatric screens!' },
+                                { text: 'Wait 30 minutes past the read window to see if a positive line appears later.', best: false, reply: 'Reading past the IFU read window causes false-positive lines! Honor the exact read time and send a backup throat culture per protocol.' },
+                                { text: 'Report it as Positive just to be safe.', best: false, reply: 'Never falsify a negative result as positive — report the rapid screen accurately and send the backup culture/PCR per IFU.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Follow rapid Group A Strep IFU strictly: negative rapid antigen screens in pediatric patients require backup throat culture or molecular testing.'
                 }
             ],
             mlt: [
@@ -2981,6 +3115,8 @@
             const hasAnyInstrument = ownedInstruments.length > 0;
             const hasPocHeme = ownedInstruments.some(i => i.catalogId === 'benchtop_poc_analyzer');
             const hasUrineHcg = ownedInstruments.some(i => i.catalogId === 'urine_hcg_station');
+            const hasUrinalysis = ownedInstruments.some(i => i.catalogId === 'urinalysis_dipstick_station');
+            const hasRapidStrepFlu = ownedInstruments.some(i => i.catalogId === 'rapid_strep_flu_station');
             const hasMidRange = ownedInstruments.some(i => i.catalogId === 'mid_range_analyzer');
             const hasTopTier = ownedInstruments.some(i => i.catalogId === 'top_tier_analyzer');
             const hasNonWaived = ownedInstruments.some(i => !isWaivedInstrument(i));
@@ -2989,6 +3125,8 @@
             const isOnline = inst => inst.status === 'Online' && Boolean(inst.staffAssignmentId);
             const runningPocHeme = ownedInstruments.some(i => i.catalogId === 'benchtop_poc_analyzer' && isOnline(i));
             const runningUrineHcg = ownedInstruments.some(i => i.catalogId === 'urine_hcg_station' && isOnline(i));
+            const runningUrinalysis = ownedInstruments.some(i => i.catalogId === 'urinalysis_dipstick_station' && isOnline(i));
+            const runningRapidStrepFlu = ownedInstruments.some(i => i.catalogId === 'rapid_strep_flu_station' && isOnline(i));
             const runningMidRange = ownedInstruments.some(i => i.catalogId === 'mid_range_analyzer' && isOnline(i));
             const runningTopTier = ownedInstruments.some(i => i.catalogId === 'top_tier_analyzer' && isOnline(i));
             const runningNonWaivedHeme = ownedInstruments.some(i => isModerateOrHighHematologyAnalyzer(i) && isOnline(i));
@@ -3006,6 +3144,8 @@
                 hasAnyInstrument,
                 hasPocHeme,
                 hasUrineHcg,
+                hasUrinalysis,
+                hasRapidStrepFlu,
                 hasMidRange,
                 hasTopTier,
                 hasNonWaived,
@@ -3013,6 +3153,8 @@
                 hasUnverifiedNonWaived,
                 runningPocHeme,
                 runningUrineHcg,
+                runningUrinalysis,
+                runningRapidStrepFlu,
                 runningMidRange,
                 runningTopTier,
                 runningNonWaivedHeme,
@@ -3067,11 +3209,11 @@
             },
             {
                 id: 'vendor_waived_workcell_addon',
-                title: 'Adding a Waived Pregnancy Bench to Your Workcell',
-                isEligible: ctx => ctx.runningPocHeme && !ctx.hasUrineHcg && !ctx.hasNonWaived,
+                title: 'Adding Waived Rapid Tests to Your Workcell',
+                isEligible: ctx => ctx.runningPocHeme && (!ctx.hasUrineHcg || !ctx.hasUrinalysis || !ctx.hasRapidStrepFlu) && !ctx.hasNonWaived,
                 steps: [
                     {
-                        text: 'Hi Director — {VENDOR_NAME} checking in! You have your Benchtop POC Hematology Analyzer on the floor, but you haven’t added a Waived Urine Pregnancy Test Bench yet. If you snap one next to your starter analyzer into a shared workcell, how does that affect staffing and CLIA compliance?',
+                        text: 'Hi Director — {VENDOR_NAME} checking in! You have your Benchtop POC Hematology Analyzer running, and your MLA still has spare shift capacity. If you snap waived rapid benches (Urine hCG, Urinalysis Dipstick, or Rapid Strep / Flu) next to your starter analyzer into a shared workcell, how does that affect staffing and CLIA compliance?',
                         choices: [
                             { text: 'Both waived benches are covered under your single Certificate of Waiver and can share 1 MLA’s shift capacity (within 100% shift load) for extra high-margin daily revenue.', best: true, reply: 'Spot on! One Certificate of Waiver covers all waived tests your lab performs, and linking low-load waived benches lets a single MLA cover both efficiently.' },
                             { text: 'You must apply for a separate CLIA Certificate of Waiver for every individual waived test you add.', best: false, reply: 'Good news — a single CLIA Certificate of Waiver covers all CLIA-waived tests performed at your facility (as long as you follow each test’s IFU)!' },
@@ -4193,25 +4335,57 @@
                 catalogContainer.appendChild(card);
             });
         }
+        function getReagentRentalStatus(inst) {
+            if (!inst || !inst.supportsReagentRental) return { supported: false, unlocked: false, label: '', reason: '' };
+            const complexityOk = isComplexitySufficient(inst.requiredComplexity);
+            if (!complexityOk) {
+                return { supported: true, unlocked: false, label: 'Moderate/High CLIA Required', reason: 'Upgrade your CLIA certificate to Moderate or High Complexity first.' };
+            }
+            const minDays = inst.reagentRentalMinActiveDays || 60;
+            if (inst.reagentRentalReqType === 'waived') {
+                const progress = Math.min(minDays, activeWaivedTestingDays);
+                const unlocked = activeWaivedTestingDays >= minDays || activeNonWaivedTestingDays > 0;
+                return {
+                    supported: true,
+                    unlocked,
+                    label: unlocked ? 'Reagent Rental · $0 Upfront' : `Rental: ${progress}/${minDays} Active Waived Days`,
+                    reason: `Mid-Range Reagent Rental requires at least ${minDays} days of active waived patient testing (currently ${activeWaivedTestingDays}/${minDays} days).`
+                };
+            }
+            const progress = Math.min(minDays, activeNonWaivedTestingDays);
+            const unlocked = activeNonWaivedTestingDays >= minDays;
+            return {
+                supported: true,
+                unlocked,
+                label: unlocked ? 'Reagent Rental · $0 Upfront' : `Rental: ${progress}/${minDays} Non-Waived Days`,
+                reason: `Top-Tier Reagent Rental requires ${minDays} days of active non-waived testing (currently ${activeNonWaivedTestingDays}/${minDays} days).`
+            };
+        }
         function populateShop() {
             catalogContainer.innerHTML = '';
             instrumentCatalog.forEach((inst, index) => {
                 const hasCert = Boolean(complianceState.certificate);
                 const complexityOk = inst.waived ? true : isComplexitySufficient(inst.requiredComplexity);
                 const canAfford = currentBudget >= inst.price && complexityOk;
-                const rentalUnlocked = inst.supportsReagentRental && complexityOk && (currentDay >= (inst.reagentRentalMinDay || 30) || ownedInstruments.some(o => !isWaivedInstrument(o)));
+                const rentalStatus = getReagentRentalStatus(inst);
+                const ownedCount = ownedInstruments.filter(o => o.catalogId === inst.id).length;
                 const card = document.createElement('div');
                 card.className = 'catalog-item analyzer-tier-card';
                 const staffRange = inst.waived
-                    ? `MLA+ · ${inst.machineCapacity}/day · ${Math.round((inst.shiftLoad ?? 0.5) * 100)}% shift`
+                    ? `MLA+ · Cap ${inst.dailyDemandCap ?? inst.machineCapacity}/day · ${Math.round((inst.shiftLoad ?? 0.5) * 100)}% shift`
                     : inst.id === 'mid_range_analyzer'
                         ? `MLT / MLS · 85–120/day · ${Math.round((inst.shiftLoad ?? 0.8) * 100)}% shift`
                         : `MLT / MLS · 250–350/day · ${Math.round((inst.shiftLoad ?? 0.75) * 100)}% shift`;
-                const tipHtml = inst.id === 'urine_hcg_station'
-                    ? '<p class="catalog-tip">Snap next to your Benchtop POC Hematology Analyzer on the lab floor to link them into a shared workcell run by 1 MLA!</p>'
-                    : (!hasCert && inst.waived ? '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing waived tests.</p>' : '');
-                const rentalHtml = inst.supportsReagentRental
-                    ? `<button class="buy-btn rental-buy-btn" ${!rentalUnlocked ? 'disabled' : ''} onclick="rentInstrument(${index})">${!complexityOk ? 'Moderate/High CLIA Required' : rentalUnlocked ? 'Reagent Rental · $0 Upfront' : `Reagent Rental Unlocks Day ${inst.reagentRentalMinDay}`}</button>`
+                let tipHtml = '';
+                if (inst.waived && inst.dailyDemandCap && ownedCount > 0) {
+                    tipHtml = `<p class="catalog-tip">Clinic demand is capped at ${inst.dailyDemandCap}/day lab-wide — extra ${inst.floorLabel || inst.name} benches will not multiply daily demand.</p>`;
+                } else if (inst.waived && inst.id !== 'benchtop_poc_analyzer') {
+                    tipHtml = '<p class="catalog-tip">Snap next to your other waived benches on the lab floor to share 1 MLA’s shift (up to 100% load)!</p>';
+                } else if (!hasCert && inst.waived) {
+                    tipHtml = '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing waived tests.</p>';
+                }
+                const rentalHtml = rentalStatus.supported
+                    ? `<button class="buy-btn rental-buy-btn" ${!rentalStatus.unlocked ? 'disabled' : ''} onclick="rentInstrument(${index})" title="${escapeStatChatHtml(rentalStatus.reason)}">${rentalStatus.label}</button>`
                     : '';
                 card.innerHTML = `
                     <div>
@@ -4276,16 +4450,12 @@
         function rentInstrument(index) {
             const inst = instrumentCatalog[index];
             if (!inst || !inst.supportsReagentRental) return;
-            if (!isComplexitySufficient(inst.requiredComplexity)) {
-                alert('Upgrade your CLIA certificate to Moderate or High Complexity first.');
+            const rentalStatus = getReagentRentalStatus(inst);
+            if (!rentalStatus.unlocked) {
+                alert(rentalStatus.reason);
                 return;
             }
-            const rentalUnlocked = currentDay >= (inst.reagentRentalMinDay || 30) || ownedInstruments.some(o => !isWaivedInstrument(o));
-            if (!rentalUnlocked) {
-                alert(`Reagent rental agreements unlock on Day ${inst.reagentRentalMinDay} (or after acquiring a Mid-Range Hematology Analyzer).`);
-                return;
-            }
-            if (!window.confirm(`Enter a $0-upfront Reagent Rental agreement for ${inst.name}? Reagent cost is $${inst.reagentRentalCostPerTest.toFixed(2)}/CBC plus $${inst.reagentRentalDailyFee}/day (includes service contract).`)) return;
+            if (!window.confirm(`Enter a $0-upfront Reagent Rental agreement for ${inst.name}? Reagent cost is $${inst.reagentRentalCostPerTest.toFixed(2)}/${inst.testLabel || 'CBC'} plus $${inst.reagentRentalDailyFee}/day (includes service contract).`)) return;
             pendingAcquisitionType = 'reagent_rental';
             closeShop();
             startPlacementMode(inst, null);
@@ -6572,6 +6742,8 @@
             const sopPolicies = {
                 benchtop_poc_analyzer: { title: 'Benchtop POC Hematology Analyzer Operations (CLIA-Waived)', purpose: 'Standardize waived point-of-care CBC testing in strict compliance with the manufacturer Instructions for Use (IFU).', steps: ['Verify analyzer warm-up and internal electronic quality checks prior to patient testing.', 'Confirm patient specimen identification and whole-blood tube mixing per IFU.', 'Aspirate specimen and monitor analyzer cycle completion.', 'Review flags; route abnormal or out-of-range flagged specimens to a reference laboratory.', 'Document daily IFU checks, reagent lot changes, and send-out referrals.'] },
                 urine_hcg_station: { title: 'Waived Urine Pregnancy (hCG) Bench Operations', purpose: 'Ensure accurate qualitative detection of hCG in urine specimens following CLIA-waived manufacturer Instructions for Use (IFU).', steps: ['Verify cassette kit lot expiration date and room-temperature storage before opening.', 'Confirm patient identity on the urine collection cup and label the test cassette.', 'Dispense the exact specimen volume per IFU into the sample well and start the 3-minute digital timer.', 'Verify the internal procedural Control (C) line develops before reading the Test (T) line within the specified read window.', 'Report qualitative Positive/Negative result; refer equivocal or clinically discordant specimens for quantitative serum hCG send-out.'] },
+                urinalysis_dipstick_station: { title: 'Waived Urinalysis Dipstick Bench Operations', purpose: 'Standardize CLIA-waived chemical urinalysis reagent strip testing strictly per manufacturer Instructions for Use (IFU).', steps: ['Confirm reagent strip bottle expiration date, tight desiccant cap seal, and normal pad coloration.', 'Mix well-labeled, room-temperature urine specimen gently and immerse all reagent pads briefly per IFU.', 'Blot strip edge gently to prevent pad cross-contamination and read each analyte at the exact IFU timing or reflectance reader cycle.', 'Document external control checks with each new lot/shipment and daily maintenance per IFU.', 'Route specimens with positive leukocyte esterase, nitrite, blood, or abnormal flags for reference microscopic UA / culture send-out.'] },
+                rapid_strep_flu_station: { title: 'Waived Rapid Strep / Flu Bench Operations', purpose: 'Standardize CLIA-waived rapid Group A Strep and Influenza A/B antigen testing per manufacturer Instructions for Use (IFU).', steps: ['Verify kit expiration, storage temperature, and external positive/negative swab controls for each new lot or shipment.', 'Confirm patient identity and proper throat or nasopharyngeal swab collection type per IFU.', 'Perform timed reagent extraction and dispense into the test cartridge/reader per manufacturer instructions.', 'Confirm the internal procedural Control (C) line appears before reading results within the exact IFU read window.', 'Reflex negative pediatric Group A Strep antigen screens and clinically discordant flu swabs to backup culture or molecular PCR send-out.'] },
                 mid_range_analyzer: { title: 'Mid-Range Hematology Analyzer Operations', purpose: 'Provide a consistent moderate-complexity workflow for preparing, operating, and reviewing 5-part CBC results.', steps: ['Confirm daily preventive maintenance, background counts, and reagent levels.', 'Run and evaluate multi-level hematology quality controls before patient testing.', 'Check specimen identification, clot/short-draw integrity, and analyzer flags.', 'Review abnormal differential flags and follow slide review or send-out criteria.', 'Document QC review, calibration, maintenance, and corrective actions.'] },
                 top_tier_analyzer: { title: 'Top-Tier Hematology Analyzer Operations', purpose: 'Standardize high-throughput autoloader CBC and 5-part differential operations with LIS autoverification safeguards.', steps: ['Verify autoloader track readiness, daily maintenance, and multi-level QC status.', 'Load barcoded racks and confirm continuous LIS bi-directional interface connectivity.', 'Monitor analyzer morphologic flags and trigger reflex manual differentials or reference send-outs per protocol.', 'Investigate Westgard QC alerts immediately and hold affected patient batches until resolved.', 'Maintain audit-ready QC, PT, calibration, and competency documentation.'] },
                 hem_analyzer: { title: 'Hematology Analyzer Operations', purpose: 'Provide a consistent general workflow for preparing, operating, and reviewing results from the hematology analyzer.', steps: ['Confirm the analyzer is clean, maintained, and ready before use.', 'Run and review required quality controls before patient testing.', 'Check specimen identification, collection quality, and analyzer flags.', 'Review results and resolve unexpected flags before releasing reports.', 'Document maintenance, control review, and corrective actions.'] },

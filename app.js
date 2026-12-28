@@ -4777,6 +4777,128 @@
             renderComplianceModal();
             updateUI();
         }
+        function cancelPendingComplianceApplication() {
+            if (!complianceState.certificate) return;
+            const isCap = complianceState.certificationPath === 'cap' && Number.isFinite(complianceState.capApplicationSubmittedDay);
+            const isCms = complianceState.certificationPath === 'cms' && Number.isFinite(complianceState.cmsApplicationSubmittedDay);
+            if (!isCap && !isCms) return;
+            const label = isCap ? 'formal CAP Accreditation application' : 'CMS State Agency Survey Profile';
+            if (!window.confirm(`Withdraw your pending ${label}? Your CLIA Certificate of Registration will remain active so you can reapply later (previously paid fees are not refunded).`)) return;
+
+            complianceState.deficiencies = [];
+            complianceState.pocTimer = null;
+            complianceState.testingDisabled = false;
+            if (isCap) {
+                complianceState.capApplication = null;
+                complianceState.capApplicationSubmittedDay = null;
+                complianceState.capNumber = null;
+                complianceState.capInspectionWindowDaysRemaining = null;
+                complianceState.capInspectionScheduledDay = null;
+                complianceState.capInspectionStatus = null;
+                complianceState.capInspectionCycle = null;
+                complianceState.capLastInspectionCycle = null;
+                complianceState.capAccreditationDay = null;
+                complianceState.capNextReinspectionDueDay = null;
+                complianceState.capReinspectionWindowStartDay = null;
+                complianceState.capReinspectionScheduledDay = null;
+                complianceState.capReinspectionWindowDaysRemaining = null;
+                complianceState.capApplicationDeadlineDay = Math.max(complianceState.capApplicationDeadlineDay || 0, currentDay + 330);
+                closeCapInspectionResults();
+                if (capInspectionAlertModal) capInspectionAlertModal.style.display = 'none';
+            } else if (isCms) {
+                complianceState.cmsApplication = null;
+                complianceState.cmsApplicationSubmittedDay = null;
+                complianceState.cmsSurveyWindowDaysRemaining = null;
+                complianceState.cmsInspectionScheduledDay = null;
+                complianceState.cmsAdvanceNoticeSentDay = null;
+                complianceState.cmsInspectionStatus = null;
+                complianceState.cmsInspectionCycle = null;
+                complianceState.cmsLastInspectionCycle = null;
+                complianceState.cmsCertificationDay = null;
+                complianceState.cmsNextReinspectionDueDay = null;
+                complianceState.cmsReinspectionWindowStartDay = null;
+                complianceState.cmsReinspectionScheduledDay = null;
+                complianceState.cmsReinspectionWindowDaysRemaining = null;
+                closeCmsInspectionResults();
+                if (cmsInspectionAlertModal) cmsInspectionAlertModal.style.display = 'none';
+            }
+            complianceState.agency = 'CMS';
+            complianceState.certificate = {
+                title: 'Certificate of Registration',
+                grade: 'registration',
+                issuedDay: complianceState.certificate?.issuedDay ?? currentDay,
+                expiresDay: complianceState.certificate?.expiresDay ?? (currentDay + 730)
+            };
+            recordTurnEvent({
+                category: 'event',
+                severity: 'warning',
+                title: isCap ? 'CAP Application Withdrawn' : 'CMS Survey Profile Withdrawn',
+                detail: `Withdrew your pending ${label}. Your CLIA Certificate of Registration remains active.`
+            });
+            renderComplianceModal();
+            updateUI();
+        }
+        function cancelCurrentRegistration() {
+            if (!complianceState.certificate) return;
+            const currentTitle = complianceState.certificate.title || 'CLIA Certificate';
+            if (!window.confirm(`Cancel your current ${currentTitle} (${complianceState.cliaId || 'no CLIA ID'})?\n\nAll Online instruments will be placed Offline until you submit a new Form CMS-116. Previously paid CLIA registration/waiver fees are non-refundable.`)) return;
+
+            ownedInstruments.forEach(inst => {
+                inst.status = 'Offline';
+            });
+            Object.assign(complianceState, {
+                certificate: null,
+                certificationPath: null,
+                complexity: null,
+                agency: null,
+                inspectionTimer: 90,
+                cliaId: null,
+                capApplication: null,
+                capApplicationDeadlineDay: null,
+                capApplicationSubmittedDay: null,
+                capNumber: null,
+                capInspectionWindowDaysRemaining: null,
+                capInspectionScheduledDay: null,
+                capInspectionStatus: null,
+                capInspectionCycle: null,
+                capLastInspectionCycle: null,
+                capAccreditationDay: null,
+                capNextReinspectionDueDay: null,
+                capReinspectionWindowStartDay: null,
+                capReinspectionScheduledDay: null,
+                capReinspectionWindowDaysRemaining: null,
+                cmsApplication: null,
+                cmsApplicationSubmittedDay: null,
+                cmsSurveyWindowDaysRemaining: null,
+                cmsInspectionScheduledDay: null,
+                cmsAdvanceNoticeSentDay: null,
+                cmsInspectionStatus: null,
+                cmsInspectionCycle: null,
+                cmsLastInspectionCycle: null,
+                cmsCertificationDay: null,
+                cmsNextReinspectionDueDay: null,
+                cmsReinspectionWindowStartDay: null,
+                cmsReinspectionScheduledDay: null,
+                cmsReinspectionWindowDaysRemaining: null,
+                pocTimer: null,
+                deficiencies: [],
+                testingDisabled: false,
+                manualDiffEnabled: false
+            });
+            closeCapInspectionResults();
+            closeCmsInspectionResults();
+            if (capInspectionAlertModal) capInspectionAlertModal.style.display = 'none';
+            if (cmsInspectionAlertModal) cmsInspectionAlertModal.style.display = 'none';
+            recordTurnEvent({
+                category: 'event',
+                severity: 'warning',
+                title: `${currentTitle} Cancelled`,
+                detail: 'Cancelled active CLIA registration/certificate. All instruments were taken Offline until a new Form CMS-116 is filed.'
+            });
+            renderOwnedInstrumentSprites();
+            renderComplianceModal();
+            updateUI();
+        }
         function deferCapForNonWaivedSetup() {
             complianceState.deficiencies = [];
             complianceState.pocTimer = null;
@@ -5468,6 +5590,29 @@
 
                 const topLeftSection = capApplicationSection || upgradeSection;
                 const bottomUpgradeSection = capApplicationSection ? upgradeSection : '';
+                const hasPendingCapApp = complianceState.certificationPath === 'cap' && Number.isFinite(complianceState.capApplicationSubmittedDay) && !isGoldCert;
+                const hasPendingCmsApp = complianceState.certificationPath === 'cms' && Number.isFinite(complianceState.cmsApplicationSubmittedDay) && !isGoldCert;
+                const cancelAppButton = hasPendingCapApp
+                    ? `<button type="button" class="compliance-cancel-btn secondary" onclick="cancelPendingComplianceApplication()">Withdraw CAP Application</button>`
+                    : hasPendingCmsApp
+                        ? `<button type="button" class="compliance-cancel-btn secondary" onclick="cancelPendingComplianceApplication()">Withdraw CMS Survey Profile</button>`
+                        : '';
+                const cancelRegLabel = cert.grade === 'registration'
+                    ? 'Cancel CLIA Registration'
+                    : cert.grade === 'waiver'
+                        ? 'Cancel Certificate of Waiver'
+                        : `Cancel ${cert.title}`;
+                const cancelSection = `
+                    <div class="compliance-section compliance-cancel-section">
+                        <div>
+                            <h3>Cancel Registration or Application</h3>
+                            <p class="devtools-note" style="margin:0;">Withdraw a pending CAP/CMS application or cancel your current CLIA certificate to re-file Form CMS-116 from scratch. Cancelling your CLIA certificate takes all instruments Offline (previously paid fees are non-refundable).</p>
+                        </div>
+                        <div class="compliance-cancel-actions">
+                            ${cancelAppButton}
+                            <button type="button" class="compliance-cancel-btn" onclick="cancelCurrentRegistration()">${cancelRegLabel}</button>
+                        </div>
+                    </div>`;
 
             complianceContent.innerHTML = `
                 <div class="compliance-hero-grid">
@@ -5476,7 +5621,8 @@
                 </div>
                 ${findings}
                 ${bottomUpgradeSection}
-                <div class="compliance-section"><h3>Audit Record</h3><p class="devtools-note">Permanent preventive actions: ${complianceState.permanentActions.length ? complianceState.permanentActions.join(' | ') : 'None recorded'}</p><p class="devtools-note">Patient testing: ${complianceState.testingDisabled ? 'DISABLED until compliance is restored' : 'Enabled'}</p><p class="compliance-disclaimer-note">Educational simulation only — not affiliated with, endorsed by, or sponsored by CMS or the College of American Pathologists (CAP).</p></div>`;
+                <div class="compliance-section"><h3>Audit Record</h3><p class="devtools-note">Permanent preventive actions: ${complianceState.permanentActions.length ? complianceState.permanentActions.join(' | ') : 'None recorded'}</p><p class="devtools-note">Patient testing: ${complianceState.testingDisabled ? 'DISABLED until compliance is restored' : 'Enabled'}</p><p class="compliance-disclaimer-note">Educational simulation only — not affiliated with, endorsed by, or sponsored by CMS or the College of American Pathologists (CAP).</p></div>
+                ${cancelSection}`;
         }
 
         /** --- ROSTER & VERIFICATION SCREEN --- */

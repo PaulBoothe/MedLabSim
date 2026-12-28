@@ -149,9 +149,9 @@
         .personnel-floor-dock header strong { color: var(--text-muted); font-size: .65rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
         .personnel-floor-workers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 28px; }
         .personnel-floor-empty { color: var(--text-muted); font-size: .7rem; }
-        .floor-personnel-token { display: flex; align-items: center; gap: 5px; padding: 3px 6px 3px 3px; border: 1px solid rgba(56,189,248,.42); border-radius: 7px; background: rgba(30,41,59,.94); color: var(--text-main); font: 700 .64rem/1.1 'Segoe UI', sans-serif; cursor: grab; touch-action: none; user-select: none; }
+        .floor-personnel-token { display: flex; align-items: center; gap: 5px; padding: 3px 6px 3px 3px; border: 1px solid rgba(56,189,248,.42); border-radius: 7px; background: rgba(30,41,59,.94); color: var(--text-main); font: 700 .64rem/1.1 'Segoe UI', sans-serif; cursor: pointer; touch-action: none; user-select: none; }
         .floor-personnel-token:hover { border-color: var(--accent-color); background: #1e3a5f; }
-        .floor-personnel-token:active, .floor-personnel-token.dragging { cursor: grabbing; opacity: .58; }
+        .floor-personnel-token.dragging { cursor: grabbing; opacity: .58; }
         .floor-personnel-token .personnel-role-sprite { width: 27px; height: 27px; flex: 0 0 27px; border-radius: 5px; }
         .personnel-drag-ghost { position: fixed; z-index: 1500; pointer-events: none; transform: translate(-50%, -50%); opacity: .94; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
         .personnel-floor-dock.drop-ready { border-color: var(--accent-color); box-shadow: 0 0 18px rgba(56,189,248,.45); }

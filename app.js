@@ -895,6 +895,7 @@
             document.addEventListener('pointerdown', handlePersonnelPointerDown);
             document.addEventListener('pointermove', movePersonnelDragGhost);
             document.addEventListener('pointerup', handlePersonnelPointerUp);
+            document.addEventListener('pointercancel', clearPersonnelDragState);
             if (restored) renderOwnedInstrumentSprites();
             else renderPersonnelFloorDock();
             ensureInitialStatChatMessage();
@@ -2122,24 +2123,48 @@
                 token.className = 'floor-personnel-token';
                 token.dataset.draggablePersonnelId = member.id;
                 token.innerHTML = `${getPersonnelAvatarHtml(member)}<span>${getPersonnelFirstName(member)} · ${getPersonnelShortLabel(member)}</span>`;
-                token.title = `${getPersonnelDisplayName(member)} (${member.title}) · Drag to an analyzer staff slot`;
+                token.title = `${getPersonnelDisplayName(member)} (${member.title}) · Click to view profile, or drag to an analyzer staff slot`;
+                token.addEventListener('keydown', e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!activeInstrument) openStaffProfileModal(member.id);
+                    }
+                });
                 workerContainer.appendChild(token);
             });
         }
         let draggedPersonnelId = null;
         let personnelDragGhost = null;
+        let personnelDragToken = null;
+        let personnelDragOrigin = null;
+        let personnelDragStartX = 0;
+        let personnelDragStartY = 0;
+        let personnelDragMoved = false;
+        const PERSONNEL_DRAG_THRESHOLD = 6;
         function handlePersonnelPointerDown(event) {
             const token = event.target.closest('[data-draggable-personnel-id]');
-            if (!token || event.button !== 0 || !token.closest('#personnel-floor-dock') && !token.closest('.instrument-assignment-slot')) return;
+            if (!token || event.button !== 0 || (!token.closest('#personnel-floor-dock') && !token.closest('.instrument-assignment-slot'))) return;
             draggedPersonnelId = token.dataset.draggablePersonnelId;
-            token.classList.add('dragging');
-            personnelDragGhost = token.cloneNode(true);
-            personnelDragGhost.classList.add('personnel-drag-ghost');
-            document.body.appendChild(personnelDragGhost);
-            movePersonnelDragGhost(event);
+            personnelDragToken = token;
+            personnelDragOrigin = token.closest('#personnel-floor-dock') ? 'dock' : 'slot';
+            personnelDragStartX = event.clientX;
+            personnelDragStartY = event.clientY;
+            personnelDragMoved = false;
             event.preventDefault();
         }
         function movePersonnelDragGhost(event) {
+            if (!draggedPersonnelId) return;
+            if (!personnelDragMoved) {
+                const dist = Math.hypot(event.clientX - personnelDragStartX, event.clientY - personnelDragStartY);
+                if (dist < PERSONNEL_DRAG_THRESHOLD) return;
+                personnelDragMoved = true;
+                if (personnelDragToken) {
+                    personnelDragToken.classList.add('dragging');
+                    personnelDragGhost = personnelDragToken.cloneNode(true);
+                    personnelDragGhost.classList.add('personnel-drag-ghost');
+                    document.body.appendChild(personnelDragGhost);
+                }
+            }
             if (personnelDragGhost) {
                 personnelDragGhost.style.left = `${event.clientX}px`;
                 personnelDragGhost.style.top = `${event.clientY}px`;
@@ -2150,19 +2175,34 @@
             dropTarget?.closest('.instrument-assignment-slot')?.classList.add('drop-ready');
             if (dropTarget?.closest('#personnel-floor-dock')) document.getElementById('personnel-floor-dock')?.classList.add('drop-ready');
         }
-        function handlePersonnelPointerUp(event) {
-            if (!draggedPersonnelId) return;
-            const dropTarget = document.elementFromPoint(event.clientX, event.clientY);
-            const slot = dropTarget?.closest('.instrument-assignment-slot');
-            const dockDrop = dropTarget?.closest('#personnel-floor-dock');
-            if (slot) assignPersonnelToInstrument(draggedPersonnelId, slot.dataset.instrumentId);
-            else if (dockDrop) unassignPersonnel(draggedPersonnelId);
+        function clearPersonnelDragState() {
             document.querySelectorAll('.floor-personnel-token.dragging').forEach(token => token.classList.remove('dragging'));
             personnelDragGhost?.remove();
             personnelDragGhost = null;
+            personnelDragToken = null;
+            personnelDragOrigin = null;
+            personnelDragMoved = false;
             draggedPersonnelId = null;
             document.querySelectorAll('.instrument-assignment-slot.drop-ready').forEach(drop => drop.classList.remove('drop-ready'));
             document.getElementById('personnel-floor-dock')?.classList.remove('drop-ready');
+        }
+        function handlePersonnelPointerUp(event) {
+            if (!draggedPersonnelId) return;
+            const memberId = draggedPersonnelId;
+            const origin = personnelDragOrigin;
+            const didDrag = personnelDragMoved;
+            clearPersonnelDragState();
+            if (!didDrag) {
+                if (origin === 'dock' && !activeInstrument) {
+                    openStaffProfileModal(memberId);
+                }
+                return;
+            }
+            const dropTarget = document.elementFromPoint(event.clientX, event.clientY);
+            const slot = dropTarget?.closest('.instrument-assignment-slot');
+            const dockDrop = dropTarget?.closest('#personnel-floor-dock');
+            if (slot) assignPersonnelToInstrument(memberId, slot.dataset.instrumentId);
+            else if (dockDrop) unassignPersonnel(memberId);
         }
         function assignPersonnelToInstrument(personnelId, instrumentId) {
             const member = personnel.find(item => item.id === personnelId);
@@ -6752,7 +6792,7 @@
                             <span class="delegation-perm-badge ${member.playerRole ? 'native' : 'written'}">${badgeText}</span>
                         </div>`;
                 }).join('')}</div>`
-                : `<div class="staff-profile-empty"><span>No active CLIA/CAP delegations assigned.</span><button type="button" class="personnel-inline-link" onclick="closeStaffProfileModal(); openPersonnelFolder('delegation')">Open Delegation Tab ▸</button></div>`;
+                : `<div class="staff-profile-empty"><span>No active CLIA/CAP delegations assigned.</span><button type="button" class="personnel-inline-link" onclick="closeStaffProfileModal(); openPersonnelModal(); openPersonnelFolder('delegation')">Open Delegation Tab ▸</button></div>`;
 
             const seenCatalogIds = new Set();
             const trainingEntries = [];

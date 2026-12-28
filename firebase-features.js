@@ -74,11 +74,20 @@ const ACHIEVEMENT_CATALOG = [
     {
         id: 'cms_certified',
         title: 'CMS Certified',
-        description: 'Pass a CMS inspection and earn a gold Certificate of Compliance.',
+        description: 'Pass a CMS State Agency survey and earn a gold Certificate of Compliance.',
         category: 'Compliance',
         icon: '🛡️',
         points: 250,
         check: s => s.complianceState?.certificate?.grade === 'gold' && s.complianceState?.agency !== 'CAP'
+    },
+    {
+        id: 'cms_renewed',
+        title: 'Compliance Renewed',
+        description: 'Successfully pass a biennial CMS recertification survey for a second 2-year cycle.',
+        category: 'Compliance',
+        icon: '🎖️',
+        points: 400,
+        check: s => s.complianceState?.certificationPath === 'cms' && s.complianceState?.cmsLastInspectionCycle === 'recertification' && s.complianceState?.cmsInspectionStatus === 'complete'
     },
     {
         id: 'cap_accredited',

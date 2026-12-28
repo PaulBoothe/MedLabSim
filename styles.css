@@ -38,6 +38,7 @@
         .floor-certificate-fold { position: absolute; top: -1px; right: -1px; width: 10px; height: 10px; border-left: 1px solid currentColor; border-bottom: 1px solid currentColor; background: var(--panel-bg); clip-path: polygon(0 0,100% 100%,0 100%); }
         .floor-certificate-label { position: absolute; top: 8px; left: 8px; color: currentColor; font-size: .52rem; font-weight: 900; letter-spacing: .04em; text-align: left; }
         .floor-certificate-graphic.cap-seal { border-color: #c4b5fd; color: #ddd6fe; background: linear-gradient(160deg, rgba(139,92,246,.3), rgba(30,27,75,.95)); box-shadow: 0 0 9px rgba(167,139,250,.22); }
+        .floor-certificate-graphic.cms-seal { border-color: #38bdf8; color: #bae6fd; background: linear-gradient(160deg, rgba(14,165,233,.28), rgba(8,47,73,.95)); box-shadow: 0 0 9px rgba(56,189,248,.24); }
         .floor-compliance-eyebrow { display: none; }
         .floor-compliance-header h2 { margin: 0; color: var(--text-main); font-size: 0.75rem; line-height: 1.15; }
         .floor-compliance-manage { flex: 0 0 auto; margin-left: 8px; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 5px; background: transparent; color: var(--accent-color); font-size: 0.62rem; font-weight: 700; text-transform: uppercase; cursor: pointer; }
@@ -64,6 +65,12 @@
         .cap-inspection-alert-overlay, .cap-results-overlay { z-index: 420; }
         .cap-inspection-alert-card { width: min(520px, 92vw); box-sizing: border-box; padding: 34px; border: 1px solid rgba(56, 189, 248, 0.55); border-radius: 16px; background: radial-gradient(circle at 50% 0, rgba(56, 189, 248, 0.13), transparent 48%), #172235; box-shadow: 0 24px 80px rgba(0,0,0,.7), inset 0 1px rgba(255,255,255,.07); text-align: center; }
         .cap-inspection-alert-seal { display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 16px; border: 2px solid #a78bfa; border-radius: 50%; color: #ddd6fe; font-weight: 900; letter-spacing: .12em; box-shadow: inset 0 0 0 5px rgba(167,139,250,.1), 0 0 24px rgba(167,139,250,.18); }
+        .cap-inspection-alert-seal.cms-alert-seal { border-color: #38bdf8; color: #bae6fd; box-shadow: inset 0 0 0 5px rgba(56,189,248,.12), 0 0 24px rgba(56,189,248,.24); }
+        .cms-status-section .cap-form-kicker { color: #38bdf8; }
+        .cms-level-badge { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; }
+        .cms-level-badge.condition { background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(248, 113, 113, 0.6); color: #fecaca; }
+        .cms-level-badge.standard { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(251, 191, 36, 0.55); color: #fde68a; }
+        .cms-cfr-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; font-family: 'Courier New', Courier, monospace; font-size: 0.68rem; font-weight: 700; }
         .cap-inspection-kicker { color: var(--accent-color); font-size: .72rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
         .cap-inspection-alert-card h2 { margin: 10px 0; color: var(--text-main); font-size: 1.6rem; }
         .cap-inspection-alert-card p { color: var(--text-muted); line-height: 1.55; margin: 0 auto 24px; max-width: 390px; }

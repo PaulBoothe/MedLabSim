@@ -399,6 +399,19 @@
             capReinspectionWindowStartDay: null,
             capReinspectionScheduledDay: null,
             capReinspectionWindowDaysRemaining: null,
+            cmsApplication: null,
+            cmsApplicationSubmittedDay: null,
+            cmsSurveyWindowDaysRemaining: null,
+            cmsInspectionScheduledDay: null,
+            cmsAdvanceNoticeSentDay: null,
+            cmsInspectionStatus: null,
+            cmsInspectionCycle: null,
+            cmsLastInspectionCycle: null,
+            cmsCertificationDay: null,
+            cmsNextReinspectionDueDay: null,
+            cmsReinspectionWindowStartDay: null,
+            cmsReinspectionScheduledDay: null,
+            cmsReinspectionWindowDaysRemaining: null,
             pocTimer: null,
             deficiencies: [],
             ptEnrollment: false,
@@ -765,6 +778,7 @@
         const sopSignButton = document.getElementById('sop-sign-button');
         const complianceModal = document.getElementById('compliance-modal'); const complianceContent = document.getElementById('compliance-content');
         const capInspectionAlertModal = document.getElementById('cap-inspection-alert-modal'); const capInspectionResultsModal = document.getElementById('cap-inspection-results-modal'); const capInspectionResultsContent = document.getElementById('cap-inspection-results-content');
+        const cmsInspectionAlertModal = document.getElementById('cms-inspection-alert-modal'); const cmsInspectionResultsModal = document.getElementById('cms-inspection-results-modal'); const cmsInspectionResultsContent = document.getElementById('cms-inspection-results-content');
         const qcModal = document.getElementById('qc-modal'); const qcModalContent = document.getElementById('qc-modal-content'); const qcModalTitle = document.getElementById('qc-modal-title');
         const labFloor = document.getElementById('lab-floor'); const arrangeBtn = document.getElementById('arrange-btn');
         const verificationView = document.getElementById('verification-view'); const verifSprite = document.getElementById('verif-sprite'); const verifName = document.getElementById('verif-name'); const studyButtonsContainer = document.getElementById('study-buttons-container');
@@ -783,6 +797,7 @@
             const saveStatus = document.getElementById('save-status');
             if (restored && saveStatus) saveStatus.textContent = 'Saved progress loaded from this browser';
             if (complianceState.capInspectionStatus === 'results-ready') openCapInspectionAlert();
+            if (complianceState.cmsInspectionStatus === 'results-ready') openCmsInspectionAlert();
         }
 
         function getGameSaveSnapshot() {
@@ -912,6 +927,19 @@
                 capReinspectionWindowStartDay: null,
                 capReinspectionScheduledDay: null,
                 capReinspectionWindowDaysRemaining: null,
+                cmsApplication: null,
+                cmsApplicationSubmittedDay: null,
+                cmsSurveyWindowDaysRemaining: null,
+                cmsInspectionScheduledDay: null,
+                cmsAdvanceNoticeSentDay: null,
+                cmsInspectionStatus: null,
+                cmsInspectionCycle: null,
+                cmsLastInspectionCycle: null,
+                cmsCertificationDay: null,
+                cmsNextReinspectionDueDay: null,
+                cmsReinspectionWindowStartDay: null,
+                cmsReinspectionScheduledDay: null,
+                cmsReinspectionWindowDaysRemaining: null,
                 pocTimer: null,
                 deficiencies: [],
                 ptEnrollment: false,
@@ -994,6 +1022,26 @@
                 if (complianceState.capInspectionStatus === 'complete' || !complianceState.capInspectionStatus) complianceState.capInspectionStatus = 'complete';
                 if (currentDay >= complianceState.capReinspectionWindowStartDay && complianceState.capInspectionStatus === 'complete') beginCapReinspectionWindow();
                 if (complianceState.capInspectionStatus === 'reinspection-window' && !Number.isFinite(complianceState.capReinspectionScheduledDay)) scheduleCapReinspectionDay();
+            }
+            if (complianceState.certificationPath === 'cms') {
+                if (complianceState.cmsInspectionStatus === 'window-open' && !Number.isFinite(complianceState.cmsInspectionScheduledDay)) {
+                    const submittedDay = complianceState.cmsApplicationSubmittedDay ?? currentDay;
+                    complianceState.cmsInspectionScheduledDay = Math.max(currentDay, submittedDay + Math.floor(Math.random() * 91) + 90);
+                    complianceState.cmsSurveyWindowDaysRemaining = Math.max(0, complianceState.cmsInspectionScheduledDay - currentDay);
+                }
+                if (complianceState.certificate?.grade === 'gold') {
+                    complianceState.cmsCertificationDay ??= currentDay;
+                    complianceState.cmsNextReinspectionDueDay ??= complianceState.certificate.expiresDay || (complianceState.cmsCertificationDay + 730);
+                    complianceState.cmsLastInspectionCycle ??= complianceState.cmsNextReinspectionDueDay > complianceState.cmsCertificationDay + 730 ? 'recertification' : 'initial';
+                    complianceState.cmsReinspectionWindowStartDay ??= complianceState.cmsNextReinspectionDueDay - 90;
+                    complianceState.certificate.expiresDay = complianceState.cmsNextReinspectionDueDay;
+                    if (complianceState.cmsInspectionStatus === 'complete' || !complianceState.cmsInspectionStatus) complianceState.cmsInspectionStatus = 'complete';
+                    if (currentDay >= complianceState.cmsReinspectionWindowStartDay && complianceState.cmsInspectionStatus === 'complete') beginCmsReinspectionWindow();
+                    if (complianceState.cmsInspectionStatus === 'reinspection-window' && !Number.isFinite(complianceState.cmsReinspectionScheduledDay)) scheduleCmsReinspectionDay();
+                } else if (complianceState.pocTimer !== null && complianceState.deficiencies.length && !complianceState.cmsInspectionStatus) {
+                    complianceState.cmsInspectionStatus = 'poc';
+                    complianceState.cmsInspectionCycle ||= 'initial';
+                }
             }
             ownedInstruments = save.ownedInstruments;
             personnel = Array.isArray(save.personnel) ? save.personnel : [];
@@ -1149,6 +1197,7 @@
             ensureInitialStatChatMessage();
             updateUI();
             if (complianceState.capInspectionStatus === 'results-ready') openCapInspectionAlert();
+            if (complianceState.cmsInspectionStatus === 'results-ready') openCmsInspectionAlert();
             return true;
         }
 
@@ -2156,16 +2205,49 @@
             } else if (complianceState.capInspectionStatus === 'reinspection-window') {
                 complianceState.capReinspectionWindowDaysRemaining = Math.max(0, complianceState.capNextReinspectionDueDay - currentDay);
                 if (currentDay >= complianceState.capReinspectionScheduledDay || currentDay >= complianceState.capNextReinspectionDueDay) runCapInspection();
+            } else if (complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open') {
+                complianceState.cmsSurveyWindowDaysRemaining = Math.max(0, (complianceState.cmsInspectionScheduledDay ?? currentDay) - currentDay);
+                maybeSendCmsAdvanceNotice('initial', complianceState.cmsInspectionScheduledDay);
+                if (currentDay >= complianceState.cmsInspectionScheduledDay) runCmsInspection();
+            } else if (complianceState.certificationPath === 'cms' && complianceState.certificate?.grade === 'gold' && complianceState.cmsInspectionStatus === 'complete') {
+                if (currentDay >= complianceState.cmsReinspectionWindowStartDay) {
+                    beginCmsReinspectionWindow();
+                    maybeSendCmsAdvanceNotice('recertification', complianceState.cmsReinspectionScheduledDay);
+                    if (currentDay >= complianceState.cmsReinspectionScheduledDay) runCmsInspection();
+                }
+            } else if (complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'reinspection-window') {
+                complianceState.cmsReinspectionWindowDaysRemaining = Math.max(0, (complianceState.cmsNextReinspectionDueDay ?? currentDay) - currentDay);
+                maybeSendCmsAdvanceNotice('recertification', complianceState.cmsReinspectionScheduledDay);
+                if (currentDay >= complianceState.cmsReinspectionScheduledDay || currentDay >= complianceState.cmsNextReinspectionDueDay) runCmsInspection();
             } else if (complianceState.certificate && complianceState.pocTimer !== null) {
                 complianceState.pocTimer--;
                 if (complianceState.pocTimer <= 0 && complianceState.deficiencies.length) {
                     complianceState.testingDisabled = true;
                     complianceState.pocTimer = 0;
+                    recordTurnEvent({
+                        category: 'compliance',
+                        severity: 'critical',
+                        title: complianceState.certificationPath === 'cms'
+                            ? 'CLIA Subpart R Sanction — Testing Suspended'
+                            : 'Plan of Correction Deadline Missed — Testing Suspended',
+                        detail: complianceState.certificationPath === 'cms'
+                            ? 'The 10-calendar-day Form CMS-2567 response deadline expired with unresolved deficiencies (42 CFR 493 Subpart R). Patient testing is suspended until all findings are resolved.'
+                            : 'The 30-day Plan of Correction deadline expired with unresolved deficiencies. Patient testing is suspended until compliance is restored.'
+                    });
                 }
             } else if (complianceState.certificate?.grade === 'waiver') {
                 // Certificate of Waiver has no routine CMS/CAP inspection countdown.
             } else if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'registration') {
-                // CAP registration uses its 11-month application deadline and scheduled CAP inspection, not the CMS survey timer.
+                // CAP registration uses its 11-month application deadline and scheduled CAP inspection, not the legacy timer.
+            } else if (complianceState.certificationPath === 'cms' && complianceState.certificate?.grade === 'registration') {
+                // CMS registration waits for the State Agency Survey Profile (Form CMS-116 Supplement), or runs automatically by Day 365 under 42 CFR §493.1777.
+                const issuedDay = complianceState.certificate.issuedDay ?? 1;
+                if (complianceState.cmsApplicationSubmittedDay === null && currentDay >= issuedDay + 365) {
+                    complianceState.cmsInspectionStatus = 'window-open';
+                    complianceState.cmsInspectionCycle = 'initial';
+                    complianceState.cmsInspectionScheduledDay = currentDay;
+                    runCmsInspection();
+                }
             } else if (complianceState.certificate && complianceState.certificate.grade !== 'gold') {
                 complianceState.inspectionTimer--;
                 if (complianceState.inspectionTimer <= 0) runInspection();
@@ -2178,7 +2260,7 @@
             if (document.getElementById('clinical-services-modal')?.style.display === 'flex') renderClinicalServicesModal();
             if (document.getElementById('sendouts-modal')?.style.display === 'flex') renderSendOutsModal();
             if (document.getElementById('budget-modal')?.style.display === 'flex') renderBudgetModal();
-            if (!isMultiDayAdvancing && complianceState.capInspectionStatus !== 'results-ready' && pendingTurnEvents.length > 0) {
+            if (!isMultiDayAdvancing && complianceState.capInspectionStatus !== 'results-ready' && complianceState.cmsInspectionStatus !== 'results-ready' && pendingTurnEvents.length > 0) {
                 showDailyNotificationSummary();
             }
         }
@@ -2200,11 +2282,12 @@
             for (let day = 0; day < daysToAdvance; day++) {
                 advanceShift();
                 const hasCriticalStop = complianceState.capInspectionStatus === 'results-ready' ||
+                    complianceState.cmsInspectionStatus === 'results-ready' ||
                     pendingTurnEvents.some(e => e.category === 'qc' && e.severity === 'critical');
                 if (hasCriticalStop) break;
             }
             isMultiDayAdvancing = false;
-            if (complianceState.capInspectionStatus !== 'results-ready' && pendingTurnEvents.length > 0) {
+            if (complianceState.capInspectionStatus !== 'results-ready' && complianceState.cmsInspectionStatus !== 'results-ready' && pendingTurnEvents.length > 0) {
                 showDailyNotificationSummary(startDay);
             }
         }
@@ -4224,6 +4307,52 @@
             }
             return { windowOpen: false, text: `Reaccreditation window opens in ${daysToWindow} days · inspection due in ${daysToDue} days`, shortText: `Window in ${daysToWindow} days` };
         }
+        function scheduleCmsReinspectionDay() {
+            const lastWindowDay = complianceState.cmsNextReinspectionDueDay;
+            const daysLeftIncludingToday = Math.max(1, lastWindowDay - currentDay + 1);
+            const minOffset = Math.min(15, Math.max(0, daysLeftIncludingToday - 1));
+            complianceState.cmsReinspectionScheduledDay = currentDay + minOffset + Math.floor(Math.random() * Math.max(1, daysLeftIncludingToday - minOffset));
+            complianceState.cmsReinspectionWindowDaysRemaining = Math.max(0, lastWindowDay - currentDay);
+        }
+        function beginCmsReinspectionWindow() {
+            complianceState.cmsInspectionStatus = 'reinspection-window';
+            complianceState.cmsInspectionCycle = 'recertification';
+            complianceState.cmsAdvanceNoticeSentDay = null;
+            scheduleCmsReinspectionDay();
+        }
+        function maybeSendCmsAdvanceNotice(cycle, scheduledDay) {
+            if (!Number.isFinite(scheduledDay)) return;
+            const daysUntil = scheduledDay - currentDay;
+            if (daysUntil > 14 || daysUntil <= 0) return;
+            if (complianceState.cmsAdvanceNoticeSentDay !== null) return;
+            complianceState.cmsAdvanceNoticeSentDay = currentDay;
+            const cycleLabel = cycle === 'recertification' ? 'biennial CMS recertification survey' : 'initial CMS State Agency survey';
+            recordTurnEvent({
+                category: 'compliance',
+                severity: 'warning',
+                title: `CMS State Agency Survey Notice · Day ${scheduledDay}`,
+                detail: `Under 42 CFR §493.1777, your announced ${cycleLabel} is scheduled for Day ${scheduledDay} (${daysUntil} day${daysUntil === 1 ? '' : 's'} away). Confirm method verification, daily QC, PT enrollment, signed SOPs, LIS mapping, and 6-element staff competencies are audit-ready.`
+            });
+        }
+        function getCmsReinspectionTimeline() {
+            if (complianceState.certificationPath !== 'cms' || !Number.isFinite(complianceState.cmsNextReinspectionDueDay)) return null;
+            const daysToWindow = Math.max(0, complianceState.cmsReinspectionWindowStartDay - currentDay);
+            const daysToDue = Math.max(0, complianceState.cmsNextReinspectionDueDay - currentDay);
+            if (complianceState.cmsInspectionStatus === 'reinspection-window' || (complianceState.cmsInspectionStatus === 'complete' && currentDay >= complianceState.cmsReinspectionWindowStartDay)) {
+                const daysToScheduled = Number.isFinite(complianceState.cmsReinspectionScheduledDay) ? Math.max(0, complianceState.cmsReinspectionScheduledDay - currentDay) : null;
+                if (daysToScheduled !== null && daysToScheduled <= 14) {
+                    return { windowOpen: true, announced: true, text: `Announced biennial survey scheduled · Day ${complianceState.cmsReinspectionScheduledDay} (${daysToScheduled}d away)`, shortText: `Announced · Day ${complianceState.cmsReinspectionScheduledDay}` };
+                }
+                return { windowOpen: true, announced: false, text: `Biennial recertification window open · ${complianceState.cmsReinspectionWindowDaysRemaining ?? daysToDue} days until due date (announced ≤14d prior)`, shortText: `Window open · ${complianceState.cmsReinspectionWindowDaysRemaining ?? daysToDue}d left` };
+            }
+            if (complianceState.cmsInspectionStatus === 'results-ready' && complianceState.cmsInspectionCycle === 'recertification') {
+                return { windowOpen: false, resultsReady: true, text: 'CMS biennial recertification survey has arrived · Form CMS-2567 results ready', shortText: 'CMS-2567 results ready' };
+            }
+            if (complianceState.cmsInspectionStatus === 'poc' && complianceState.cmsInspectionCycle === 'recertification') {
+                return { windowOpen: false, text: `Form CMS-2567 recertification response · ${complianceState.pocTimer ?? 0} days remaining`, shortText: `CMS-2567 · ${complianceState.pocTimer ?? 0}d` };
+            }
+            return { windowOpen: false, text: `Biennial recertification window opens in ${daysToWindow} days · survey due in ${daysToDue} days`, shortText: `Biennial in ${daysToWindow}d` };
+        }
         function updateCertificateFrame() {
             const floorCertificate = document.getElementById('floor-certificate-type');
             const floorCertificateSeal = document.getElementById('floor-certificate-seal');
@@ -4240,10 +4369,15 @@
                 if (certificateText) certificateText.textContent = certificateLabel;
                 else floorCertificateSeal.textContent = certificateLabel;
                 floorCertificateSeal.classList.toggle('cap-seal', hasCertificate && complianceState.certificate.title.includes('Accreditation'));
+                floorCertificateSeal.classList.toggle('cms-seal', hasCertificate && complianceState.certificate.grade === 'gold' && !complianceState.certificate.title.includes('Accreditation'));
             }
             if (floorCertificate) {
                 const capOutcome = complianceState.capLastInspectionCycle === 'reaccreditation' ? ' · Renewed' : complianceState.capLastInspectionCycle === 'initial' ? ' · Awarded' : '';
-                floorCertificate.textContent = hasCertificate ? `${complianceState.certificate.title}${complianceState.agency === 'CAP' && complianceState.certificate.grade === 'gold' ? capOutcome : ''}` : '';
+                const cmsOutcome = complianceState.cmsLastInspectionCycle === 'recertification' ? ' · Renewed' : complianceState.cmsLastInspectionCycle === 'initial' ? ' · Awarded' : '';
+                const outcomeSuffix = hasCertificate && complianceState.certificate.grade === 'gold'
+                    ? (complianceState.agency === 'CAP' ? capOutcome : cmsOutcome)
+                    : '';
+                floorCertificate.textContent = hasCertificate ? `${complianceState.certificate.title}${outcomeSuffix}` : '';
             }
             if (floorCliaId) floorCliaId.textContent = hasCertificate ? (complianceState.cliaId || '') : '';
             if (floorValidity) {
@@ -4254,19 +4388,46 @@
             }
             if (floorInspection) {
                 const capApplicationPending = hasCertificate && complianceState.certificationPath === 'cap' && complianceState.certificate.grade === 'registration' && complianceState.capApplicationSubmittedDay === null;
-                if (floorInspectionLabel) floorInspectionLabel.textContent = capApplicationPending ? 'Time to apply to CAP' : complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open' ? 'CAP inspection' : 'Inspection window';
+                const cmsProfilePending = hasCertificate && complianceState.certificationPath === 'cms' && complianceState.certificate.grade === 'registration' && complianceState.cmsApplicationSubmittedDay === null;
+                const cmsInitialAnnounced = hasCertificate && complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open' && Number.isFinite(complianceState.cmsInspectionScheduledDay) && (complianceState.cmsInspectionScheduledDay - currentDay) <= 14;
+                if (floorInspectionLabel) {
+                    floorInspectionLabel.textContent = capApplicationPending
+                        ? 'Time to apply to CAP'
+                        : cmsProfilePending
+                            ? 'CMS survey profile'
+                            : complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open'
+                                ? 'CAP inspection'
+                                : cmsInitialAnnounced
+                                    ? 'CMS survey notice'
+                                    : complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open'
+                                        ? 'CMS survey window'
+                                        : 'Inspection window';
+                }
                 if (!hasCertificate) floorInspection.textContent = '';
                 else if (complianceState.certificate.grade === 'waiver') floorInspection.textContent = 'Waived (No routine survey)';
                 else if (capApplicationPending) {
                     const daysToApply = Math.max(0, (complianceState.capApplicationDeadlineDay ?? currentDay) - currentDay);
                     floorInspection.textContent = daysToApply === 330 ? '11 months (330 days)' : `${daysToApply} day${daysToApply === 1 ? '' : 's'}`;
                 }
+                else if (cmsProfilePending) {
+                    floorInspection.textContent = 'Submit Form CMS-116 profile';
+                }
                 else if (complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open' && Number.isFinite(complianceState.capInspectionScheduledDay)) {
                     const daysToInspection = Math.max(0, complianceState.capInspectionScheduledDay - currentDay);
                     floorInspection.textContent = `Day ${complianceState.capInspectionScheduledDay} · ${daysToInspection}d`;
                 }
+                else if (complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open' && Number.isFinite(complianceState.cmsInspectionScheduledDay)) {
+                    const daysToSurvey = Math.max(0, complianceState.cmsInspectionScheduledDay - currentDay);
+                    floorInspection.textContent = daysToSurvey <= 14
+                        ? `Announced · Day ${complianceState.cmsInspectionScheduledDay} (${daysToSurvey}d)`
+                        : `Window open (announced ≤14d prior)`;
+                }
                 else if (complianceState.capInspectionWindowDaysRemaining !== null) floorInspection.textContent = `NOW · ${complianceState.capInspectionWindowDaysRemaining} days left`;
                 else if (complianceState.agency === 'CAP' && getCapReinspectionTimeline()) floorInspection.textContent = getCapReinspectionTimeline().shortText;
+                else if (complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'results-ready') floorInspection.textContent = 'CMS-2567 results ready';
+                else if (complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'withheld') floorInspection.textContent = 'Compliance withheld';
+                else if (complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'poc') floorInspection.textContent = `CMS-2567 PoC · ${complianceState.pocTimer ?? 0}d`;
+                else if (complianceState.certificationPath === 'cms' && getCmsReinspectionTimeline()) floorInspection.textContent = getCmsReinspectionTimeline().shortText;
                 else if (complianceState.capInspectionStatus === 'results-ready') floorInspection.textContent = 'CAP inspection results ready';
                 else if (complianceState.capInspectionStatus === 'withheld') floorInspection.textContent = 'Accreditation withheld';
                 else if (complianceState.capInspectionStatus === 'complete') floorInspection.textContent = 'CAP inspection complete';
@@ -4336,8 +4497,21 @@
             complianceState.capReinspectionWindowStartDay = null;
             complianceState.capReinspectionScheduledDay = null;
             complianceState.capReinspectionWindowDaysRemaining = null;
+            complianceState.cmsApplication = null;
+            complianceState.cmsApplicationSubmittedDay = null;
+            complianceState.cmsSurveyWindowDaysRemaining = null;
+            complianceState.cmsInspectionScheduledDay = null;
+            complianceState.cmsAdvanceNoticeSentDay = null;
+            complianceState.cmsInspectionStatus = null;
+            complianceState.cmsInspectionCycle = null;
+            complianceState.cmsLastInspectionCycle = null;
+            complianceState.cmsCertificationDay = null;
+            complianceState.cmsNextReinspectionDueDay = null;
+            complianceState.cmsReinspectionWindowStartDay = null;
+            complianceState.cmsReinspectionScheduledDay = null;
+            complianceState.cmsReinspectionWindowDaysRemaining = null;
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
-            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Registration Issued (${complexity} complexity)`, detail: `Form CMS-116 approved for ${certificationPath.toUpperCase()} pathway. CLIA ID: ${complianceState.cliaId}.` });
+            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Registration Issued (${complexity} complexity)`, detail: `Form CMS-116 approved for ${certificationPath.toUpperCase()} pathway. CLIA ID: ${complianceState.cliaId}.${certificationPath === 'cms' ? ' Open Compliance to submit your State Agency Survey Profile (42 CFR §493.1777).' : ''}` });
             closeComplianceModal(); updateUI();
         }
         function openComplexityUpgradeForm() {
@@ -4351,8 +4525,8 @@
                 </div>
                 <div class="compliance-section"><h3>Certificate Pathway</h3>
                     <div class="compliance-grid certificate-path-grid">
-                        <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>Pursue a CMS state survey starting 90 days after registration.</span></label>
-                        <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Apply within 11 months (330 days); initial inspection occurs 90–180 days after application.</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>State Agency on-site survey (90–180d window, announced ≤14d prior), Form CMS-2567 with 10-day response deadline, and 2-year biennial recertification.</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Apply within 11 months (330 days); initial inspection occurs 90–180 days after application with non-monetary 30-day Plans of Correction.</span></label>
                     </div>
                 </div>
                 <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back</button><button class="compliance-action" onclick="confirmWaiverUpgrade()">Submit Upgrade · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
@@ -4368,6 +4542,19 @@
             complianceState.agency = 'CMS';
             complianceState.inspectionTimer = 90;
             complianceState.capApplicationDeadlineDay = certificationPath === 'cap' ? currentDay + 330 : null;
+            complianceState.cmsApplication = null;
+            complianceState.cmsApplicationSubmittedDay = null;
+            complianceState.cmsSurveyWindowDaysRemaining = null;
+            complianceState.cmsInspectionScheduledDay = null;
+            complianceState.cmsAdvanceNoticeSentDay = null;
+            complianceState.cmsInspectionStatus = null;
+            complianceState.cmsInspectionCycle = null;
+            complianceState.cmsLastInspectionCycle = null;
+            complianceState.cmsCertificationDay = null;
+            complianceState.cmsNextReinspectionDueDay = null;
+            complianceState.cmsReinspectionWindowStartDay = null;
+            complianceState.cmsReinspectionScheduledDay = null;
+            complianceState.cmsReinspectionWindowDaysRemaining = null;
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
             recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Certificate Upgraded (${complexity} complexity)`, detail: `Upgraded from Certificate of Waiver to ${complexity} complexity under the ${certificationPath.toUpperCase()} pathway.` });
             renderComplianceModal();
@@ -4420,6 +4607,19 @@
             complianceState.capReinspectionWindowStartDay = null;
             complianceState.capReinspectionScheduledDay = null;
             complianceState.capReinspectionWindowDaysRemaining = null;
+            complianceState.cmsApplication = null;
+            complianceState.cmsApplicationSubmittedDay = null;
+            complianceState.cmsSurveyWindowDaysRemaining = null;
+            complianceState.cmsInspectionScheduledDay = null;
+            complianceState.cmsAdvanceNoticeSentDay = null;
+            complianceState.cmsInspectionStatus = null;
+            complianceState.cmsInspectionCycle = null;
+            complianceState.cmsLastInspectionCycle = null;
+            complianceState.cmsCertificationDay = null;
+            complianceState.cmsNextReinspectionDueDay = null;
+            complianceState.cmsReinspectionWindowStartDay = null;
+            complianceState.cmsReinspectionScheduledDay = null;
+            complianceState.cmsReinspectionWindowDaysRemaining = null;
             complianceState.certificate = { title: 'Certificate of Waiver', grade: 'waiver', issuedDay: currentDay, expiresDay: currentDay + 730 };
             recordTurnEvent({
                 category: 'event',
@@ -4428,6 +4628,28 @@
                 detail: 'Laboratory downgraded from non-waived registration/accreditation to a CLIA Certificate of Waiver matching its waived-only testing menu.'
             });
             closeCapInspectionResults();
+            closeCmsInspectionResults();
+            renderComplianceModal();
+            updateUI();
+        }
+        function deferCmsForNonWaivedSetup() {
+            complianceState.deficiencies = [];
+            complianceState.pocTimer = null;
+            complianceState.testingDisabled = false;
+            complianceState.cmsApplicationSubmittedDay = null;
+            complianceState.cmsSurveyWindowDaysRemaining = null;
+            complianceState.cmsInspectionScheduledDay = null;
+            complianceState.cmsAdvanceNoticeSentDay = null;
+            complianceState.cmsInspectionStatus = null;
+            complianceState.cmsInspectionCycle = null;
+            complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: complianceState.certificate?.issuedDay ?? currentDay, expiresDay: currentDay + 730 };
+            recordTurnEvent({
+                category: 'event',
+                severity: 'warning',
+                title: 'CMS Compliance Survey Deferred Pending Non-Waived Testing',
+                detail: 'Place verified Moderate- or High-Complexity testing Online (with QC, PT, SOP, and LIS mapping) and resubmit your CMS Survey Profile.'
+            });
+            closeCmsInspectionResults();
             renderComplianceModal();
             updateUI();
         }
@@ -4506,13 +4728,15 @@
                     id: 'no-nonwaived-testing',
                     blocksAccreditation: true,
                     requiresActualFix: true,
-                    text: `Applied for ${targetComplexity.toUpperCase()} Complexity ${isCap ? 'CAP Accreditation' : 'CMS Certificate of Compliance'}, but the laboratory currently has ${actualDesc}. ${isCap ? 'CAP only accredits active non-waived (Moderate or High Complexity) testing and cannot award accreditation to a waived-only laboratory.' : 'CMS cannot award a Certificate of Compliance without active non-waived testing to survey.'}`,
+                    severityLevel: 'condition',
+                    cfr: '42 CFR §493.1777',
+                    text: `Applied for ${targetComplexity.toUpperCase()} Complexity ${isCap ? 'CAP Accreditation' : 'CMS Certificate of Compliance'}, but the laboratory currently has ${actualDesc}. ${isCap ? 'CAP only accredits active non-waived (Moderate or High Complexity) testing and cannot award accreditation to a waived-only laboratory.' : 'CMS cannot award a Certificate of Compliance without active non-waived patient testing to observe and survey.'}`,
                     fine: 0,
                     nonMonetary: true,
-                    action: 'Either downgrade your CLIA certificate to a Certificate of Waiver (for waived-only testing) or bring a verified non-waived analyzer Online and reapply.'
+                    action: 'Either downgrade your CLIA certificate to a Certificate of Waiver (for waived-only testing) or bring a verified non-waived analyzer Online and reschedule the survey.'
                 });
                 if (targetComplexity === 'high' && (!complianceState.staffQualified || !hasQualifiedHighComplexityStaff())) {
-                    findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
+                    findings.push({ id: 'staff', severityLevel: 'condition', cfr: '42 CFR §493.1489', text: 'High Complexity laboratory lacks qualified MLS testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
                 }
                 return findings;
             }
@@ -4521,6 +4745,8 @@
                 findings.push({
                     id: 'complexity-mismatch',
                     requiresActualFix: true,
+                    severityLevel: 'condition',
+                    cfr: '42 CFR §493.51',
                     text: `Applied for High Complexity ${isCap ? 'CAP Accreditation' : 'CMS Certificate of Compliance'}, but only Moderate-Complexity automated testing is currently active (no High-Complexity testing such as in-house manual differentials is being performed).`,
                     fine: 0,
                     nonMonetary: true,
@@ -4528,60 +4754,219 @@
                 });
             }
             if (targetComplexity === 'high' && (!complianceState.staffQualified || !hasQualifiedHighComplexityStaff())) {
-                findings.push({ id: 'staff', text: 'High Complexity laboratory lacks qualified MLS testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
+                findings.push({ id: 'staff', severityLevel: 'condition', cfr: '42 CFR §493.1489', text: 'High Complexity laboratory lacks qualified MLS testing personnel.', fine: fee(10000), nonMonetary: isCap, action: 'Qualified High Complexity personnel verified and documented.' });
             }
             const activeAnalyzersVerified = activeAnalyzers.every(inst => requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass') && isInstrumentVerified(inst));
             if (!activeAnalyzersVerified) {
-                findings.push({ id: 'checklist-verification', text: 'The pre-inspection checklist is incomplete: non-waived instrument verification records are not 100% complete.', fine: fee(10000), nonMonetary: isCap, action: 'All non-waived instruments must complete method verification before release.' });
+                findings.push({ id: 'checklist-verification', severityLevel: 'condition', cfr: '42 CFR §493.1253', text: 'The pre-inspection checklist is incomplete: non-waived instrument verification records are not 100% complete.', fine: fee(10000), nonMonetary: isCap, action: 'All non-waived instruments must complete 4-part method verification before clinical reporting.' });
             }
             activeAnalyzers.forEach(inst => {
                 const studiesComplete = requiredVerificationStudies.every(key => inst.studies?.[key] === 'Pass');
                 if (!studiesComplete) {
-                    findings.push({ id: `verification-${inst.id}`, text: `${inst.name} was placed Online before all verification studies were completed.`, fine: fee(15000), nonMonetary: isCap, action: `${inst.name} release workflow requires completed verification.` });
+                    findings.push({ id: `verification-${inst.id}`, severityLevel: 'condition', cfr: '42 CFR §493.1253', text: `${inst.name} was placed Online before all verification studies were completed.`, fine: fee(15000), nonMonetary: isCap, action: `${inst.name} release workflow requires completed Accuracy, Precision, AMR, and Reference Interval verification.` });
                 }
             });
             activeAnalyzers.forEach(inst => {
                 if ((inst.activeQcIssue && !inst.activeQcIssue.resolved) || (getQcMonthStatus(inst, getCurrentQcMonthKey()) === 'Out of Control' && inst.qc !== 'Verified' && inst.qc !== 'Pass')) {
-                    findings.push({ id: `qc-${inst.id}`, text: `${inst.name} has an unresolved out-of-control QC failure without documented corrective action.`, fine: fee(7500), nonMonetary: isCap, action: 'QC review and corrective-action documentation required.' });
+                    findings.push({ id: `qc-${inst.id}`, severityLevel: 'condition', cfr: '42 CFR §493.1256', text: `${inst.name} has an unresolved out-of-control QC failure without documented corrective action.`, fine: fee(7500), nonMonetary: isCap, action: 'QC troubleshooting, corrective action, and patient-impact lookback documented.' });
                 }
             });
             activeAnalyzers.forEach(inst => {
                 if (!inst.ptEnrolled) {
-                    findings.push({ id: `pt-${inst.id}`, text: `${inst.name} has no proficiency testing enrollment on file.`, fine: fee(7500), nonMonetary: isCap, action: `Enroll ${inst.name} in external proficiency testing.` });
+                    findings.push({ id: `pt-${inst.id}`, severityLevel: 'condition', cfr: '42 CFR §493.801', text: `${inst.name} has no proficiency testing enrollment on file.`, fine: fee(7500), nonMonetary: isCap, action: `Enroll ${inst.name} in CMS-approved external proficiency testing.` });
                 }
             });
             activeAnalyzers.forEach(inst => {
                 if (!inst.sopSigned) {
-                    findings.push({ id: `sop-${inst.id}`, text: `${inst.name} is operating without a Medical Director–signed SOP.`, fine: fee(5000), nonMonetary: isCap, action: `Medical Director review and sign-off completed for ${inst.name} SOP.` });
+                    findings.push({ id: `sop-${inst.id}`, severityLevel: 'standard', cfr: '42 CFR §493.1251', text: `${inst.name} is operating without a Medical Director–signed SOP.`, fine: fee(5000), nonMonetary: isCap, action: `Medical Director review and sign-off completed for ${inst.name} SOP.` });
                 }
                 if (!inst.lisMapping?.signed) {
-                    findings.push({ id: `lis-${inst.id}`, text: `${inst.name} lacks signed LIS interface mapping verification.`, fine: fee(5000), nonMonetary: isCap, action: `LIS mapping verified and signed off for ${inst.name}.` });
+                    findings.push({ id: `lis-${inst.id}`, severityLevel: 'standard', cfr: '42 CFR §493.1291', text: `${inst.name} lacks signed LIS interface mapping verification.`, fine: fee(5000), nonMonetary: isCap, action: `LIS result transmission and report format verified and signed off for ${inst.name}.` });
                 }
                 const worker = personnel.find(m => m.id === inst.staffAssignmentId);
                 if (worker) {
                     const comp = getStaffCompetencyStatus(worker, inst.catalogId);
                     if (comp.status === 'untrained' || comp.status === 'overdue') {
-                        findings.push({ id: `competency-${worker.id}-${inst.id}`, text: `${worker.title} assigned to ${inst.name} has ${comp.status === 'untrained' ? 'missing initial training' : `overdue ${comp.nextLabel} 6-element competency assessment`}.`, fine: fee(5000), nonMonetary: isCap, action: `Documented per-analyzer training and 6-element competency sign-off for ${worker.title}.` });
+                        findings.push({ id: `competency-${worker.id}-${inst.id}`, severityLevel: 'standard', cfr: '42 CFR §493.1235', text: `${worker.title} assigned to ${inst.name} has ${comp.status === 'untrained' ? 'missing initial training' : `overdue ${comp.nextLabel} 6-element competency assessment`}.`, fine: fee(5000), nonMonetary: isCap, action: `Documented per-analyzer training and 6-element competency sign-off for ${worker.title}.` });
                     }
                 }
             });
             return findings;
         }
         function runInspection() {
-            if (!complianceState.certificate || complianceState.certificate.grade === 'gold') return;
-            complianceState.deficiencies = getInspectionDeficiencies(false);
-            const blockedForNoNonWaived = complianceState.deficiencies.some(item => item.blocksAccreditation);
-            if (blockedForNoNonWaived) {
-                complianceState.pocTimer = 30;
-                alert('CMS Survey Withheld: You registered for non-waived testing, but your lab has no active non-waived analyzers Online. Open Compliance to either downgrade to a Certificate of Waiver or place verified non-waived testing Online.');
-            } else if (!complianceState.deficiencies.length) {
-                awardGoldCertificate();
-                alert('The Inspector has arrived. The laboratory passed inspection with no deficiencies.');
-            } else {
-                complianceState.pocTimer = 30;
-                alert(`The Inspector has arrived. ${complianceState.deficiencies.length} deficiency(ies) require a Plan of Correction.`);
+            runCmsInspection();
+        }
+        function openCmsApplicationForm() {
+            if (!complianceState.certificate || complianceState.certificationPath !== 'cms' || complianceState.cmsApplicationSubmittedDay !== null) return;
+            const actual = getActualLabComplexity();
+            const mismatchWarning = actual.level !== complianceState.complexity
+                ? `<div class="instrument-readiness-warning"><strong>Complexity readiness warning:</strong> Your CLIA registration is <strong>${(complianceState.complexity || '').toUpperCase()} Complexity</strong>, but your lab currently has <strong>${actual.label}</strong> Online. Under 42 CFR §493.1777, the State Survey Agency must observe active ${complianceState.complexity}-complexity testing during the initial survey, or your Certificate of Compliance will be <strong>withheld</strong>.</div>`
+                : '';
+            const defaultDirector = window.labCloud?.getLiveChatState?.()?.currentUsername || '';
+            complianceContent.innerHTML = `
+                <div class="compliance-section registration-intro"><span class="cap-form-kicker">Simulated CMS Compliance Pathway · 42 CFR §493.1777</span><h3>State Agency Compliance Survey Profile (Form CMS-116 Supplement)</h3><p class="devtools-note">Submit your laboratory testing profile to the State Survey Agency to enter the initial CLIA inspection queue. Under 42 CFR §493.1777, the initial on-site survey occurs 90 days to 12 months after registration (scheduled in 90–180 days in-game) with up to <strong>14 days advance notice</strong>.</p></div>
+                ${mismatchWarning}
+                <div class="cap-application-form">
+                    <label>Laboratory name<input id="cms-lab-name" type="text" autocomplete="organization" placeholder="e.g. Example Community Clinical Laboratory" value="${escapeStatChatHtml(complianceState.cmsApplication?.labName || '')}" required></label>
+                    <label>Laboratory director<input id="cms-director-name" type="text" autocomplete="name" placeholder="Director name" value="${escapeStatChatHtml(complianceState.cmsApplication?.directorName || defaultDirector)}" required></label>
+                    <label class="cap-program-field">Annual Non-Waived Volume Schedule (CMS Fee Tier)<select id="cms-volume-schedule" onchange="updateCmsVolumeDescription()" required><option value="">Select volume schedule</option><option value="Schedule A">Schedule A — Low Volume (≤ 2,000 non-waived tests/yr)</option><option value="Schedule B">Schedule B — Small Lab (2,001–10,000 tests/yr)</option><option value="Schedule C">Schedule C — Mid-Size Lab (10,001–25,000 tests/yr)</option><option value="Schedule D">Schedule D — High-Volume Lab (25,001–50,000 tests/yr)</option><option value="Schedule E">Schedule E — Large Core Lab (50,001–75,000 tests/yr)</option></select><small id="cms-volume-description" class="cap-program-description">Select your projected annual non-waived hematology test volume tier for CMS biennial compliance fee scheduling.</small></label>
+                    <label class="cap-program-field">Declared CLIA Specialty &amp; Complexity<input id="cms-specialty-display" type="text" value="Hematology (${(complianceState.complexity || 'moderate').toUpperCase()} Complexity · CLIA ID ${complianceState.cliaId || 'Pending'})" readonly></label>
+                    <label class="cap-attestation"><input id="cms-attestation" type="checkbox"><span>I attest under 42 CFR §493.1777 that this laboratory permits CMS / State Agency surveyors on-site access to observe testing, interview personnel, and inspect records.</span></label>
+                </div>
+                <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back to Compliance</button><button class="compliance-action" onclick="submitCmsApplication()">Submit CMS Survey Profile</button></div>`;
+        }
+        function updateCmsVolumeDescription() {
+            const descriptions = {
+                'Schedule A': 'Low-volume tier (≤2,000 tests/yr) — typical for a newly transitioning benchtop clinic laboratory.',
+                'Schedule B': 'Small laboratory tier (2,001–10,000 tests/yr) — fits an early single-tech Moderate-Complexity hematology bench.',
+                'Schedule C': 'Mid-size tier (10,001–25,000 tests/yr) — typical for an active Mid-Range Hematology Analyzer (85–120 CBCs/day).',
+                'Schedule D': 'High-volume tier (25,001–50,000 tests/yr) — fits a busy Mid-Range or multi-analyzer hematology service.',
+                'Schedule E': 'Large core lab tier (50,001–75,000+ tests/yr) — fits a Top-Tier autoloader hematology analyzer (250–350 CBCs/day).'
+            };
+            const sched = document.getElementById('cms-volume-schedule')?.value;
+            const desc = document.getElementById('cms-volume-description');
+            if (desc) desc.textContent = descriptions[sched] || 'Select your projected annual non-waived hematology test volume tier for CMS biennial compliance fee scheduling.';
+        }
+        function submitCmsApplication() {
+            const labName = document.getElementById('cms-lab-name')?.value.trim();
+            const directorName = document.getElementById('cms-director-name')?.value.trim();
+            const volumeSchedule = document.getElementById('cms-volume-schedule')?.value;
+            const attested = document.getElementById('cms-attestation')?.checked;
+            if (!labName || !directorName || !volumeSchedule || !attested) {
+                alert('Complete all CMS Survey Profile fields and confirm the 42 CFR §493.1777 surveyor access attestation.');
+                return;
             }
-            renderComplianceModal(); updateUI();
+            const scheduledDay = currentDay + Math.floor(Math.random() * 91) + 90;
+            complianceState.cmsApplication = {
+                labName,
+                directorName,
+                volumeSchedule,
+                specialty: 'Hematology',
+                complexity: complianceState.complexity,
+                submittedDay: currentDay
+            };
+            complianceState.cmsApplicationSubmittedDay = currentDay;
+            complianceState.cmsInspectionScheduledDay = scheduledDay;
+            complianceState.cmsSurveyWindowDaysRemaining = Math.max(0, scheduledDay - currentDay);
+            complianceState.cmsAdvanceNoticeSentDay = null;
+            complianceState.cmsInspectionStatus = 'window-open';
+            complianceState.cmsInspectionCycle = 'initial';
+            complianceState.cmsLastInspectionCycle = null;
+            complianceState.cmsCertificationDay = null;
+            complianceState.cmsNextReinspectionDueDay = null;
+            complianceState.cmsReinspectionWindowStartDay = null;
+            complianceState.cmsReinspectionScheduledDay = null;
+            complianceState.cmsReinspectionWindowDaysRemaining = null;
+            recordTurnEvent({
+                category: 'event',
+                severity: 'info',
+                title: `CMS Survey Profile Submitted (${complianceState.cliaId})`,
+                detail: `Entered the State Survey Agency initial inspection window (90–180 days · ${volumeSchedule}). You will receive up to 14 days advance notice before your announced survey.`
+            });
+            renderComplianceModal();
+            updateUI();
+        }
+        function runCmsInspection() {
+            if (!complianceState.certificate || complianceState.certificationPath !== 'cms') return;
+            const isRecert = complianceState.cmsInspectionStatus === 'reinspection-window' || complianceState.certificate.grade === 'gold';
+            complianceState.cmsSurveyWindowDaysRemaining = null;
+            complianceState.cmsInspectionScheduledDay = null;
+            complianceState.cmsReinspectionWindowDaysRemaining = null;
+            complianceState.cmsReinspectionScheduledDay = null;
+            complianceState.cmsAdvanceNoticeSentDay = null;
+            complianceState.deficiencies = getInspectionDeficiencies(false);
+            complianceState.cmsInspectionCycle = isRecert ? 'recertification' : 'initial';
+            complianceState.cmsInspectionStatus = 'results-ready';
+            openCmsInspectionAlert();
+            renderComplianceModal();
+            updateUI();
+        }
+        function openCmsInspectionAlert() {
+            const titleEl = document.getElementById('cms-inspection-alert-title');
+            const descEl = document.getElementById('cms-inspection-alert-desc');
+            const isRecert = complianceState.cmsInspectionCycle === 'recertification';
+            if (titleEl) {
+                titleEl.textContent = isRecert
+                    ? 'CMS biennial recertification surveyor has arrived'
+                    : 'CMS State Agency surveyor has arrived';
+            }
+            if (descEl) {
+                descEl.textContent = isRecert
+                    ? 'Your biennial CLIA recertification survey (42 CFR §493.1777) has concluded. Your simulated Form CMS-2567 survey results are ready to review.'
+                    : 'The on-site CLIA compliance survey (42 CFR Part 493) has concluded. Your simulated Form CMS-2567 survey results are ready to review.';
+            }
+            if (cmsInspectionAlertModal) cmsInspectionAlertModal.style.display = 'flex';
+        }
+        function showCmsInspectionResults() {
+            if (cmsInspectionAlertModal) cmsInspectionAlertModal.style.display = 'none';
+            if (complianceState.cmsInspectionStatus === 'results-ready') {
+                const blockedNoNonWaived = (complianceState.deficiencies || []).some(item => item.blocksAccreditation);
+                if (blockedNoNonWaived) {
+                    complianceState.cmsInspectionStatus = 'withheld';
+                    complianceState.pocTimer = null;
+                } else if (!complianceState.deficiencies.length) {
+                    complianceState.agency = 'CMS';
+                    awardGoldCertificate();
+                } else {
+                    complianceState.cmsInspectionStatus = 'poc';
+                    complianceState.pocTimer = 10; // 42 CFR §493.1816: 10 calendar days to return Form CMS-2567 PoC/AOC
+                }
+            }
+            renderCmsInspectionResults();
+            if (cmsInspectionResultsModal) cmsInspectionResultsModal.style.display = 'flex';
+            renderComplianceModal();
+            updateUI();
+        }
+        function renderCmsInspectionResults() {
+            if (!cmsInspectionResultsContent) return;
+            const passed = complianceState.cmsInspectionStatus === 'complete';
+            const withheld = complianceState.cmsInspectionStatus === 'withheld';
+            const inspectionCycle = passed ? complianceState.cmsLastInspectionCycle : complianceState.cmsInspectionCycle;
+            const wasRecert = inspectionCycle === 'recertification';
+            const findings = complianceState.deficiencies || [];
+            const conditionCount = findings.filter(f => f.severityLevel === 'condition').length;
+            const labelForFinding = item => {
+                if (item.id === 'no-nonwaived-testing') return 'Ineligible testing complexity (Compliance Withheld)';
+                if (item.id === 'complexity-mismatch') return 'Complexity scope mismatch';
+                if (item.id.startsWith('verification-') || item.id === 'checklist-verification') return 'Method verification';
+                if (item.id.startsWith('qc-')) return 'Quality control';
+                if (item.id.startsWith('pt-')) return 'Proficiency testing';
+                if (item.id.startsWith('sop-')) return 'Procedure manual (SOP)';
+                if (item.id.startsWith('lis-')) return 'Postanalytic / LIS reporting';
+                if (item.id.startsWith('competency-')) return 'Personnel competency';
+                if (item.id === 'staff') return 'Testing personnel qualifications';
+                return item.id;
+            };
+            const resultRows = findings.length
+                ? `<div class="cap-results-list">${findings.map((item, index) => {
+                    const isCondition = item.severityLevel === 'condition';
+                    const levelBadge = `<span class="cms-level-badge ${isCondition ? 'condition' : 'standard'}">${isCondition ? 'Condition-Level · AOC Required' : 'Standard-Level · PoC Required'}</span>`;
+                    const cfrTag = item.cfr ? `<span class="cms-cfr-tag">${item.cfr}</span>` : '';
+                    return `<article class="cap-results-finding"><strong>Citation ${index + 1} · ${labelForFinding(item)}${levelBadge}${cfrTag}</strong><p>${item.text}</p><small>Required corrective action: ${item.action}${item.blocksAccreditation ? '' : ` · ${item.fine ? `Subpart R penalty/remediation: $${item.fine.toLocaleString()}` : 'Administrative amendment required'}`}</small></article>`;
+                }).join('')}</div>`
+                : '<p class="devtools-note">No deficiencies were cited on Form CMS-2567 during the State Agency survey.</p>';
+            const bannerTitle = passed
+                ? (wasRecert ? 'Certificate of Compliance renewed' : 'Certificate of Compliance awarded')
+                : withheld
+                    ? 'Certificate of Compliance withheld — Testing complexity mismatch'
+                    : `Form CMS-2567 Issued · 10-Day Response Required`;
+            const bannerDesc = passed
+                ? (wasRecert ? 'Your laboratory passed its biennial CMS recertification survey under 42 CFR §493.1777. Your Certificate of Compliance has been renewed for another two-year cycle.' : 'Your laboratory passed its initial CMS State Agency survey under 42 CFR Part 493 and has been awarded a gold Certificate of Compliance (valid 2 years).')
+                : withheld
+                    ? 'CMS cannot award a Certificate of Compliance because your laboratory has no active non-waived testing Online to survey. Choose below to downgrade to a Certificate of Waiver (for waived-only testing) or defer and reschedule once verified non-waived testing is Online.'
+                    : `The ${wasRecert ? 'biennial CMS recertification' : 'initial CMS State Agency'} survey cited ${findings.length} deficiency(ies) on Form CMS-2567${conditionCount ? ` (including ${conditionCount} Condition-Level requiring a Credible Allegation of Compliance)` : ''}. Under 42 CFR §493.1816, submit your signed response within ${complianceState.pocTimer} calendar days to avoid Subpart R testing suspension.`;
+            const actionsHtml = passed
+                ? '<button class="quiz-back-btn" onclick="closeCmsInspectionResults()">Return to Lab</button>'
+                : withheld
+                    ? `<button class="compliance-action" onclick="downgradeToCertificateOfWaiver()">Downgrade to Certificate of Waiver ($0)</button><button class="quiz-back-btn" onclick="deferCmsForNonWaivedSetup()">Defer &amp; Reschedule After Adding Non-Waived Testing</button>`
+                    : '<button class="compliance-action" onclick="closeCmsInspectionResults(); openComplianceModal()">Open Form CMS-2567 Response</button><button class="quiz-back-btn" onclick="closeCmsInspectionResults()">Return to Lab</button>';
+            cmsInspectionResultsContent.innerHTML = `
+                <section class="cap-results-banner ${passed ? '' : 'fail'}"><div class="cap-results-status-mark" aria-hidden="true">${passed ? '✓' : '!'}</div><div><h3>${bannerTitle}</h3><p>${bannerDesc}</p></div></section>
+                <div class="compliance-section"><h3>Form CMS-2567 · Statement of Deficiencies</h3>${resultRows}</div>
+                <div class="cap-results-actions">${actionsHtml}</div>`;
+        }
+        function closeCmsInspectionResults() {
+            if (cmsInspectionResultsModal) cmsInspectionResultsModal.style.display = 'none';
         }
         function openCapApplicationForm() {
             if (!complianceState.certificate || complianceState.certificationPath !== 'cap' || currentDay > complianceState.capApplicationDeadlineDay || complianceState.capApplicationSubmittedDay !== null) return;
@@ -4734,6 +5119,21 @@
                 complianceState.capReinspectionScheduledDay = null;
                 complianceState.capInspectionStatus = 'complete';
                 complianceState.capInspectionCycle = null;
+            } else if (complianceState.certificationPath === 'cms') {
+                complianceState.cmsLastInspectionCycle = complianceState.cmsInspectionCycle || complianceState.cmsLastInspectionCycle || 'initial';
+                if (complianceState.cmsInspectionCycle === 'recertification' && Number.isFinite(complianceState.cmsNextReinspectionDueDay)) {
+                    complianceState.cmsNextReinspectionDueDay += 730;
+                } else {
+                    complianceState.cmsCertificationDay = currentDay;
+                    complianceState.cmsNextReinspectionDueDay = currentDay + 730;
+                }
+                complianceState.cmsReinspectionWindowStartDay = complianceState.cmsNextReinspectionDueDay - 90;
+                complianceState.certificate.expiresDay = complianceState.cmsNextReinspectionDueDay;
+                complianceState.cmsReinspectionWindowDaysRemaining = null;
+                complianceState.cmsReinspectionScheduledDay = null;
+                complianceState.cmsAdvanceNoticeSentDay = null;
+                complianceState.cmsInspectionStatus = 'complete';
+                complianceState.cmsInspectionCycle = null;
             } else if (complianceState.capApplicationSubmittedDay !== null) {
                 complianceState.capInspectionStatus = 'complete';
             }
@@ -4748,6 +5148,7 @@
             complianceState.deficiencies = complianceState.deficiencies.filter(item => item.id !== deficiencyId);
             if (!complianceState.deficiencies.length) {
                 if (complianceState.capInspectionStatus === 'poc') complianceState.agency = 'CAP';
+                else if (complianceState.cmsInspectionStatus === 'poc') complianceState.agency = 'CMS';
                 awardGoldCertificate();
             }
             renderComplianceModal(); updateUI();
@@ -4766,23 +5167,44 @@
                     </div>
                     <div class="compliance-section" id="registration-pathway-section" hidden><h3>Certificate Pathway</h3><p class="devtools-note">Choose the inspection pathway you plan to pursue after initial registration.</p>
                         <div class="compliance-grid certificate-path-grid">
-                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>Continue through a CMS state survey and pursue a Certificate of Compliance. The inspection window opens 90 days after form submission.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>State Agency on-site survey (90–180d window, announced ≤14d prior), Form CMS-2567 with 10-calendar-day response deadline, and 2-year biennial recertification.</span></label>
                             <label class="compliance-choice"><input type="radio" name="certificate-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Apply within 11 months (330 days); initial inspection occurs 90–180 days after submission with non-monetary 30-day Plans of Correction.</span></label>
                         </div>
                     </div>
                     <div class="cap-form-actions"><button class="compliance-action" id="registration-submit-btn" onclick="submitRegistration()">Submit CMS-116 (Certificate of Waiver) · $${gameConfig.waiverFee}</button></div>`;
                 return;
             }
+            const isCmsPath = complianceState.certificationPath === 'cms';
             const renderFindingButtons = item => {
                 if (item.id === 'no-nonwaived-testing') {
-                    return `<div style="display:flex; flex-direction:column; gap:6px;"><button class="compliance-action" onclick="downgradeToCertificateOfWaiver()">Downgrade to Waiver ($0)</button><button class="quiz-back-btn" onclick="deferCapForNonWaivedSetup()">Defer &amp; Add Non-Waived Lab</button></div>`;
+                    return `<div style="display:flex; flex-direction:column; gap:6px;"><button class="compliance-action" onclick="downgradeToCertificateOfWaiver()">Downgrade to Waiver ($0)</button><button class="quiz-back-btn" onclick="${isCmsPath ? 'deferCmsForNonWaivedSetup()' : 'deferCapForNonWaivedSetup()'}">Defer &amp; Add Non-Waived Lab</button></div>`;
                 }
                 if (item.id === 'complexity-mismatch') {
                     return `<div style="display:flex; flex-direction:column; gap:6px;"><button class="compliance-action" onclick="amendComplexityToModerate()">Amend to Moderate ($0)</button><button class="quiz-back-btn" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="enableHighComplexityFromPoc()">${hasQualifiedHighComplexityStaff() ? 'Enable Manual Diffs (High)' : 'Hire MLS for High'}</button></div>`;
                 }
+                if (isCmsPath) {
+                    const cmsBtnLabel = item.severityLevel === 'condition' ? 'Submit Credible AOC' : 'Submit CMS-2567 PoC';
+                    return `<button class="compliance-action ${item.fine ? 'danger' : ''}" onclick="resolveDeficiency('${item.id}')">${cmsBtnLabel}</button>`;
+                }
                 return `<button class="compliance-action ${item.nonMonetary || !item.fine ? '' : 'danger'}" onclick="resolveDeficiency('${item.id}')">${item.nonMonetary || !item.fine ? 'Submit CAP Response' : 'Resolve'}</button>`;
             };
-            const findings = complianceState.deficiencies.length ? `<div class="compliance-section"><h3>${complianceState.capInspectionStatus === 'withheld' ? 'Accreditation Withheld — Required Action' : `Plan of Correction <strong>${complianceState.pocTimer ?? 0} days</strong>`}</h3>${complianceState.deficiencies.map(item => `<div class="compliance-finding"><div><p>${item.text}</p><span class="compliance-fine">${item.blocksAccreditation ? 'Accreditation cannot be awarded without active non-waived testing' : item.nonMonetary || !item.fine ? 'Non-monetary CAP deficiency · Submit documented Plan of Correction' : `Corrective action fine: $${item.fine.toLocaleString()}`} | Preventive action: ${item.action}</span></div>${renderFindingButtons(item)}</div>`).join('')}</div>` : '';
+            const isWithheld = complianceState.capInspectionStatus === 'withheld' || complianceState.cmsInspectionStatus === 'withheld';
+            const findingsHeading = isWithheld
+                ? (isCmsPath ? 'Certificate of Compliance Withheld — Required Action' : 'Accreditation Withheld — Required Action')
+                : (isCmsPath
+                    ? `Form CMS-2567 Response (42 CFR §493.1816) <strong>${complianceState.pocTimer ?? 0} calendar days</strong>`
+                    : `Plan of Correction <strong>${complianceState.pocTimer ?? 0} days</strong>`);
+            const findings = complianceState.deficiencies.length ? `<div class="compliance-section"><h3>${findingsHeading}</h3>${complianceState.deficiencies.map(item => {
+                const cmsTags = isCmsPath
+                    ? `<div style="margin-bottom:4px;">${item.severityLevel ? `<span class="cms-level-badge ${item.severityLevel === 'condition' ? 'condition' : 'standard'}" style="margin-left:0;">${item.severityLevel === 'condition' ? 'Condition-Level · Credible AOC' : 'Standard-Level · Written PoC'}</span>` : ''}${item.cfr ? `<span class="cms-cfr-tag">${item.cfr}</span>` : ''}</div>`
+                    : '';
+                const fineText = item.blocksAccreditation
+                    ? (isCmsPath ? 'Certificate of Compliance cannot be awarded without active non-waived testing' : 'Accreditation cannot be awarded without active non-waived testing')
+                    : item.nonMonetary || !item.fine
+                        ? (isCmsPath ? 'Administrative CMS-116 amendment required' : 'Non-monetary CAP deficiency · Submit documented Plan of Correction')
+                        : `Subpart R penalty/remediation: $${item.fine.toLocaleString()}`;
+                return `<div class="compliance-finding"><div>${cmsTags}<p>${item.text}</p><span class="compliance-fine">${fineText} | Preventive action: ${item.action}</span></div>${renderFindingButtons(item)}</div>`;
+            }).join('')}</div>` : '';
             let upgradeSection = '';
             if (complianceState.complexity === 'waived') {
                 upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Scale Your Laboratory</span><h3>Upgrade to Moderate or High Complexity</h3><p class="devtools-note">File an updated CMS-116 ($${gameConfig.registrationFee.toLocaleString()}) when you are ready to acquire moderate- or high-complexity instruments and pursue CMS Compliance or CAP Accreditation.</p><button class="compliance-action" onclick="openComplexityUpgradeForm()">Upgrade CLIA Complexity · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
@@ -4811,14 +5233,36 @@
                 } else {
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application period ended</span><h3>Application deadline passed</h3><p class="devtools-note">The CAP application must be submitted within 11 months after registration.</p></div>`;
                 }
+            } else if (complianceState.certificationPath === 'cms') {
+                if (complianceState.cmsInspectionStatus === 'window-open') {
+                    const daysToSurvey = Math.max(0, (complianceState.cmsInspectionScheduledDay ?? currentDay) - currentDay);
+                    const isAnnounced = daysToSurvey <= 14;
+                    capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">CMS State Agency Survey · ${complianceState.cmsApplication?.volumeSchedule || '42 CFR §493.1777'}</span><h3>${isAnnounced ? `Announced Initial Survey · Day ${complianceState.cmsInspectionScheduledDay}` : 'Initial State Agency Survey Window Open'}</h3><p class="devtools-note">${isAnnounced ? `Your 14-day advance notice has been issued — the State Agency surveyor arrives in <strong>${daysToSurvey} day${daysToSurvey === 1 ? '' : 's'}</strong> (Day ${complianceState.cmsInspectionScheduledDay}).` : 'Your Form CMS-116 testing profile is on file with the State Survey Agency. Under 42 CFR §493.1777, your initial on-site survey occurs within 90–180 days with up to <strong>14 days advance notice</strong>.'}</p></div>`;
+                } else if (complianceState.cmsInspectionStatus === 'reinspection-window') {
+                    const timeline = getCmsReinspectionTimeline();
+                    capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">CMS Biennial Recertification · 42 CFR §493.1777</span><h3>${timeline?.announced ? `Announced Biennial Survey · Day ${complianceState.cmsReinspectionScheduledDay}` : 'Biennial Recertification Window Open'}</h3><p class="devtools-note">${timeline?.text || 'Your biennial State Agency recertification survey window is open.'}</p></div>`;
+                } else if (complianceState.cmsInspectionStatus === 'results-ready') {
+                    capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">CMS State Agency Survey</span><h3>Form CMS-2567 Results Ready</h3><p class="devtools-note">Your CLIA compliance survey has concluded. Open your simulated Form CMS-2567 results to continue.</p><button class="compliance-action" onclick="showCmsInspectionResults()">Review Survey Results (CMS-2567)</button></div>`;
+                } else if (complianceState.cmsInspectionStatus === 'withheld') {
+                    capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">CMS Compliance Withheld</span><h3>No active non-waived testing to survey</h3><p class="devtools-note">CMS cannot award a Certificate of Compliance without active non-waived testing Online. Downgrade to a Certificate of Waiver (for waived-only testing) or defer and resubmit once verified non-waived testing is Online.</p><div class="cap-form-actions"><button class="compliance-action" onclick="downgradeToCertificateOfWaiver()">Downgrade to Certificate of Waiver ($0)</button><button class="quiz-back-btn" onclick="deferCmsForNonWaivedSetup()">Defer &amp; Reschedule Later</button></div></div>`;
+                } else if (complianceState.cmsInspectionStatus === 'poc') {
+                    capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">Form CMS-2567 · 42 CFR §493.1816</span><h3>10-Day Plan of Correction / Credible AOC In Progress</h3><p class="devtools-note">Submit acceptable corrective responses for all Form CMS-2567 citations within <strong>${complianceState.pocTimer ?? 0} calendar days</strong> to earn/maintain your Certificate of Compliance and avoid Subpart R sanctions.</p></div>`;
+                } else if (complianceState.cmsInspectionStatus === 'complete') {
+                    const timeline = getCmsReinspectionTimeline();
+                    capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">CMS Certificate of Compliance · ${complianceState.cmsApplication?.volumeSchedule || '42 CFR Part 493'}</span><h3>Compliance Certificate Active</h3><p class="devtools-note">${timeline?.text || 'Your CMS compliance survey was completed successfully.'}. Under 42 CFR §493.1777, biennial State Agency recertification surveys repeat every two years (announced up to 14 days prior).</p></div>`;
+                } else {
+                    capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">Next step · 42 CFR §493.1777</span><h3>Submit CMS / State Agency Survey Profile</h3><p class="devtools-note">Your CLIA Certificate of Registration allows testing while awaiting your initial State Agency survey (within 90 days–12 months). Submit your Form CMS-116 facility &amp; volume profile once ready to enter the initial survey queue.</p><button class="compliance-action" onclick="openCmsApplicationForm()">Open CMS Survey Profile</button></div>`;
+                }
             }
                 const complianceTimerMarkup = (complianceState.certificate.grade === 'registration' || complianceState.certificate.grade === 'waiver')
-                    ? ''
+                    ? (complianceState.pocTimer !== null ? `<div><strong>${complianceState.pocTimer} days</strong><p class="devtools-note">${isCmsPath ? 'CMS-2567 timer' : 'POC timer'}</p></div>` : '')
                     : complianceState.pocTimer !== null
-                        ? `<div><strong>${complianceState.pocTimer} days</strong><p class="devtools-note">POC timer</p></div>`
+                        ? `<div><strong>${complianceState.pocTimer} days</strong><p class="devtools-note">${isCmsPath ? 'CMS-2567 timer' : 'POC timer'}</p></div>`
                         : complianceState.agency === 'CAP' && complianceState.certificate.grade === 'gold'
                             ? `<div><strong>${getCapReinspectionTimeline()?.shortText || 'CAP accredited'}</strong><p class="devtools-note">Reaccreditation</p></div>`
-                            : `<div><strong>${complianceState.inspectionTimer} days</strong><p class="devtools-note">until inspection</p></div>`;
+                            : complianceState.certificationPath === 'cms' && complianceState.certificate.grade === 'gold'
+                                ? `<div><strong>${getCmsReinspectionTimeline()?.shortText || 'CMS certified'}</strong><p class="devtools-note">Biennial survey</p></div>`
+                                : `<div><strong>${complianceState.inspectionTimer} days</strong><p class="devtools-note">until inspection</p></div>`;
             complianceContent.innerHTML = `
                     <div class="compliance-section"><div class="compliance-status"><div><h3>Certificate Status</h3><strong>${complianceState.certificate.title}</strong><p class="devtools-note">${complianceState.agency} | ${complianceState.complexity} complexity${complianceState.manualDiffEnabled ? ' | Manual Diffs Active' : ''}</p></div>${complianceTimerMarkup}</div></div>
                 ${upgradeSection}

@@ -441,11 +441,18 @@
             { id: 'coagulation', label: 'Coagulation', icon: '🔬', desc: 'PT/INR, aPTT, fibrinogen, and hemostasis testing' }
         ];
         const COMPLEXITY_TIERS = [
-            { id: 'waived', label: 'Waived', metal: 'Bronze', className: 'complexity-bronze', dotClass: 'complexity-dot-bronze' },
-            { id: 'moderate', label: 'Moderate', metal: 'Silver', className: 'complexity-silver', dotClass: 'complexity-dot-silver' },
-            { id: 'complex', label: 'Complex', metal: 'Gold', className: 'complexity-gold', dotClass: 'complexity-dot-gold' }
+            { id: 'waived', label: 'Waived', className: 'complexity-bronze', dotClass: 'complexity-dot-bronze' },
+            { id: 'moderate', label: 'Moderate', className: 'complexity-silver', dotClass: 'complexity-dot-silver' },
+            { id: 'complex', label: 'High Complexity', className: 'complexity-gold', dotClass: 'complexity-dot-gold' }
         ];
         let activeShopDepartment = 'all';
+        const activeShopDeptComplexity = {
+            hematology: 'waived',
+            chemistry: 'waived',
+            urinalysis: 'waived',
+            microbiology: 'waived',
+            coagulation: 'waived'
+        };
 
         const instrumentCatalog = [
             {
@@ -605,7 +612,7 @@
                 id: 'top_tier_analyzer',
                 department: 'hematology',
                 complexityTier: 'complex',
-                tierLabel: 'Complex · Hematology',
+                tierLabel: 'High Complexity · Hematology',
                 name: 'Top-Tier Hematology Analyzer',
                 testLabel: 'CBC',
                 revenuePerTest: 10,
@@ -2803,7 +2810,7 @@
                         text: 'Now that we confirmed EDTA platelet clumping on the smear, what tube should my clinic redraw so your lab can report an accurate platelet count?',
                         choices: [
                             { text: 'Redraw in a light-blue-top sodium citrate tube and multiply the platelet count by 1.1 to correct for anticoagulant dilution.', best: true, reply: 'Perfect — the sodium citrate redraw came back at 238 × 10³/µL (corrected)! You just saved this patient an unnecessary ED visit and transfusion. Thanks for the fast consult!' },
-                            { text: 'Redraw in a gold-top serum separator (SST) tube so there is no EDTA present.', best: false, reply: 'Careful — blood in an SST clots, which consumes all the platelets into the fibrin clot! Try an alternative liquid anticoagulant instead.' },
+                            { text: 'Redraw in a tiger-top serum separator (SST) tube so there is no EDTA present.', best: false, reply: 'Careful — blood in an SST clots, which consumes all the platelets into the fibrin clot! Try an alternative liquid anticoagulant instead.' },
                             { text: 'Redraw in EDTA again, but chill the specimen on ice during transport.', best: false, reply: 'Chilling actually worsens EDTA-dependent platelet clumping! Switching to sodium citrate (light-blue top with a 1.1× dilution correction) solves it cleanly.' },
                             { text: 'Draw a gray-top sodium fluoride/potassium oxalate tube.', best: false, reply: 'Gray-top tubes are for glucose/lactate preservation, not CBC platelet counts. A light-blue sodium citrate tube (applying the 1.1× correction factor) is the standard fix.' }
                         ]
@@ -2854,7 +2861,7 @@
                     {
                         text: 'Once manual diffs run in-house, what is your lab’s protocol if a technologist spots circulating blasts on a newly diagnosed patient’s peripheral smear?',
                         choices: [
-                            { text: 'Prompt pathologist smear review and urgent clinician phone call with documented read-back of patient ID and critical finding.', best: true, reply: 'Exactly the gold standard we rely on — documented critical-value read-back and rapid pathologist correlation let us launch the leukemia workup immediately. Thank you!' },
+                            { text: 'Prompt pathologist smear review and urgent clinician phone call with documented read-back of patient ID and critical finding.', best: true, reply: 'Exactly the clinical standard we rely on — documented critical-value read-back and rapid pathologist correlation let us launch the leukemia workup immediately. Thank you!' },
                             { text: 'Release it quietly to the EHR inbox for routine review next week.', best: false, reply: 'New circulating blasts (possible acute leukemia / APL) are an urgent finding requiring prompt pathologist confirmation and direct clinician communication with read-back!' },
                             { text: 'Hold the report until the next Proficiency Testing event confirms the bench passes.', best: false, reply: 'PT is an ongoing quality program — urgent patient results must never wait months for a PT cycle!' },
                             { text: 'Have the phlebotomist text the patient directly with the blast percentage.', best: false, reply: 'Critical hematology findings must be confirmed by pathology and communicated directly to the responsible clinician with documented read-back.' }
@@ -4361,6 +4368,15 @@
             activeShopDepartment = deptId || 'all';
             populateShop();
         }
+        function selectShopDeptComplexity(deptId, tierId) {
+            if (!deptId || !COMPLEXITY_TIERS.some(t => t.id === tierId)) return;
+            activeShopDeptComplexity[deptId] = tierId;
+            populateShop();
+        }
+        function getActiveShopDeptComplexity(deptId) {
+            const current = activeShopDeptComplexity[deptId];
+            return COMPLEXITY_TIERS.some(t => t.id === current) ? current : 'waived';
+        }
         function renderShopDepartmentBar() {
             const deptBar = document.getElementById('shop-dept-bar');
             if (!deptBar) return;
@@ -4486,15 +4502,24 @@
             const departmentsToShow = activeShopDepartment === 'all'
                 ? CORE_LAB_DEPARTMENTS
                 : CORE_LAB_DEPARTMENTS.filter(d => d.id === activeShopDepartment);
-            const showEmptyTiers = activeShopDepartment !== 'all';
 
             departmentsToShow.forEach(dept => {
                 const deptItems = instrumentCatalog
                     .map((inst, index) => ({ inst, index }))
                     .filter(entry => entry.inst.department === dept.id);
+                const selectedTierId = getActiveShopDeptComplexity(dept.id);
+                const activeTier = COMPLEXITY_TIERS.find(t => t.id === selectedTierId) || COMPLEXITY_TIERS[0];
+                const activeTierItems = deptItems.filter(entry => getInstrumentComplexityMeta(entry.inst).id === activeTier.id);
 
                 const section = document.createElement('section');
                 section.className = 'shop-dept-section';
+
+                const folderTabsHtml = COMPLEXITY_TIERS.map(tier => {
+                    const count = deptItems.filter(entry => getInstrumentComplexityMeta(entry.inst).id === tier.id).length;
+                    const isActive = tier.id === activeTier.id;
+                    return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" class="shop-folder-tab ${tier.className}${isActive ? ' active' : ''}" onclick="selectShopDeptComplexity('${dept.id}', '${tier.id}')"><span class="complexity-dot ${tier.dotClass}"></span><span>${tier.label}</span><span class="shop-folder-count">${count}</span></button>`;
+                }).join('');
+
                 section.innerHTML = `
                     <header class="shop-dept-header">
                         <div class="shop-dept-title-wrap">
@@ -4505,41 +4530,28 @@
                             </div>
                         </div>
                         <span class="shop-dept-count">${deptItems.length} instrument${deptItems.length === 1 ? '' : 's'}</span>
-                    </header>`;
+                    </header>
+                    <div class="shop-folder-tabs" role="tablist" aria-label="${dept.label} complexity levels">${folderTabsHtml}</div>`;
 
-                if (!deptItems.length && !showEmptyTiers) {
-                    const emptyBox = document.createElement('div');
-                    emptyBox.className = 'shop-empty-tier';
-                    emptyBox.innerHTML = `Waived (Bronze), Moderate (Silver), and Complex (Gold) ${dept.label.toLowerCase()} instruments coming in future updates.`;
-                    section.appendChild(emptyBox);
-                    catalogContainer.appendChild(section);
-                    return;
+                const folderPane = document.createElement('div');
+                folderPane.className = `shop-folder-pane ${activeTier.className}`;
+                folderPane.setAttribute('role', 'tabpanel');
+
+                if (activeTierItems.length) {
+                    const cardsWrap = document.createElement('div');
+                    cardsWrap.className = 'shop-complexity-cards';
+                    activeTierItems.forEach(({ inst, index }) => {
+                        cardsWrap.appendChild(buildCatalogInstrumentCard(inst, index));
+                    });
+                    folderPane.appendChild(cardsWrap);
+                } else {
+                    const emptyTier = document.createElement('div');
+                    emptyTier.className = 'shop-empty-tier';
+                    emptyTier.textContent = `No ${activeTier.label.toLowerCase()} ${dept.label.toLowerCase()} instruments available yet.`;
+                    folderPane.appendChild(emptyTier);
                 }
 
-                COMPLEXITY_TIERS.forEach(tier => {
-                    const tierItems = deptItems.filter(entry => getInstrumentComplexityMeta(entry.inst).id === tier.id);
-                    if (!tierItems.length && !showEmptyTiers) return;
-
-                    const group = document.createElement('div');
-                    group.className = 'shop-complexity-group';
-                    group.innerHTML = `<div class="shop-complexity-subheader ${tier.className}"><span class="complexity-dot ${tier.dotClass}"></span><span>${tier.label} Complexity</span><span style="opacity:0.65; font-weight:600;">· ${tier.metal}</span></div>`;
-
-                    if (tierItems.length) {
-                        const cardsWrap = document.createElement('div');
-                        cardsWrap.className = 'shop-complexity-cards';
-                        tierItems.forEach(({ inst, index }) => {
-                            cardsWrap.appendChild(buildCatalogInstrumentCard(inst, index));
-                        });
-                        group.appendChild(cardsWrap);
-                    } else {
-                        const emptyTier = document.createElement('div');
-                        emptyTier.className = 'shop-empty-tier';
-                        emptyTier.textContent = `No ${tier.label.toLowerCase()} ${dept.label.toLowerCase()} instruments available yet.`;
-                        group.appendChild(emptyTier);
-                    }
-                    section.appendChild(group);
-                });
-
+                section.appendChild(folderPane);
                 catalogContainer.appendChild(section);
             });
         }
@@ -5545,7 +5557,7 @@
                     ? 'Certificate of Compliance withheld — Testing complexity mismatch'
                     : `Form CMS-2567 Issued · 10-Day Response Required`;
             const bannerDesc = passed
-                ? (wasRecert ? 'Your laboratory passed its biennial CMS recertification survey under 42 CFR §493.1777. Your Certificate of Compliance has been renewed for another two-year cycle.' : 'Your laboratory passed its initial CMS State Agency survey under 42 CFR Part 493 and has been awarded a gold Certificate of Compliance (valid 2 years).')
+                ? (wasRecert ? 'Your laboratory passed its biennial CMS recertification survey under 42 CFR §493.1777. Your Certificate of Compliance has been renewed for another two-year cycle.' : 'Your laboratory passed its initial CMS State Agency survey under 42 CFR Part 493 and has been awarded a Certificate of Compliance (valid 2 years).')
                 : withheld
                     ? 'CMS cannot award a Certificate of Compliance because your laboratory has no active non-waived testing Online to survey. Choose below to downgrade to a Certificate of Waiver (for waived-only testing) or defer and reschedule once verified non-waived testing is Online.'
                     : `The ${wasRecert ? 'biennial CMS recertification' : 'initial CMS State Agency'} survey cited ${findings.length} deficiency(ies) on Form CMS-2567${conditionCount ? ` (including ${conditionCount} Condition-Level requiring a Credible Allegation of Compliance)` : ''}. Under 42 CFR §493.1816, submit your signed response within ${complianceState.pocTimer} calendar days to avoid Subpart R testing suspension.`;

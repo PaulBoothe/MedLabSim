@@ -74,7 +74,7 @@ const ACHIEVEMENT_CATALOG = [
     {
         id: 'cms_certified',
         title: 'CMS Certified',
-        description: 'Pass a CMS State Agency survey and earn a gold Certificate of Compliance.',
+        description: 'Pass a CMS State Agency survey and earn a Certificate of Compliance.',
         category: 'Compliance',
         icon: '🛡️',
         points: 250,

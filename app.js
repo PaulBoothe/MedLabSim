@@ -1153,8 +1153,13 @@
                 const hasPlayerReplies = Boolean(hemeThread?.messages?.some(m => m.sender === 'me'));
                 const isUpgradeRequestOnly = Boolean(
                     hemeThread &&
-                    (hemeThread.activeCaseId === 'heme_upgrade_request' ||
-                     hemeThread.messages?.some(m => m.caseId === 'heme_upgrade_request' || m.caseTitle === HEMATOLOGY_UPGRADE_REQUEST_CASE.title))
+                    (hemeThread.activeCaseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id ||
+                     hemeThread.activeCaseId === HEMATOLOGY_NEW_SERVICE_REQUEST_CASE.id ||
+                     hemeThread.messages?.some(m =>
+                        m.caseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id ||
+                        m.caseId === HEMATOLOGY_NEW_SERVICE_REQUEST_CASE.id ||
+                        m.caseTitle === HEMATOLOGY_UPGRADE_REQUEST_CASE.title ||
+                        m.caseTitle === HEMATOLOGY_NEW_SERVICE_REQUEST_CASE.title))
                 );
                 if (hemeThread && !hasPlayerReplies && !isUpgradeRequestOnly) {
                     delete statChatState.threads['clinician_hematology'];
@@ -2593,9 +2598,10 @@
         const HEMATOLOGY_UPGRADE_REQUEST_CASE = {
             id: 'heme_upgrade_request',
             title: 'Request for Moderate/High-Complexity Hematology Analyzer',
+            isEligible: ctx => ctx.runningPocHeme && !ctx.hasNonWaived,
             steps: [
                 {
-                    text: 'Hi Director — {HEME_DOCTOR_NAME} from the Hematology Service! Our clinic volume is growing and we’re hitting turnaround delays whenever abnormal CBCs from a waived benchtop analyzer have to be sent out. Could your laboratory upgrade to a Moderate- or High-Complexity Hematology Analyzer so we can get faster in-house 5-part differentials and higher daily CBC capacity?',
+                    text: 'Hi Director — {HEME_DOCTOR_NAME} from the Hematology Service! Our clinic volume is growing and we’re hitting turnaround delays whenever abnormal CBCs from your waived benchtop POC hematology analyzer have to be sent out. Could your laboratory upgrade to a Moderate- or High-Complexity Hematology Analyzer so we can get faster in-house 5-part differentials and higher daily CBC capacity?',
                     choices: [
                         { text: 'Yes — I’ll amend our CLIA Form CMS-116 to Moderate or High Complexity, acquire a Mid-Range or Top-Tier Hematology Analyzer, hire qualified MLT/MLS staff, and complete method verification, QC, PT, SOP, and LIS mapping before go-live.', best: true, reply: 'That’s exactly the roadmap our clinical service was hoping for! Once you have the Moderate- or High-Complexity Hematology Analyzer installed and settled in, our team will be ready to start routing complex hematology consults your way.' },
                         { text: 'Sure — I’ll buy a Moderate-Complexity analyzer right away and run it under our existing Certificate of Waiver to save time.', best: false, reply: 'Careful! Under CLIA, non-waived moderate- or high-complexity analyzers cannot be operated under a Certificate of Waiver — you must amend Form CMS-116 to Moderate or High Complexity first.' },
@@ -2605,6 +2611,24 @@
                 }
             ],
             takeaway: 'Upgrading to a Moderate- or High-Complexity Hematology Analyzer requires amending Form CMS-116, staffing with qualified MLT/MLS personnel, and completing CLIA method verification, QC, PT, SOP sign-off, and LIS mapping.'
+        };
+
+        const HEMATOLOGY_NEW_SERVICE_REQUEST_CASE = {
+            id: 'heme_new_service_request',
+            title: 'Request to Add In-House Moderate/High-Complexity Hematology',
+            isEligible: ctx => !ctx.runningPocHeme && !ctx.hasNonWaived,
+            steps: [
+                {
+                    text: 'Hi Director — {HEME_DOCTOR_NAME} from the Hematology Service! Right now our clinic has to send our CBCs and 5-part differentials to an outside reference lab because your laboratory isn’t running in-house automated hematology yet. Could your laboratory add a Moderate- or High-Complexity Hematology Analyzer to bring CBC testing in-house?',
+                    choices: [
+                        { text: 'Yes — I’ll ensure our CLIA Form CMS-116 covers Moderate or High Complexity, acquire a Mid-Range or Top-Tier Hematology Analyzer, staff it with qualified MLT/MLS personnel, and complete method verification, QC, PT, SOP, and LIS mapping before go-live.', best: true, reply: 'That’s exactly what our clinical service needs! Once you have your Moderate- or High-Complexity Hematology Analyzer installed and running, our team will be ready to partner with your lab on complex hematology consults.' },
+                        { text: 'Sure — I’ll acquire a Moderate-Complexity analyzer and run it under a Certificate of Waiver to skip CLIA verification and PT.', best: false, reply: 'Careful! Non-waived moderate- or high-complexity hematology analyzers can never be operated under a Certificate of Waiver — Form CMS-116 must cover Moderate or High Complexity with full verification and PT.' },
+                        { text: 'I’ll install a Mid-Range hematology analyzer and release patient CBCs the same afternoon without verification or QC.', best: false, reply: 'CLIA requires 4-part method verification (Accuracy, Precision, AMR, Reference Intervals), QC, PT enrollment, signed SOPs, and LIS mapping before reporting patient results on a non-waived analyzer!' },
+                        { text: 'I’ll install a Mid-Range hematology analyzer and staff it exclusively with an MLA.', best: false, reply: 'CLIA testing personnel qualifications require at least an MLT or MLS to operate moderate-complexity analyzers (and MLS for high-complexity manual differentials).' }
+                    ]
+                }
+            ],
+            takeaway: 'Adding a Moderate- or High-Complexity Hematology Analyzer requires appropriate CLIA Form CMS-116 complexity, qualified MLT/MLS staff, and completed method verification, QC, PT, SOP sign-off, and LIS mapping.'
         };
 
         const HEMATOLOGY_CONSULT_CASES = [
@@ -2669,7 +2693,7 @@
                         text: 'Hi Director — my oncology clinic is seeing delays when abnormal CBCs reflex to a reference lab for manual differential review. What does CLIA require for your lab to bring manual differentials in-house?',
                         choices: [
                             { text: 'Microscopic manual differentials are CLIA High-Complexity testing — we need a High-Complexity CLIA certificate and qualified MLS testing personnel.', best: true, reply: 'That makes total sense! Once you hold a High-Complexity certificate with MLS staffing, cutting send-outs to 1–2% will hugely speed up oncology care.' },
-                            { text: 'Our MLAs can start reading manual diffs under our Certificate of Waiver tomorrow.', best: false, reply: 'Manual peripheral smear differentials are strictly High Complexity under CLIA — never waived — and MLAs are limited to waived testing.' },
+                            { text: 'An MLA can start reading manual diffs tomorrow without upgrading our CLIA certificate.', best: false, reply: 'Manual peripheral smear differentials are strictly High Complexity under CLIA — never waived — and MLAs are limited to waived testing.' },
                             { text: 'Turn off smear review rules and autoverify all abnormal differential flags straight into the EHR.', best: false, reply: 'Definitely unsafe — autoverifying unresolved blast or immature-cell flags risks missing acute leukemia or schistocytes!' },
                             { text: 'Upgrade to Moderate Complexity only, since manual microscopy is Moderate Complexity.', best: false, reply: 'Actually, manual microscopic peripheral blood differentials are classified as High Complexity under CLIA!' }
                         ]
@@ -2790,7 +2814,7 @@
                     isEligible: ctx => ctx.runningAnyHeme,
                     steps: [
                         {
-                            text: 'I just checked a lavender-top EDTA tube for a starter CBC and noticed a visible fibrin clot clinging to the rim. Can I fish the clot out with a wooden stick and run the remaining blood?',
+                            text: 'I just checked a lavender-top EDTA tube for a routine CBC and noticed a visible fibrin clot clinging to the rim. Can I fish the clot out with a wooden stick and run the remaining blood?',
                             choices: [
                                 { text: 'No — reject the clotted EDTA tube and request a redraw. Clotting traps platelets and cells, producing falsely low counts and risking analyzer probe clogs.', best: true, reply: 'Makes complete sense! I rejected the clotted specimen, documented it, and called for a properly mixed redraw.' },
                                 { text: 'Yes — remove the clot carefully and run the liquid blood left in the tube.', best: false, reply: 'Even after removing the visible clot, platelets and RBCs have already been consumed into it, so the CBC counts would be completely inaccurate — plus microclots can plug the probe!' },
@@ -2806,7 +2830,7 @@
                 {
                     id: 'mlt_pt_referral',
                     title: 'Outside Lab Calling About PT Results',
-                    isEligible: ctx => ctx.hasPtEnrolledHeme,
+                    isEligible: ctx => ctx.runningNonWaivedHeme && ctx.hasPtEnrolledHeme,
                     steps: [
                         {
                             text: 'Director, a technologist from a sister clinic across town just called asking what Hemoglobin value we got on our external Proficiency Testing sample before the submission deadline. Can I share our result just to compare?',
@@ -2826,7 +2850,7 @@
                     isEligible: ctx => ctx.runningNonWaivedHeme,
                     steps: [
                         {
-                            text: 'A brand-new lot number of hematology lyse and diluent reagents just arrived on the bench. Should I swap them onto our moderate-complexity analyzer and resume patient testing immediately?',
+                            text: 'A brand-new lot number of hematology lyse and diluent reagents just arrived on the bench. Should I swap them onto our non-waived hematology analyzer and resume patient testing immediately?',
                             choices: [
                                 { text: 'Perform lot-to-lot verification first (parallel testing of QC and/or patient specimens comparing old vs. new lot within acceptance criteria) before releasing patient results.', best: true, reply: 'On it! I ran parallel QC and patient comparisons between the old and new reagent lots — all parameters matched cleanly within tolerance and are documented.' },
                                 { text: 'Swap them straight in — FDA-cleared commercial reagent lots are guaranteed identical.', best: false, reply: 'Even FDA-cleared reagent lots can exhibit lot-to-lot shifts! CAP/CLIA require verifying new reagent lots prior to clinical use.' },
@@ -2927,7 +2951,7 @@
                 {
                     id: 'mls_competency_cadence',
                     title: 'CLIA 6-Element Competency Schedule',
-                    isEligible: ctx => ctx.hasNonWaived,
+                    isEligible: ctx => ctx.runningNonWaivedHeme,
                     steps: [
                         {
                             text: 'Hi Director — I’m auditing our training binders before inspection. For a newly hired tech performing non-waived hematology testing, how often must all 6 CLIA competency elements be assessed?',
@@ -3035,7 +3059,7 @@
             {
                 id: 'vendor_waived_workcell_addon',
                 title: 'Adding a Waived Pregnancy Bench to Your Workcell',
-                isEligible: ctx => ctx.hasPocHeme && !ctx.hasUrineHcg && !ctx.hasNonWaived,
+                isEligible: ctx => ctx.runningPocHeme && !ctx.hasUrineHcg && !ctx.hasNonWaived,
                 steps: [
                     {
                         text: 'Hi Director — {VENDOR_NAME} checking in! You have your Benchtop POC Hematology Analyzer on the floor, but you haven’t added a Waived Urine Pregnancy Test Bench yet. If you snap one next to your starter analyzer into a shared workcell, how does that affect staffing and CLIA compliance?',
@@ -3069,7 +3093,7 @@
             {
                 id: 'vendor_mid_range_pitch',
                 title: 'Planning Your Move Beyond Waived Testing',
-                isEligible: ctx => ctx.hasOnlyWaived && ctx.day >= 15,
+                isEligible: ctx => ctx.runningPocHeme && !ctx.hasNonWaived && ctx.day >= 15,
                 steps: [
                     {
                         text: 'Hi Director — {VENDOR_NAME} checking in! Since your lab currently runs only CLIA-waived testing, abnormal CBC send-outs are still trimming your margin. Before you install a Moderate-Complexity Mid-Range Hematology Analyzer, what has to be in place?',
@@ -3120,7 +3144,7 @@
             {
                 id: 'vendor_reagent_rental',
                 title: 'Capital Purchase vs. Reagent Rental',
-                isEligible: ctx => !ctx.hasTopTier && (ctx.hasMidRange || ctx.day >= 30),
+                isEligible: ctx => ctx.runningMidRange && !ctx.hasTopTier,
                 steps: [
                     {
                         text: 'Hi Director — {VENDOR_NAME}, your hematology analyzer vendor representative! Since you haven’t added a Top-Tier autoloader hematology analyzer yet, when you’re ready to scale up to higher daily CBC volume, how does a $0-upfront Reagent Rental plan compare to Capital Purchase ($125k upfront)?',
@@ -3159,6 +3183,7 @@
 
         function getStatChatCaseById(caseId) {
             if (caseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id) return HEMATOLOGY_UPGRADE_REQUEST_CASE;
+            if (caseId === HEMATOLOGY_NEW_SERVICE_REQUEST_CASE.id) return HEMATOLOGY_NEW_SERVICE_REQUEST_CASE;
             return HEMATOLOGY_CONSULT_CASES.find(c => c.id === caseId)
                 || STAFF_STATCHAT_SCENARIOS.mla.find(c => c.id === caseId)
                 || STAFF_STATCHAT_SCENARIOS.mlt.find(c => c.id === caseId)
@@ -3278,10 +3303,12 @@
 
         function hasHemeUpgradeRequestBeenSent() {
             const hemeThread = statChatState.threads?.['clinician_hematology'];
+            const upgradeIds = new Set([HEMATOLOGY_UPGRADE_REQUEST_CASE.id, HEMATOLOGY_NEW_SERVICE_REQUEST_CASE.id]);
+            const upgradeTitles = new Set([HEMATOLOGY_UPGRADE_REQUEST_CASE.title, HEMATOLOGY_NEW_SERVICE_REQUEST_CASE.title]);
             return Boolean(
-                hemeThread?.activeCaseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id ||
-                (statChatState.completedCaseIds || []).includes(HEMATOLOGY_UPGRADE_REQUEST_CASE.id) ||
-                hemeThread?.messages?.some(m => m.caseId === HEMATOLOGY_UPGRADE_REQUEST_CASE.id || m.caseTitle === HEMATOLOGY_UPGRADE_REQUEST_CASE.title)
+                (hemeThread?.activeCaseId && upgradeIds.has(hemeThread.activeCaseId)) ||
+                (statChatState.completedCaseIds || []).some(id => upgradeIds.has(id)) ||
+                hemeThread?.messages?.some(m => upgradeIds.has(m.caseId) || upgradeTitles.has(m.caseTitle))
             );
         }
 
@@ -3302,7 +3329,10 @@
             const ctx = getLabTestingContext();
             if (!hemeUnlock.hasAnalyzer && currentDay >= HEMATOLOGY_UPGRADE_REQUEST_DAY) {
                 if (!hemeThread?.activeCaseId && !hasHemeUpgradeRequestBeenSent()) {
-                    triggerStatChatIncoming('clinician_hematology', HEMATOLOGY_UPGRADE_REQUEST_CASE.id, { notifyFloor: true });
+                    const requestCaseId = ctx.runningPocHeme
+                        ? HEMATOLOGY_UPGRADE_REQUEST_CASE.id
+                        : HEMATOLOGY_NEW_SERVICE_REQUEST_CASE.id;
+                    triggerStatChatIncoming('clinician_hematology', requestCaseId, { notifyFloor: true });
                     return true;
                 }
             }

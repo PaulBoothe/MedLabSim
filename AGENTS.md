@@ -4,13 +4,13 @@ description: Project workflow and deployment preferences for Medical Laboratory 
 
 # Workspace Agent Rules
 
-## Deployment & Git Policy (Wait for Explicit User Command)
+## Deployment & Git Policy (Auto-Deploy After Changes)
 
-- **Do NOT auto-deploy or auto-push after making changes.** After editing code, run local validation (such as `node --check`), summarize what changed, and stop.
-- **Wait for the user's explicit command** before running `firebase deploy`, `git commit`, or `git push`.
-- When the user explicitly requests deployment:
-  - **"deploy"** or **"push and deploy"**: Bump `?v=` cache-busting query strings in `index.html` for modified assets, deploy to Firebase Hosting (`medical-laboratory-simulator`), and commit + push to GitHub (`origin main`).
-  - **"push to GitHub only"**: Commit and push to GitHub (`origin main`) without deploying to Firebase Hosting.
+- **Automatically deploy and push after making code changes.** After editing code:
+  1. Bump `?v=` cache-busting query strings in `index.html` for modified assets (`app.js`, `styles.css`, `firebase-features.js`).
+  2. Run local syntax validation (such as `node --check`).
+  3. Deploy to Firebase Hosting (`medical-laboratory-simulator`).
+  4. Commit and push to GitHub (`origin main`).
 
 ## Project Conventions
 

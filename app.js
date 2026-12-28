@@ -433,10 +433,26 @@
                     <h3 style="color:var(--accent-color);">Reference Intervals</h3>
                     <ul><li>At least 95% of healthy donor samples must fall within established normal ranges (Mean &plusmn; 2SD).</li></ul>`;
 
+        const CORE_LAB_DEPARTMENTS = [
+            { id: 'hematology', label: 'Hematology', icon: '🩸', desc: 'CBCs, differentials, and cellular blood analyzers' },
+            { id: 'chemistry', label: 'Chemistry', icon: '🧪', desc: 'Metabolic panels, enzymes, electrolytes, and immunoassays' },
+            { id: 'urinalysis', label: 'Urinalysis', icon: '💧', desc: 'Chemical dipsticks, qualitative urine assays, and sediment review' },
+            { id: 'microbiology', label: 'Microbiology', icon: '🦠', desc: 'Rapid infectious antigen screens, cultures, and molecular ID' },
+            { id: 'coagulation', label: 'Coagulation', icon: '🔬', desc: 'PT/INR, aPTT, fibrinogen, and hemostasis testing' }
+        ];
+        const COMPLEXITY_TIERS = [
+            { id: 'waived', label: 'Waived', metal: 'Bronze', className: 'complexity-bronze', dotClass: 'complexity-dot-bronze' },
+            { id: 'moderate', label: 'Moderate', metal: 'Silver', className: 'complexity-silver', dotClass: 'complexity-dot-silver' },
+            { id: 'complex', label: 'Complex', metal: 'Gold', className: 'complexity-gold', dotClass: 'complexity-dot-gold' }
+        ];
+        let activeShopDepartment = 'all';
+
         const instrumentCatalog = [
             {
                 id: 'benchtop_poc_analyzer',
-                tierLabel: 'Tier 1 · Hematology · CLIA-Waived',
+                department: 'hematology',
+                complexityTier: 'waived',
+                tierLabel: 'Waived · Hematology',
                 name: 'Benchtop POC Hematology Analyzer',
                 testLabel: 'CBC',
                 revenuePerTest: 10,
@@ -464,7 +480,9 @@
             },
             {
                 id: 'urine_hcg_station',
-                tierLabel: 'Tier 1 · Waived Rapid Test · CLIA-Waived',
+                department: 'urinalysis',
+                complexityTier: 'waived',
+                tierLabel: 'Waived · Urinalysis',
                 name: 'Waived Urine Pregnancy Test Bench',
                 testLabel: 'Urine hCG',
                 revenuePerTest: 8.61,
@@ -492,7 +510,9 @@
             },
             {
                 id: 'urinalysis_dipstick_station',
-                tierLabel: 'Tier 1 · Waived Rapid Test · CLIA-Waived',
+                department: 'urinalysis',
+                complexityTier: 'waived',
+                tierLabel: 'Waived · Urinalysis',
                 name: 'Waived Urinalysis Dipstick Bench',
                 testLabel: 'UA Dipstick',
                 revenuePerTest: 4.50,
@@ -520,7 +540,9 @@
             },
             {
                 id: 'rapid_strep_flu_station',
-                tierLabel: 'Tier 1 · Waived Rapid Test · CLIA-Waived',
+                department: 'microbiology',
+                complexityTier: 'waived',
+                tierLabel: 'Waived · Microbiology',
                 name: 'Waived Rapid Strep / Flu Bench',
                 testLabel: 'Strep / Flu',
                 revenuePerTest: 14.50,
@@ -548,7 +570,9 @@
             },
             {
                 id: 'mid_range_analyzer',
-                tierLabel: 'Tier 2 · Hematology · Moderate Complexity',
+                department: 'hematology',
+                complexityTier: 'moderate',
+                tierLabel: 'Moderate · Hematology',
                 name: 'Mid-Range Hematology Analyzer',
                 testLabel: 'CBC',
                 revenuePerTest: 10,
@@ -579,7 +603,9 @@
             },
             {
                 id: 'top_tier_analyzer',
-                tierLabel: 'Tier 3 · Hematology · High-Throughput',
+                department: 'hematology',
+                complexityTier: 'complex',
+                tierLabel: 'Complex · Hematology',
                 name: 'Top-Tier Hematology Analyzer',
                 testLabel: 'CBC',
                 revenuePerTest: 10,
@@ -617,6 +643,11 @@
         function isWaivedInstrument(inst) {
             const cat = getCatalogItem(inst?.catalogId);
             return Boolean(cat?.waived);
+        }
+        function getInstrumentComplexityMeta(catalogOrInst) {
+            const cat = catalogOrInst?.catalogId ? getCatalogItem(catalogOrInst.catalogId) : catalogOrInst;
+            const tierId = cat?.complexityTier || (cat?.waived ? 'waived' : cat?.id === 'top_tier_analyzer' ? 'complex' : 'moderate');
+            return COMPLEXITY_TIERS.find(t => t.id === tierId) || COMPLEXITY_TIERS[0];
         }
         const HEMATOLOGY_CLINICIAN_UNLOCK_DAYS = 30;
         const HEMATOLOGY_UPGRADE_REQUEST_DAY = 25;
@@ -1409,9 +1440,10 @@
                 const catalogData = getCatalogItem(inst.catalogId);
                 if (!catalogData) return;
                 const position = inst.position || { x: 0, y: 0 };
+                const compMeta = getInstrumentComplexityMeta(catalogData);
                 const sprite = document.createElement('div');
                 sprite.id = inst.id;
-                sprite.className = `instrument-sprite${multiIds.has(inst.id) ? ' in-cluster' : ''}`;
+                sprite.className = `instrument-sprite ${compMeta.className}${multiIds.has(inst.id) ? ' in-cluster' : ''}`;
                 sprite.style.backgroundColor = catalogData.color;
                 sprite.style.width = `${catalogData.w}px`;
                 sprite.style.height = `${catalogData.h}px`;
@@ -1820,11 +1852,19 @@
             highlightQcOnDetailId = highlightQc ? instId : null;
             inst.maintenanceLog ||= [];
             const waived = Boolean(catalogData.waived);
+            const compMeta = getInstrumentComplexityMeta(catalogData);
             const hasQcIssue = Boolean(inst.activeQcIssue && !inst.activeQcIssue.resolved);
             const rentalTag = inst.acquisitionType === 'reagent_rental' ? ' · Reagent Rental' : '';
             document.getElementById('instrument-detail-title').textContent = inst.name;
-            document.getElementById('instrument-detail-model').textContent = `${catalogData.tierLabel || catalogData.abv} · Max ${catalogData.machineCapacity}/day${rentalTag}`;
-            document.getElementById('instrument-detail-graphic').innerHTML = catalogData.icon || `<strong>${catalogData.abv}</strong>`;
+            document.getElementById('instrument-detail-model').innerHTML = `${escapeStatChatHtml(catalogData.tierLabel || catalogData.abv)} · Max ${catalogData.machineCapacity}/day${rentalTag} <span class="complexity-pill ${compMeta.className}">${compMeta.label}</span>`;
+            const detailGraphic = document.getElementById('instrument-detail-graphic');
+            detailGraphic.innerHTML = catalogData.icon || `<strong>${catalogData.abv}</strong>`;
+            detailGraphic.className = `instrument-detail-graphic ${compMeta.className}`;
+            const detailCard = document.querySelector('#instrument-detail-modal .instrument-detail-content');
+            if (detailCard) {
+                detailCard.classList.remove('complexity-bronze', 'complexity-silver', 'complexity-gold');
+                detailCard.classList.add(compMeta.className);
+            }
             const status = document.getElementById('instrument-detail-status');
             status.textContent = inst.status;
             status.className = `status-badge ${getBadgeClass(inst.status)}`;
@@ -2244,6 +2284,10 @@
 
                 analyzerBreakdown.push({
                     id: inst.id,
+                    catalogId: inst.catalogId,
+                    complexityClass: getInstrumentComplexityMeta(catalog).className,
+                    complexityDotClass: getInstrumentComplexityMeta(catalog).dotClass,
+                    complexityLabel: getInstrumentComplexityMeta(catalog).label,
                     name: inst.name,
                     testLabel,
                     unitPrice,
@@ -2471,7 +2515,7 @@
                                 : !fin.testingAllowed
                                     ? 'Paused — CLIA certificate required / testing disabled'
                                     : `No qualified staff assigned (0 ${row.testLabel}/day)`);
-                    return `<div class="budget-math-row"><div><strong>${row.name}</strong><span class="budget-formula">${formula}</span></div><strong class="${row.revenue > 0 ? 'net-positive' : 'budget-zero'}">+$${row.revenue.toFixed(2)}</strong></div>`;
+                    return `<div class="budget-math-row"><div><strong class="instrument-name-with-tier"><span class="complexity-dot ${row.complexityDotClass}" title="${row.complexityLabel}"></span>${row.name}</strong><span class="budget-formula">${formula}</span></div><strong class="${row.revenue > 0 ? 'net-positive' : 'budget-zero'}">+$${row.revenue.toFixed(2)}</strong></div>`;
                 }).join('')
                 : '<div class="budget-math-row"><div><strong>No Analyzers Installed</strong><span class="budget-formula">Purchase an analyzer and assign qualified staff to generate test revenue.</span></div><strong class="budget-zero">+$0.00</strong></div>';
 
@@ -4064,7 +4108,7 @@
                                         <tbody>
                                             ${fin.analyzerBreakdown.map(row => `
                                                 <tr>
-                                                    <td><strong>${row.name}</strong>${row.isRental ? ' <span class="rental-pill">Rental</span>' : ''}</td>
+                                                    <td><strong class="instrument-name-with-tier"><span class="complexity-dot ${row.complexityDotClass}" title="${row.complexityLabel}"></span>${row.name}</strong>${row.isRental ? ' <span class="rental-pill">Rental</span>' : ''}</td>
                                                     <td><span class="status-badge ${getBadgeClass(row.status)}">${row.status}</span></td>
                                                     <td>${row.workerTitle}</td>
                                                     <td>${row.machineCapacity}/day</td>
@@ -4303,8 +4347,33 @@
         function renderShopSegment() {
             document.getElementById('shop-instruments-tab').classList.toggle('active', activeShopSegment === 'instruments');
             document.getElementById('shop-compliance-tab').classList.toggle('active', activeShopSegment === 'compliance');
-            if (activeShopSegment === 'compliance') populateComplianceShop();
-            else populateShop();
+            const deptBar = document.getElementById('shop-dept-bar');
+            if (deptBar) deptBar.hidden = activeShopSegment !== 'instruments';
+            if (activeShopSegment === 'compliance') {
+                catalogContainer.classList.remove('catalog-structured');
+                populateComplianceShop();
+            } else {
+                catalogContainer.classList.add('catalog-structured');
+                populateShop();
+            }
+        }
+        function selectShopDepartment(deptId) {
+            activeShopDepartment = deptId || 'all';
+            populateShop();
+        }
+        function renderShopDepartmentBar() {
+            const deptBar = document.getElementById('shop-dept-bar');
+            if (!deptBar) return;
+            const totalCount = instrumentCatalog.length;
+            const pills = [
+                `<button type="button" class="shop-dept-pill ${activeShopDepartment === 'all' ? 'active' : ''}" onclick="selectShopDepartment('all')">All Core Lab <span class="shop-dept-count">${totalCount}</span></button>`,
+                ...CORE_LAB_DEPARTMENTS.map(dept => {
+                    const count = instrumentCatalog.filter(i => i.department === dept.id).length;
+                    return `<button type="button" class="shop-dept-pill ${activeShopDepartment === dept.id ? 'active' : ''}" onclick="selectShopDepartment('${dept.id}')">${dept.icon} ${dept.label} <span class="shop-dept-count">${count}</span></button>`;
+                })
+            ].join('');
+            const legend = COMPLEXITY_TIERS.map(t => `<span class="shop-legend-item"><span class="complexity-dot ${t.dotClass}"></span>${t.label}</span>`).join('');
+            deptBar.innerHTML = `<div class="shop-dept-pills">${pills}</div><div class="shop-complexity-legend" aria-label="Complexity color legend">${legend}</div>`;
         }
         function populateComplianceShop() {
             catalogContainer.innerHTML = '';
@@ -4318,19 +4387,20 @@
                 return;
             }
             nonWaived.forEach(inst => {
-                const qcCard = document.createElement('div'); qcCard.className = 'catalog-item';
+                const compMeta = getInstrumentComplexityMeta(inst);
+                const qcCard = document.createElement('div'); qcCard.className = `catalog-item ${compMeta.className}`;
                 if (inst.qcEnrolled) {
-                    qcCard.innerHTML = `<div><div class="item-name">QC for ${inst.name}</div><div class="item-price">Performing</div><p class="devtools-note">Quality control is active for this instrument.</p></div><button class="buy-btn" disabled>Performing</button>`;
+                    qcCard.innerHTML = `<div><div class="item-name"><span class="instrument-name-with-tier"><span class="complexity-dot ${compMeta.dotClass}"></span>QC for ${inst.name}</span></div><div class="item-price">Performing</div><p class="devtools-note">Quality control is active for this instrument.</p></div><button class="buy-btn" disabled>Performing</button>`;
                 } else {
-                    qcCard.innerHTML = `<div><div class="item-name">QC for ${inst.name}</div><div class="item-price">$1,500 annual service</div><p class="devtools-note">Start scheduled quality-control monitoring for this instrument.</p></div><button class="buy-btn" ${currentBudget < 1500 ? 'disabled' : ''} onclick="purchaseQcService('${inst.id}')">${currentBudget >= 1500 ? 'Purchase' : 'Insufficient Funds'}</button>`;
+                    qcCard.innerHTML = `<div><div class="item-name"><span class="instrument-name-with-tier"><span class="complexity-dot ${compMeta.dotClass}"></span>QC for ${inst.name}</span></div><div class="item-price">$1,500 annual service</div><p class="devtools-note">Start scheduled quality-control monitoring for this instrument.</p></div><button class="buy-btn" ${currentBudget < 1500 ? 'disabled' : ''} onclick="purchaseQcService('${inst.id}')">${currentBudget >= 1500 ? 'Purchase' : 'Insufficient Funds'}</button>`;
                 }
                 catalogContainer.appendChild(qcCard);
 
-                const card = document.createElement('div'); card.className = 'catalog-item';
+                const card = document.createElement('div'); card.className = `catalog-item ${compMeta.className}`;
                 if (inst.ptEnrolled) {
-                    card.innerHTML = `<div><div class="item-name">PT for ${inst.name}</div><div class="item-price">Enrolled</div><p class="devtools-note">This instrument is enrolled in its proficiency testing program.</p></div><button class="buy-btn" disabled>Enrolled</button>`;
+                    card.innerHTML = `<div><div class="item-name"><span class="instrument-name-with-tier"><span class="complexity-dot ${compMeta.dotClass}"></span>PT for ${inst.name}</span></div><div class="item-price">Enrolled</div><p class="devtools-note">This instrument is enrolled in its proficiency testing program.</p></div><button class="buy-btn" disabled>Enrolled</button>`;
                 } else {
-                    card.innerHTML = `<div><div class="item-name">PT for ${inst.name}</div><div class="item-price">$2,500 annual enrollment</div><p class="devtools-note">Enroll this instrument in an external proficiency testing program.</p></div><button class="buy-btn" ${currentBudget < 2500 ? 'disabled' : ''} onclick="purchasePtEnrollment('${inst.id}')">${currentBudget >= 2500 ? 'Purchase' : 'Insufficient Funds'}</button>`;
+                    card.innerHTML = `<div><div class="item-name"><span class="instrument-name-with-tier"><span class="complexity-dot ${compMeta.dotClass}"></span>PT for ${inst.name}</span></div><div class="item-price">$2,500 annual enrollment</div><p class="devtools-note">Enroll this instrument in an external proficiency testing program.</p></div><button class="buy-btn" ${currentBudget < 2500 ? 'disabled' : ''} onclick="purchasePtEnrollment('${inst.id}')">${currentBudget >= 2500 ? 'Purchase' : 'Insufficient Funds'}</button>`;
                 }
                 catalogContainer.appendChild(card);
             });
@@ -4361,54 +4431,116 @@
                 reason: `Top-Tier Reagent Rental requires ${minDays} days of active non-waived testing (currently ${activeNonWaivedTestingDays}/${minDays} days).`
             };
         }
+        function buildCatalogInstrumentCard(inst, index) {
+            const hasCert = Boolean(complianceState.certificate);
+            const complexityOk = inst.waived ? true : isComplexitySufficient(inst.requiredComplexity);
+            const canAfford = currentBudget >= inst.price && complexityOk;
+            const rentalStatus = getReagentRentalStatus(inst);
+            const ownedCount = ownedInstruments.filter(o => o.catalogId === inst.id).length;
+            const compMeta = getInstrumentComplexityMeta(inst);
+            const card = document.createElement('div');
+            card.className = `catalog-item analyzer-tier-card ${compMeta.className}`;
+            const staffRange = inst.waived
+                ? `MLA+ · Cap ${inst.dailyDemandCap ?? inst.machineCapacity}/day · ${Math.round((inst.shiftLoad ?? 0.5) * 100)}% shift`
+                : inst.id === 'mid_range_analyzer'
+                    ? `MLT / MLS · 85–120/day · ${Math.round((inst.shiftLoad ?? 0.8) * 100)}% shift`
+                    : `MLT / MLS · 250–350/day · ${Math.round((inst.shiftLoad ?? 0.75) * 100)}% shift`;
+            let tipHtml = '';
+            if (inst.waived && inst.dailyDemandCap && ownedCount > 0) {
+                tipHtml = `<p class="catalog-tip">Clinic demand is capped at ${inst.dailyDemandCap}/day lab-wide — extra ${inst.floorLabel || inst.name} benches will not multiply daily demand.</p>`;
+            } else if (inst.waived && inst.id !== 'benchtop_poc_analyzer') {
+                tipHtml = '<p class="catalog-tip">Snap next to your other waived benches on the lab floor to share 1 MLA’s shift (up to 100% load)!</p>';
+            } else if (!hasCert && inst.waived) {
+                tipHtml = '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing waived tests.</p>';
+            }
+            const rentalHtml = rentalStatus.supported
+                ? `<button class="buy-btn rental-buy-btn" ${!rentalStatus.unlocked ? 'disabled' : ''} onclick="rentInstrument(${index})" title="${escapeStatChatHtml(rentalStatus.reason)}">${rentalStatus.label}</button>`
+                : '';
+            const tierBadgeClass = compMeta.id === 'waived' ? 'tier-waived' : compMeta.id === 'moderate' ? 'tier-mid' : 'tier-top';
+            card.innerHTML = `
+                <div>
+                    <span class="analyzer-tier-tag ${tierBadgeClass}">${compMeta.label} · ${inst.tierLabel.split('·').pop().trim()}</span>
+                    <div style="display:flex; gap:12px; align-items:center; margin-top:8px;">
+                        <div style="width:58px; height:58px; flex:0 0 58px; display:flex; align-items:center; justify-content:center; border-radius:6px; overflow:hidden; background:rgba(15,23,42,0.8); border:1px solid var(--border-color);">
+                            ${inst.icon || inst.abv}
+                        </div>
+                        <div style="flex:1;">
+                            <div class="item-name">${inst.name}</div>
+                            <div class="item-price" style="margin-bottom:4px;">$${inst.price.toLocaleString()}${inst.supportsReagentRental ? ' <span class="rental-alt-label">or $0 Rental</span>' : ''}</div>
+                            <div class="catalog-specs">${staffRange} · ${Math.round(inst.abnormalSendOutRate * 100)}% send-outs</div>
+                        </div>
+                    </div>
+                    <p class="catalog-desc">${inst.summary}</p>
+                    <div class="catalog-staffing-spec"><strong>Staffing &amp; Throughput:</strong> ${formatCatalogStaffingSummary(inst)}</div>
+                    ${tipHtml}
+                </div>
+                <div class="catalog-card-actions">
+                    <button class="buy-btn" ${!canAfford ? 'disabled' : ''} onclick="buyInstrument(${index})">${!complexityOk ? 'Upgrade to Moderate/High CLIA' : canAfford ? `Purchase · $${inst.price.toLocaleString()}` : 'Insufficient Funds'}</button>
+                    ${rentalHtml}
+                </div>`;
+            return card;
+        }
         function populateShop() {
+            renderShopDepartmentBar();
             catalogContainer.innerHTML = '';
-            instrumentCatalog.forEach((inst, index) => {
-                const hasCert = Boolean(complianceState.certificate);
-                const complexityOk = inst.waived ? true : isComplexitySufficient(inst.requiredComplexity);
-                const canAfford = currentBudget >= inst.price && complexityOk;
-                const rentalStatus = getReagentRentalStatus(inst);
-                const ownedCount = ownedInstruments.filter(o => o.catalogId === inst.id).length;
-                const card = document.createElement('div');
-                card.className = 'catalog-item analyzer-tier-card';
-                const staffRange = inst.waived
-                    ? `MLA+ · Cap ${inst.dailyDemandCap ?? inst.machineCapacity}/day · ${Math.round((inst.shiftLoad ?? 0.5) * 100)}% shift`
-                    : inst.id === 'mid_range_analyzer'
-                        ? `MLT / MLS · 85–120/day · ${Math.round((inst.shiftLoad ?? 0.8) * 100)}% shift`
-                        : `MLT / MLS · 250–350/day · ${Math.round((inst.shiftLoad ?? 0.75) * 100)}% shift`;
-                let tipHtml = '';
-                if (inst.waived && inst.dailyDemandCap && ownedCount > 0) {
-                    tipHtml = `<p class="catalog-tip">Clinic demand is capped at ${inst.dailyDemandCap}/day lab-wide — extra ${inst.floorLabel || inst.name} benches will not multiply daily demand.</p>`;
-                } else if (inst.waived && inst.id !== 'benchtop_poc_analyzer') {
-                    tipHtml = '<p class="catalog-tip">Snap next to your other waived benches on the lab floor to share 1 MLA’s shift (up to 100% load)!</p>';
-                } else if (!hasCert && inst.waived) {
-                    tipHtml = '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing waived tests.</p>';
-                }
-                const rentalHtml = rentalStatus.supported
-                    ? `<button class="buy-btn rental-buy-btn" ${!rentalStatus.unlocked ? 'disabled' : ''} onclick="rentInstrument(${index})" title="${escapeStatChatHtml(rentalStatus.reason)}">${rentalStatus.label}</button>`
-                    : '';
-                card.innerHTML = `
-                    <div>
-                        <span class="analyzer-tier-tag ${inst.waived ? 'tier-waived' : inst.id === 'top_tier_analyzer' ? 'tier-top' : 'tier-mid'}">${inst.tierLabel}</span>
-                        <div style="display:flex; gap:12px; align-items:center; margin-top:8px;">
-                            <div style="width:58px; height:58px; flex:0 0 58px; display:flex; align-items:center; justify-content:center; border-radius:6px; overflow:hidden; background:rgba(15,23,42,0.8); border:1px solid var(--border-color);">
-                                ${inst.icon || inst.abv}
-                            </div>
-                            <div style="flex:1;">
-                                <div class="item-name">${inst.name}</div>
-                                <div class="item-price" style="margin-bottom:4px;">$${inst.price.toLocaleString()}${inst.supportsReagentRental ? ' <span class="rental-alt-label">or $0 Rental</span>' : ''}</div>
-                                <div class="catalog-specs">${staffRange} · ${Math.round(inst.abnormalSendOutRate * 100)}% send-outs</div>
+            const departmentsToShow = activeShopDepartment === 'all'
+                ? CORE_LAB_DEPARTMENTS
+                : CORE_LAB_DEPARTMENTS.filter(d => d.id === activeShopDepartment);
+            const showEmptyTiers = activeShopDepartment !== 'all';
+
+            departmentsToShow.forEach(dept => {
+                const deptItems = instrumentCatalog
+                    .map((inst, index) => ({ inst, index }))
+                    .filter(entry => entry.inst.department === dept.id);
+
+                const section = document.createElement('section');
+                section.className = 'shop-dept-section';
+                section.innerHTML = `
+                    <header class="shop-dept-header">
+                        <div class="shop-dept-title-wrap">
+                            <span aria-hidden="true">${dept.icon}</span>
+                            <div>
+                                <h3>${dept.label}</h3>
+                                <span class="shop-dept-sub">${dept.desc}</span>
                             </div>
                         </div>
-                        <p class="catalog-desc">${inst.summary}</p>
-                        <div class="catalog-staffing-spec"><strong>Staffing &amp; Throughput:</strong> ${formatCatalogStaffingSummary(inst)}</div>
-                        ${tipHtml}
-                    </div>
-                    <div class="catalog-card-actions">
-                        <button class="buy-btn" ${!canAfford ? 'disabled' : ''} onclick="buyInstrument(${index})">${!complexityOk ? 'Upgrade to Moderate/High CLIA' : canAfford ? `Purchase · $${inst.price.toLocaleString()}` : 'Insufficient Funds'}</button>
-                        ${rentalHtml}
-                    </div>`;
-                catalogContainer.appendChild(card);
+                        <span class="shop-dept-count">${deptItems.length} instrument${deptItems.length === 1 ? '' : 's'}</span>
+                    </header>`;
+
+                if (!deptItems.length && !showEmptyTiers) {
+                    const emptyBox = document.createElement('div');
+                    emptyBox.className = 'shop-empty-tier';
+                    emptyBox.innerHTML = `Waived (Bronze), Moderate (Silver), and Complex (Gold) ${dept.label.toLowerCase()} instruments coming in future updates.`;
+                    section.appendChild(emptyBox);
+                    catalogContainer.appendChild(section);
+                    return;
+                }
+
+                COMPLEXITY_TIERS.forEach(tier => {
+                    const tierItems = deptItems.filter(entry => getInstrumentComplexityMeta(entry.inst).id === tier.id);
+                    if (!tierItems.length && !showEmptyTiers) return;
+
+                    const group = document.createElement('div');
+                    group.className = 'shop-complexity-group';
+                    group.innerHTML = `<div class="shop-complexity-subheader ${tier.className}"><span class="complexity-dot ${tier.dotClass}"></span><span>${tier.label} Complexity</span><span style="opacity:0.65; font-weight:600;">· ${tier.metal}</span></div>`;
+
+                    if (tierItems.length) {
+                        const cardsWrap = document.createElement('div');
+                        cardsWrap.className = 'shop-complexity-cards';
+                        tierItems.forEach(({ inst, index }) => {
+                            cardsWrap.appendChild(buildCatalogInstrumentCard(inst, index));
+                        });
+                        group.appendChild(cardsWrap);
+                    } else {
+                        const emptyTier = document.createElement('div');
+                        emptyTier.className = 'shop-empty-tier';
+                        emptyTier.textContent = `No ${tier.label.toLowerCase()} ${dept.label.toLowerCase()} instruments available yet.`;
+                        group.appendChild(emptyTier);
+                    }
+                    section.appendChild(group);
+                });
+
+                catalogContainer.appendChild(section);
             });
         }
         function purchasePtEnrollment(instId) {
@@ -4463,7 +4595,8 @@
         let activeSnapPreview = null;
         function startPlacementMode(catalogData, existingId) {
             activeInstrument = catalogData; movingInstrumentId = existingId; activeSnapPreview = null; labFloor.style.cursor = 'crosshair';
-            ghostElement = document.createElement('div'); ghostElement.className = 'instrument-sprite ghost'; ghostElement.style.backgroundColor = catalogData.color; ghostElement.style.width = catalogData.w + 'px'; ghostElement.style.height = catalogData.h + 'px';
+            const compMeta = getInstrumentComplexityMeta(catalogData);
+            ghostElement = document.createElement('div'); ghostElement.className = `instrument-sprite ghost ${compMeta.className}`; ghostElement.style.backgroundColor = catalogData.color; ghostElement.style.width = catalogData.w + 'px'; ghostElement.style.height = catalogData.h + 'px';
             ghostElement.innerHTML = `${catalogData.icon ? catalogData.icon : catalogData.abv}<span class="instrument-floor-label">${catalogData.floorLabel || catalogData.abv}</span>`;
             document.body.appendChild(ghostElement); document.addEventListener('mousemove', moveGhost); setTimeout(() => { labFloor.addEventListener('click', finalizePlacement, { once: true }); }, 10);
         }
@@ -8145,9 +8278,11 @@
             ownedInstruments.forEach(inst => {
                 const tr = document.createElement('tr');
                 const waived = isWaivedInstrument(inst);
+                const compMeta = getInstrumentComplexityMeta(inst);
+                const compPill = `<span class="complexity-pill ${compMeta.className}">${compMeta.label}</span>`;
                 const rentalBadge = inst.acquisitionType === 'reagent_rental' ? ' <span class="rental-pill">Rental</span>' : '';
                 if (waived) {
-                    tr.innerHTML = `<td><span class="instrument-name-label">${inst.name}</span></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td><span class="status-badge badge-pass">Waived (IFU)</span></td><td><span class="status-badge badge-offline">Not Required</span></td><td><span class="status-badge badge-pass">CLIA-Waived</span></td><td><button class="${inst.sopSigned ? 'sop-status-badge sop-signed' : 'sop-row-button'}" onclick="openSopModal('${inst.id}')">${inst.sopSigned ? 'Signed' : 'Optional SOP'}</button></td><td><span class="status-badge badge-offline">Not Required</span></td>`;
+                    tr.innerHTML = `<td><span class="instrument-name-label instrument-name-with-tier"><span class="complexity-dot ${compMeta.dotClass}"></span>${inst.name}${compPill}</span></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td><span class="status-badge badge-pass">Waived (IFU)</span></td><td><span class="status-badge badge-offline">Not Required</span></td><td><span class="status-badge badge-pass">CLIA-Waived</span></td><td><button class="${inst.sopSigned ? 'sop-status-badge sop-signed' : 'sop-row-button'}" onclick="openSopModal('${inst.id}')">${inst.sopSigned ? 'Signed' : 'Optional SOP'}</button></td><td><span class="status-badge badge-offline">Not Required</span></td>`;
                     rosterBody.appendChild(tr);
                     return;
                 }
@@ -8168,7 +8303,7 @@
                 const lisState = inst.lisMapping || { signed: false, errors: [] };
                 const lisLabel = lisState.signed ? 'Signed' : lisState.errors?.length ? 'Needs IT' : 'Test Mapping';
                 const lisCell = `<button class="${lisState.signed ? 'sop-status-badge sop-signed' : 'lis-row-button'}" onclick="openLisModal('${inst.id}')">${lisLabel}</button>`;
-                tr.innerHTML = `<td><span class="instrument-name-label">${inst.name}${rentalBadge}</span></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td>${qcCell}</td><td>${ptCell}</td><td>${verifHTML}</td><td>${sopCell}</td><td>${lisCell}</td>`;
+                tr.innerHTML = `<td><span class="instrument-name-label instrument-name-with-tier"><span class="complexity-dot ${compMeta.dotClass}"></span>${inst.name}${compPill}${rentalBadge}</span></td><td><span class="status-badge ${getBadgeClass(inst.status)}">${inst.status}</span></td><td>${qcCell}</td><td>${ptCell}</td><td>${verifHTML}</td><td>${sopCell}</td><td>${lisCell}</td>`;
                 rosterBody.appendChild(tr);
             });
         }

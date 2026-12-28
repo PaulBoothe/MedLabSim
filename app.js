@@ -399,6 +399,8 @@
             capReinspectionWindowStartDay: null,
             capReinspectionScheduledDay: null,
             capReinspectionWindowDaysRemaining: null,
+            capReinspectionNoticeLeadDays: null,
+            capReinspectionNoticeSentDay: null,
             cmsApplication: null,
             cmsApplicationSubmittedDay: null,
             cmsSurveyWindowDaysRemaining: null,
@@ -927,6 +929,8 @@
                 capReinspectionWindowStartDay: null,
                 capReinspectionScheduledDay: null,
                 capReinspectionWindowDaysRemaining: null,
+                capReinspectionNoticeLeadDays: null,
+                capReinspectionNoticeSentDay: null,
                 cmsApplication: null,
                 cmsApplicationSubmittedDay: null,
                 cmsSurveyWindowDaysRemaining: null,
@@ -1025,6 +1029,9 @@
                 if (complianceState.capInspectionStatus === 'complete' || !complianceState.capInspectionStatus) complianceState.capInspectionStatus = 'complete';
                 if (currentDay >= complianceState.capReinspectionWindowStartDay && complianceState.capInspectionStatus === 'complete') beginCapReinspectionWindow();
                 if (complianceState.capInspectionStatus === 'reinspection-window' && !Number.isFinite(complianceState.capReinspectionScheduledDay)) scheduleCapReinspectionDay();
+                if (complianceState.capInspectionStatus === 'reinspection-window' && !Number.isFinite(complianceState.capReinspectionNoticeLeadDays)) {
+                    complianceState.capReinspectionNoticeLeadDays = Math.floor(Math.random() * 14) + 1;
+                }
             }
             if (complianceState.certificationPath === 'cms') {
                 if (complianceState.cmsInspectionStatus === 'window-open' && !Number.isFinite(complianceState.cmsInspectionScheduledDay)) {
@@ -2203,15 +2210,17 @@
             cumulativeSendOutCost = Math.round((cumulativeSendOutCost + fin.sendOutCost) * 100) / 100;
             recordScheduledInstrumentMaintenance();
             if (complianceState.capInspectionWindowDaysRemaining !== null) {
-                complianceState.capInspectionWindowDaysRemaining--;
+                complianceState.capInspectionWindowDaysRemaining = Math.max(0, (complianceState.capInspectionScheduledDay ?? currentDay) - currentDay);
                 if (currentDay >= complianceState.capInspectionScheduledDay || complianceState.capInspectionWindowDaysRemaining <= 0) runCapInspection();
             } else if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'gold' && complianceState.capInspectionStatus === 'complete') {
                 if (currentDay >= complianceState.capReinspectionWindowStartDay) {
                     beginCapReinspectionWindow();
+                    maybeSendCapReaccreditationNotice();
                     if (currentDay >= complianceState.capReinspectionScheduledDay) runCapInspection();
                 }
             } else if (complianceState.capInspectionStatus === 'reinspection-window') {
                 complianceState.capReinspectionWindowDaysRemaining = Math.max(0, complianceState.capNextReinspectionDueDay - currentDay);
+                maybeSendCapReaccreditationNotice();
                 if (currentDay >= complianceState.capReinspectionScheduledDay || currentDay >= complianceState.capNextReinspectionDueDay) runCapInspection();
             } else if (complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open') {
                 complianceState.cmsSurveyWindowDaysRemaining = Math.max(0, (complianceState.cmsInspectionScheduledDay ?? currentDay) - currentDay);
@@ -4391,7 +4400,11 @@
         function scheduleCapReinspectionDay() {
             const lastWindowDay = complianceState.capNextReinspectionDueDay;
             const daysLeftIncludingToday = Math.max(1, lastWindowDay - currentDay + 1);
-            complianceState.capReinspectionScheduledDay = currentDay + Math.floor(Math.random() * daysLeftIncludingToday);
+            const leadDays = Math.floor(Math.random() * 14) + 1; // Up to 14 calendar days advance notice
+            const minOffset = Math.min(leadDays + 1, Math.max(0, daysLeftIncludingToday - 1));
+            complianceState.capReinspectionNoticeLeadDays = leadDays;
+            complianceState.capReinspectionNoticeSentDay = null;
+            complianceState.capReinspectionScheduledDay = currentDay + minOffset + Math.floor(Math.random() * Math.max(1, daysLeftIncludingToday - minOffset));
             complianceState.capReinspectionWindowDaysRemaining = Math.max(0, lastWindowDay - currentDay);
         }
         function beginCapReinspectionWindow() {
@@ -4399,12 +4412,42 @@
             complianceState.capInspectionCycle = 'reaccreditation';
             scheduleCapReinspectionDay();
         }
+        function maybeSendCapReaccreditationNotice() {
+            if (complianceState.certificationPath !== 'cap' || complianceState.capInspectionStatus !== 'reinspection-window') return;
+            const scheduledDay = complianceState.capReinspectionScheduledDay;
+            if (!Number.isFinite(scheduledDay)) return;
+            const leadDays = Number.isFinite(complianceState.capReinspectionNoticeLeadDays) ? complianceState.capReinspectionNoticeLeadDays : 14;
+            const daysUntil = scheduledDay - currentDay;
+            if (daysUntil > leadDays || daysUntil <= 0) return;
+            if (Number.isFinite(complianceState.capReinspectionNoticeSentDay)) return;
+            complianceState.capReinspectionNoticeSentDay = currentDay;
+            recordTurnEvent({
+                category: 'compliance',
+                severity: 'warning',
+                title: `CAP Reaccreditation Inspection Announced · Day ${scheduledDay}`,
+                detail: `The CAP inspection team has given ${daysUntil} calendar day${daysUntil === 1 ? '' : 's'}' advance notice (up to 14 calendar days for routine reaccreditation). Your biennial CAP reaccreditation inspection is scheduled for Day ${scheduledDay}. (Complaint and follow-up inspections remain unannounced.)`
+            });
+        }
         function getCapReinspectionTimeline() {
             if (complianceState.certificationPath !== 'cap' || !Number.isFinite(complianceState.capNextReinspectionDueDay)) return null;
             const daysToWindow = Math.max(0, complianceState.capReinspectionWindowStartDay - currentDay);
             const daysToDue = Math.max(0, complianceState.capNextReinspectionDueDay - currentDay);
             if (complianceState.capInspectionStatus === 'reinspection-window' || (complianceState.capInspectionStatus === 'complete' && currentDay >= complianceState.capReinspectionWindowStartDay)) {
-                return { windowOpen: true, text: `Reaccreditation window open · ${complianceState.capReinspectionWindowDaysRemaining ?? daysToDue} days until due date`, shortText: `Window open · ${complianceState.capReinspectionWindowDaysRemaining ?? daysToDue} days left` };
+                const scheduledDay = complianceState.capReinspectionScheduledDay;
+                const leadDays = Number.isFinite(complianceState.capReinspectionNoticeLeadDays) ? complianceState.capReinspectionNoticeLeadDays : 14;
+                const daysToScheduled = Number.isFinite(scheduledDay) ? Math.max(0, scheduledDay - currentDay) : null;
+                const isAnnounced = Number.isFinite(complianceState.capReinspectionNoticeSentDay) || (daysToScheduled !== null && daysToScheduled <= leadDays);
+                if (isAnnounced && daysToScheduled !== null) {
+                    return {
+                        windowOpen: true,
+                        announced: true,
+                        scheduledDay,
+                        daysToScheduled,
+                        text: `CAP team announced your biennial reaccreditation inspection: in ${daysToScheduled} day${daysToScheduled === 1 ? '' : 's'} (Day ${scheduledDay}, up to 14 calendar days notice).`,
+                        shortText: `In ${daysToScheduled}d (Day ${scheduledDay})`
+                    };
+                }
+                return { windowOpen: true, announced: false, text: `Reaccreditation window open · ${complianceState.capReinspectionWindowDaysRemaining ?? daysToDue} days until due date (CAP announces up to 14 calendar days prior)`, shortText: `Window open · ${complianceState.capReinspectionWindowDaysRemaining ?? daysToDue}d left` };
             }
             if (complianceState.capInspectionStatus === 'results-ready' && complianceState.capInspectionCycle === 'reaccreditation') {
                 return { windowOpen: false, resultsReady: true, text: 'CAP reaccreditation inspection has arrived · results ready to review', shortText: 'Reinspection results ready' };
@@ -4525,12 +4568,12 @@
                 }
                 else if (complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open' && Number.isFinite(complianceState.capInspectionScheduledDay)) {
                     const daysToInspection = Math.max(0, complianceState.capInspectionScheduledDay - currentDay);
-                    floorInspection.textContent = `Day ${complianceState.capInspectionScheduledDay} · ${daysToInspection}d`;
+                    floorInspection.textContent = `In ${daysToInspection}d (Day ${complianceState.capInspectionScheduledDay})`;
                 }
                 else if (complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open' && Number.isFinite(complianceState.cmsInspectionScheduledDay)) {
                     const daysToSurvey = Math.max(0, complianceState.cmsInspectionScheduledDay - currentDay);
                     floorInspection.textContent = daysToSurvey <= 14
-                        ? `Announced · Day ${complianceState.cmsInspectionScheduledDay} (${daysToSurvey}d)`
+                        ? `Announced · In ${daysToSurvey}d (Day ${complianceState.cmsInspectionScheduledDay})`
                         : `Window open (announced ≤14d prior)`;
                 }
                 else if (complianceState.capInspectionWindowDaysRemaining !== null) floorInspection.textContent = `NOW · ${complianceState.capInspectionWindowDaysRemaining} days left`;
@@ -4867,6 +4910,8 @@
                 capReinspectionWindowStartDay: null,
                 capReinspectionScheduledDay: null,
                 capReinspectionWindowDaysRemaining: null,
+                capReinspectionNoticeLeadDays: null,
+                capReinspectionNoticeSentDay: null,
                 cmsApplication: null,
                 cmsApplicationSubmittedDay: null,
                 cmsSurveyWindowDaysRemaining: null,
@@ -5221,7 +5266,7 @@
                 ? `<div class="instrument-readiness-warning"><strong>Complexity readiness warning:</strong> Your CLIA registration is <strong>${(complianceState.complexity || '').toUpperCase()} Complexity</strong>, but your lab currently has <strong>${actual.label}</strong> Online. If CAP inspects before you have active ${complianceState.complexity}-complexity testing running, accreditation will be <strong>withheld</strong> (or cited for complexity mismatch).</div>`
                 : '';
             complianceContent.innerHTML = `
-                <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">Simulated Accreditation Pathway · CAP Model</span><h3>Simulated Laboratory Accreditation Application</h3><p class="devtools-note">Complete this formal CAP accreditation application to open your <strong>90-day initial inspection window</strong> (announced inspection scheduled 90 days from submission). <em>Educational simulation only — not an official CAP form or submission.</em></p></div>
+                <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">Simulated Accreditation Pathway · CAP Model</span><h3>Simulated Laboratory Accreditation Application</h3><p class="devtools-note">Complete this formal CAP accreditation application to open your <strong>90-day initial inspection window</strong>. As soon as your application is submitted, the CAP inspection team leader will immediately announce your scheduled inspection date within the 90-day window. <em>Educational simulation only — not an official CAP form or submission.</em></p></div>
                 ${mismatchWarning}
                 <div class="cap-application-form">
                     <label>Laboratory name<input id="cap-lab-name" type="text" autocomplete="organization" placeholder="e.g. Example Community Clinical Laboratory" required></label>
@@ -5240,11 +5285,12 @@
                 alert('Complete all application fields and confirm the readiness attestation.');
                 return;
             }
+            const initialOffsetDays = Math.floor(Math.random() * 46) + 45; // Mutually scheduled date within the 90-day initial window (45–90 days out)
             complianceState.capApplication = { labName, directorName, program, submittedDay: currentDay };
             complianceState.capApplicationSubmittedDay = currentDay;
             complianceState.capNumber ||= `CAP-${Math.floor(100000 + Math.random() * 900000)}`;
-            complianceState.capInspectionWindowDaysRemaining = 90;
-            complianceState.capInspectionScheduledDay = currentDay + 90;
+            complianceState.capInspectionWindowDaysRemaining = initialOffsetDays;
+            complianceState.capInspectionScheduledDay = currentDay + initialOffsetDays;
             complianceState.capInspectionStatus = 'window-open';
             complianceState.capInspectionCycle = 'initial';
             complianceState.capLastInspectionCycle = null;
@@ -5253,7 +5299,14 @@
             complianceState.capReinspectionWindowStartDay = null;
             complianceState.capReinspectionScheduledDay = null;
             complianceState.capReinspectionWindowDaysRemaining = null;
-            recordTurnEvent({ category: 'event', severity: 'info', title: `CAP Application Submitted (${complianceState.capNumber})`, detail: `Announced initial CAP accreditation inspection scheduled for Day ${complianceState.capInspectionScheduledDay} (90 days from application submission).` });
+            complianceState.capReinspectionNoticeLeadDays = null;
+            complianceState.capReinspectionNoticeSentDay = null;
+            recordTurnEvent({
+                category: 'compliance',
+                severity: 'info',
+                title: `CAP Initial Inspection Date Announced · Day ${complianceState.capInspectionScheduledDay}`,
+                detail: `Your formal CAP application (${complianceState.capNumber}) opened the 90-day initial inspection window. The CAP team leader has coordinated and announced your initial inspection date: Day ${complianceState.capInspectionScheduledDay} (in ${initialOffsetDays} days).`
+            });
             renderComplianceModal();
             updateUI();
         }
@@ -5363,6 +5416,8 @@
                 complianceState.certificate.expiresDay = complianceState.capNextReinspectionDueDay;
                 complianceState.capReinspectionWindowDaysRemaining = null;
                 complianceState.capReinspectionScheduledDay = null;
+                complianceState.capReinspectionNoticeLeadDays = null;
+                complianceState.capReinspectionNoticeSentDay = null;
                 complianceState.capInspectionStatus = 'complete';
                 complianceState.capInspectionCycle = null;
             } else if (complianceState.certificationPath === 'cms') {
@@ -5462,9 +5517,12 @@
                 const capDaysRemaining = Math.max(0, (complianceState.capApplicationDeadlineDay ?? currentDay) - currentDay);
                 if (complianceState.capInspectionStatus === 'window-open') {
                     const daysToInitialInspection = Math.max(0, (complianceState.capInspectionScheduledDay ?? currentDay) - currentDay);
-                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application submitted · ${complianceState.capNumber || 'Number pending'}</span><h3>Announced Initial Inspection · Day ${complianceState.capInspectionScheduledDay}</h3><p class="devtools-note">Your formal CAP application is on file. Your announced initial accreditation inspection is scheduled in <strong>${daysToInitialInspection} day${daysToInitialInspection === 1 ? '' : 's'}</strong> (90-day initial inspection window from application submission).</p></div>`;
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP Application Submitted · ${complianceState.capNumber || 'Number pending'} · 90-Day Initial Window</span><h3>Initial Inspection Announced: In ${daysToInitialInspection} day${daysToInitialInspection === 1 ? '' : 's'} (Day ${complianceState.capInspectionScheduledDay})</h3><p class="devtools-note">As soon as your 90-day initial accreditation window opened, the CAP team leader coordinated and announced your exact inspection date: <strong>Day ${complianceState.capInspectionScheduledDay}</strong> (${daysToInitialInspection} day${daysToInitialInspection === 1 ? '' : 's'} remaining).</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'reinspection-window') {
-                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP reaccreditation</span><h3>Inspection window: NOW</h3><p class="devtools-note">${complianceState.capReinspectionWindowDaysRemaining} days remain before the two-year reaccreditation due date. Inspection may occur on any day in this 90-day window.</p></div>`;
+                    const timeline = getCapReinspectionTimeline();
+                    capApplicationSection = timeline?.announced
+                        ? `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP Reaccreditation · Advance Notice Issued (≤14 Calendar Days)</span><h3>Reaccreditation Announced: In ${timeline.daysToScheduled} day${timeline.daysToScheduled === 1 ? '' : 's'} (Day ${timeline.scheduledDay})</h3><p class="devtools-note">${timeline.text} Ensure all QC, PT, SOP, LIS, and 6-element competency records are audit-ready.</p></div>`
+                        : `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP Reaccreditation · 90-Day Window Open</span><h3>Reaccreditation Window: Active (${complianceState.capReinspectionWindowDaysRemaining}d until due date)</h3><p class="devtools-note">Your 90-day biennial reaccreditation window is open. The CAP inspection team will announce your exact inspection date with <strong>up to 14 calendar days' notice</strong> (complaint and follow-up inspections remain unannounced).</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'results-ready' && complianceState.capInspectionCycle === 'reaccreditation') {
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP reaccreditation</span><h3>Inspection results are ready</h3><p class="devtools-note">Review the reaccreditation inspection results to continue.</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'withheld') {
@@ -5473,9 +5531,9 @@
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP inspection</span><h3>Plan of Correction in progress</h3><p class="devtools-note">Resolve non-monetary findings within ${complianceState.pocTimer} days.</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'complete') {
                     const timeline = getCapReinspectionTimeline();
-                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP accreditation</span><h3>Accreditation active</h3><p class="devtools-note">${timeline?.text || 'The CAP inspection was completed successfully.'}. CAP reaccreditation repeats every two years; the inspection window opens 90 days before its due date.</p></div>`;
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP accreditation</span><h3>Accreditation active</h3><p class="devtools-note">${timeline?.text || 'The CAP inspection was completed successfully.'}. Biennial CAP reaccreditation repeats every two years (90-day window opening prior to the due date, announced with up to 14 calendar days' notice).</p></div>`;
                 } else if (capDaysRemaining > 0) {
-                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Step 2 · Formal CAP Application (11-Month CLIA Window)</span><h3>Apply for CAP accreditation</h3><p class="devtools-note">You have <strong>${capDaysRemaining} day${capDaysRemaining === 1 ? '' : 's'}</strong> remaining (11 months from registration under 42 CFR §493.61) to submit your formal CAP application. Once submitted, your announced initial CAP inspection will be scheduled in <strong>90 days</strong>.</p><button class="compliance-action" onclick="openCapApplicationForm()">Open CAP Application</button></div>`;
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Step 2 · Formal CAP Application (11-Month CLIA Window)</span><h3>Apply for CAP accreditation</h3><p class="devtools-note">You have <strong>${capDaysRemaining} day${capDaysRemaining === 1 ? '' : 's'}</strong> remaining (11 months from registration under 42 CFR §493.61) to submit your formal CAP application. Submitting opens your <strong>90-day initial inspection window</strong> and the CAP team immediately announces your exact inspection date.</p><button class="compliance-action" onclick="openCapApplicationForm()">Open CAP Application</button></div>`;
                 } else {
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application period ended</span><h3>Application deadline passed</h3><p class="devtools-note">The formal CAP application must be submitted within 11 months (330 days) after CLIA registration.</p></div>`;
                 }
@@ -5542,7 +5600,7 @@
                                 ? 'No routine survey'
                                 : complianceState.certificationPath === 'cap'
                                     ? (Number.isFinite(complianceState.capApplicationSubmittedDay) && Number.isFinite(complianceState.capInspectionScheduledDay)
-                                        ? `Initial insp. Day ${complianceState.capInspectionScheduledDay}`
+                                        ? `In ${Math.max(0, complianceState.capInspectionScheduledDay - currentDay)}d (Day ${complianceState.capInspectionScheduledDay})`
                                         : 'CAP app. pending')
                                     : (Number.isFinite(complianceState.cmsApplicationSubmittedDay)
                                         ? 'CMS survey window'

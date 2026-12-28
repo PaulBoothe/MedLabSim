@@ -1005,13 +1005,16 @@
                 complianceState.certificate.issuedDay ??= currentDay;
                 complianceState.certificate.expiresDay ??= complianceState.certificate.issuedDay + 730;
                 complianceState.capApplicationDeadlineDay ??= complianceState.capEligibleDay ?? (complianceState.certificationPath === 'cap' ? complianceState.certificate.issuedDay + 330 : null);
+                complianceState.capApplicationSubmittedDay = Number.isFinite(complianceState.capApplicationSubmittedDay) ? complianceState.capApplicationSubmittedDay : null;
+                complianceState.cmsApplicationSubmittedDay = Number.isFinite(complianceState.cmsApplicationSubmittedDay) ? complianceState.cmsApplicationSubmittedDay : null;
             }
             if (complianceState.certificationPath === 'cap' && Number.isFinite(complianceState.capApplicationSubmittedDay) && !complianceState.capNumber) {
                 complianceState.capNumber = `CAP-${Math.floor(100000 + Math.random() * 900000)}`;
             }
             if (complianceState.capInspectionStatus === 'window-open' && !Number.isFinite(complianceState.capInspectionScheduledDay)) {
                 const submittedDay = complianceState.capApplicationSubmittedDay ?? currentDay;
-                complianceState.capInspectionScheduledDay = Math.max(currentDay, submittedDay + Math.floor(Math.random() * 91) + 90);
+                complianceState.capInspectionScheduledDay = Math.max(currentDay, submittedDay + 90);
+                complianceState.capInspectionWindowDaysRemaining = Math.max(0, complianceState.capInspectionScheduledDay - currentDay);
             }
             if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'gold') {
                 complianceState.capAccreditationDay ??= currentDay;
@@ -2608,6 +2611,7 @@
             {
                 id: 'heme_plt_clumping',
                 title: 'Critical Low Platelets Without Bleeding',
+                isEligible: ctx => ctx.runningNonWaivedHeme,
                 steps: [
                     {
                         text: 'Hi Director — my outpatient clinic patient just resulted with a critical platelet count of 14 × 10³/µL on your hematology analyzer, yet she has zero bruising or petechiae. Should I send her to the ED for an urgent platelet transfusion?',
@@ -2633,6 +2637,7 @@
             {
                 id: 'heme_cold_agglutinin',
                 title: 'Rule of 3 Mismatch & MCHC 49 g/dL',
+                isEligible: ctx => ctx.runningNonWaivedHeme,
                 steps: [
                     {
                         text: 'Director, I’m reviewing an inpatient CBC: Hemoglobin 11.8 g/dL, Hematocrit 24%, MCV 118 fL, and MCHC 49 g/dL. Those numbers seem physiologically impossible — what’s happening?',
@@ -2658,6 +2663,7 @@
             {
                 id: 'heme_manual_diffs',
                 title: 'Manual Differentials & Circulating Blasts',
+                isEligible: ctx => ctx.runningNonWaivedHeme && !ctx.runningManualDiffs,
                 steps: [
                     {
                         text: 'Hi Director — my oncology clinic is seeing delays when abnormal CBCs reflex to a reference lab for manual differential review. What does CLIA require for your lab to bring manual differentials in-house?',
@@ -2683,6 +2689,7 @@
             {
                 id: 'heme_new_analyzer',
                 title: 'New Hematology Analyzer Go-Live',
+                isEligible: ctx => ctx.hasUnverifiedNonWaived,
                 steps: [
                     {
                         text: 'I heard your lab is preparing to bring a new automated hematology analyzer online! Can we route my inpatient leukemia CBCs to it the same afternoon the vendor installs it?',
@@ -2710,8 +2717,26 @@
         const STAFF_STATCHAT_SCENARIOS = {
             mla: [
                 {
+                    id: 'mla_unlabeled_cbc_tube',
+                    title: 'Unlabeled Clinic CBC Tube',
+                    isEligible: ctx => ctx.runningAnyHeme,
+                    steps: [
+                        {
+                            text: 'Hi Director — a lavender-top EDTA tube just arrived from the clinic with a paper requisition attached, but the tube itself has NO patient name or second identifier on it. What should I do?',
+                            choices: [
+                                { text: 'Reject the unlabeled specimen, document the rejection in the LIS, and ask the clinic to collect a properly labeled tube with two patient identifiers.', best: true, reply: 'Got it! I’ve rejected the unlabeled EDTA tube, logged the pre-analytic rejection, and notified the clinic for a properly labeled recollection.' },
+                                { text: 'Write the patient’s name from the requisition onto the tube yourself and run the CBC.', best: false, reply: 'Wait — I was trained never to guess or relabel an unlabeled routine specimen myself because of misidentification risk! Shouldn’t we reject it and request a recollection?' },
+                                { text: 'Run the CBC now and ask the clinic nurse to verify the name by phone later.', best: false, reply: 'Testing an unlabeled specimen risks reporting results on the wrong patient! Routine unlabeled specimens must be rejected.' },
+                                { text: 'Leave it on the counter until tomorrow’s shift decides.', best: false, reply: 'That would delay patient care and degrade the specimen — we should reject it promptly and notify the clinic right away.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Never test or relabel a routine unlabeled specimen; reject it, document the error, and request a properly labeled recollection with two patient identifiers.'
+                },
+                {
                     id: 'mla_unlabeled_tube',
-                    title: 'Unlabeled Clinic Specimen',
+                    title: 'Unlabeled Urine Pregnancy Specimen',
+                    isEligible: ctx => ctx.runningUrineHcg,
                     steps: [
                         {
                             text: 'Hi Director — a urine specimen cup just arrived from the clinic with a requisition form attached, but the cup itself has NO patient name or second identifier on it. What should I do?',
@@ -2728,6 +2753,7 @@
                 {
                     id: 'mla_invalid_hcg',
                     title: 'Missing Control Line on Urine hCG',
+                    isEligible: ctx => ctx.runningUrineHcg,
                     steps: [
                         {
                             text: 'Quick question on the Waived Urine Pregnancy Test Bench: a patient cassette shows a faint pink line in the Test (T) area, but NO Control (C) line appeared after 3 minutes. Can I report it as Positive?',
@@ -2744,6 +2770,7 @@
                 {
                     id: 'mla_manual_diff_request',
                     title: 'Scope of Practice: Manual Smear Request',
+                    isEligible: ctx => ctx.runningPocHeme,
                     steps: [
                         {
                             text: 'Director, a clinic provider just walked into the lab asking me to make a quick blood smear and tell them whether there are blasts on an abnormal POC CBC. Should I look under the microscope for them?',
@@ -2760,6 +2787,7 @@
                 {
                     id: 'mla_clotted_edta',
                     title: 'Clotted Lavender-Top CBC Tube',
+                    isEligible: ctx => ctx.runningAnyHeme,
                     steps: [
                         {
                             text: 'I just checked a lavender-top EDTA tube for a starter CBC and noticed a visible fibrin clot clinging to the rim. Can I fish the clot out with a wooden stick and run the remaining blood?',
@@ -2778,9 +2806,10 @@
                 {
                     id: 'mlt_pt_referral',
                     title: 'Outside Lab Calling About PT Results',
+                    isEligible: ctx => ctx.hasPtEnrolledHeme,
                     steps: [
                         {
-                            text: 'Director, a technologist from a sister clinic across town just called asking what Hemoglobin value we got on our CAP Proficiency Testing sample before the submission deadline. Can I share our result just to compare?',
+                            text: 'Director, a technologist from a sister clinic across town just called asking what Hemoglobin value we got on our external Proficiency Testing sample before the submission deadline. Can I share our result just to compare?',
                             choices: [
                                 { text: 'Absolutely NOT — politely refuse and document the call. Sharing or referring PT samples/results between labs before the deadline is a severe CLIA violation risking certificate revocation.', best: true, reply: 'Good thing I checked with you! I firmly declined to discuss any PT values and logged the incident for our QA record.' },
                                 { text: 'Yes — it’s a sister clinic in the same town, so comparing PT results is good teamwork.', best: false, reply: 'Careful! Under CLIA (§493.801), ANY inter-laboratory communication or referral of Proficiency Testing samples or results before the deadline can trigger immediate sanctions and CLIA revocation!' },
@@ -2794,6 +2823,7 @@
                 {
                     id: 'mlt_reagent_lot',
                     title: 'New Hematology Reagent Lot Verification',
+                    isEligible: ctx => ctx.runningNonWaivedHeme,
                     steps: [
                         {
                             text: 'A brand-new lot number of hematology lyse and diluent reagents just arrived on the bench. Should I swap them onto our moderate-complexity analyzer and resume patient testing immediately?',
@@ -2810,6 +2840,7 @@
                 {
                     id: 'mlt_critical_readback',
                     title: 'Critical Hemoglobin Read-Back Pushback',
+                    isEligible: ctx => ctx.runningAnyHeme,
                     steps: [
                         {
                             text: 'I’m calling a critical Hemoglobin of 5.2 g/dL to the inpatient floor, and the unit clerk says “Just post it in the EHR, the doctor will see it later.” How should I handle this?',
@@ -2826,6 +2857,7 @@
                 {
                     id: 'mlt_qc_level2_fail',
                     title: 'Level 2 QC Failure (>3 SD)',
+                    isEligible: ctx => ctx.runningNonWaivedHeme && ctx.hasQcEnrolledHeme,
                     steps: [
                         {
                             text: 'Morning QC just finished on our hematology analyzer: Level 1 (Normal) passed right on the mean, but Level 2 (Abnormal Low) failed at +3.4 SD. Can I release normal patient CBCs while we troubleshoot Level 2?',
@@ -2844,9 +2876,10 @@
                 {
                     id: 'mls_patient_lookback',
                     title: 'Patient-Impact Lookback After QC Shift',
+                    isEligible: ctx => ctx.runningNonWaivedHeme && ctx.hasQcEnrolledHeme,
                     steps: [
                         {
-                            text: 'Director, we just uncovered a systematic calibration drift on our high-throughput hematology analyzer (2₂ₛ / 10ₓ) that likely started partway through yesterday’s evening shift. We fixed the calibration and QC now passes — are we finished?',
+                            text: 'Director, we just uncovered a systematic calibration drift on our non-waived hematology analyzer (2₂ₛ / 10ₓ) that likely started partway through yesterday’s evening shift. We fixed the calibration and QC now passes — are we finished?',
                             choices: [
                                 { text: 'Not yet — perform a patient-impact lookback on all specimens reported since the last acceptable QC run, retest available specimens, and issue corrected reports if clinically significant.', best: true, reply: 'Great catch! I pulled every patient run since the last acceptable QC, retested archived tubes on the recalibrated channel, and flagged two discordant results for corrected reports.' },
                                 { text: 'Yes — once today’s post-calibration QC passes, previous shifts are automatically closed.', best: false, reply: 'Under CLIA/CAP, fixing the instrument is only half the job — you MUST evaluate whether patients reported since the last good QC were affected!' },
@@ -2860,6 +2893,7 @@
                 {
                     id: 'mls_ldt_modification',
                     title: 'Provider Requesting Off-Label Assay Modification',
+                    isEligible: ctx => ctx.runningNonWaivedHeme,
                     steps: [
                         {
                             text: 'A clinical researcher asked if we can modify our FDA-cleared hematology analyzer to report a non-cleared body fluid type outside the manufacturer’s IFU. Does our usual 4-part verification cover this?',
@@ -2876,6 +2910,7 @@
                 {
                     id: 'mls_apl_auer_rods',
                     title: 'Stat Peripheral Smear: Suspected APL',
+                    isEligible: ctx => ctx.runningManualDiffs,
                     steps: [
                         {
                             text: 'STAT message Director! While performing a manual differential on an ED patient with pancytopenia and bruising, I see abnormal hypergranular promyelocytes with multiple Auer rods (faggot cells). What’s our immediate priority?',
@@ -2892,6 +2927,7 @@
                 {
                     id: 'mls_competency_cadence',
                     title: 'CLIA 6-Element Competency Schedule',
+                    isEligible: ctx => ctx.hasNonWaived,
                     steps: [
                         {
                             text: 'Hi Director — I’m auditing our training binders before inspection. For a newly hired tech performing non-waived hematology testing, how often must all 6 CLIA competency elements be assessed?',
@@ -2908,7 +2944,7 @@
             ]
         };
 
-        function getVendorLabInventoryContext() {
+        function getLabTestingContext() {
             const hasAnyInstrument = ownedInstruments.length > 0;
             const hasPocHeme = ownedInstruments.some(i => i.catalogId === 'benchtop_poc_analyzer');
             const hasUrineHcg = ownedInstruments.some(i => i.catalogId === 'urine_hcg_station');
@@ -2916,6 +2952,23 @@
             const hasTopTier = ownedInstruments.some(i => i.catalogId === 'top_tier_analyzer');
             const hasNonWaived = ownedInstruments.some(i => !isWaivedInstrument(i));
             const hasUnverifiedNonWaived = ownedInstruments.some(i => !isWaivedInstrument(i) && i.verification !== 'Verified' && i.verification !== 'Complete');
+
+            const isOnline = inst => inst.status === 'Online' && Boolean(inst.staffAssignmentId);
+            const runningPocHeme = ownedInstruments.some(i => i.catalogId === 'benchtop_poc_analyzer' && isOnline(i));
+            const runningUrineHcg = ownedInstruments.some(i => i.catalogId === 'urine_hcg_station' && isOnline(i));
+            const runningMidRange = ownedInstruments.some(i => i.catalogId === 'mid_range_analyzer' && isOnline(i));
+            const runningTopTier = ownedInstruments.some(i => i.catalogId === 'top_tier_analyzer' && isOnline(i));
+            const runningNonWaivedHeme = ownedInstruments.some(i => isModerateOrHighHematologyAnalyzer(i) && isOnline(i));
+            const runningAnyHeme = runningPocHeme || runningNonWaivedHeme;
+            const hasQcEnrolledHeme = ownedInstruments.some(i => isModerateOrHighHematologyAnalyzer(i) && Boolean(i.qcEnrolled));
+            const hasPtEnrolledHeme = ownedInstruments.some(i => isModerateOrHighHematologyAnalyzer(i) && Boolean(i.ptEnrolled));
+            const runningManualDiffs = Boolean(
+                complianceState.complexity === 'high' &&
+                complianceState.manualDiffEnabled &&
+                runningNonWaivedHeme &&
+                hasQualifiedHighComplexityStaff()
+            );
+
             return {
                 hasAnyInstrument,
                 hasPocHeme,
@@ -2925,8 +2978,23 @@
                 hasNonWaived,
                 hasOnlyWaived: hasAnyInstrument && !hasNonWaived,
                 hasUnverifiedNonWaived,
+                runningPocHeme,
+                runningUrineHcg,
+                runningMidRange,
+                runningTopTier,
+                runningNonWaivedHeme,
+                runningAnyHeme,
+                hasQcEnrolledHeme,
+                hasPtEnrolledHeme,
+                runningManualDiffs,
                 day: currentDay
             };
+        }
+        function getVendorLabInventoryContext() {
+            return getLabTestingContext();
+        }
+        function filterEligibleStatChatCases(cases, ctx = getLabTestingContext()) {
+            return (cases || []).filter(item => (typeof item.isEligible === 'function' ? item.isEligible(ctx) : true));
         }
 
         const VENDOR_STATCHAT_SCENARIOS = [
@@ -2950,7 +3018,7 @@
             {
                 id: 'vendor_waived_poc_ifu',
                 title: 'Waived POC Analyzer IFU & Send-Out Limits',
-                isEligible: ctx => ctx.hasPocHeme && !ctx.hasNonWaived,
+                isEligible: ctx => ctx.runningPocHeme && !ctx.hasNonWaived,
                 steps: [
                     {
                         text: 'Hi Director — {VENDOR_NAME} checking in on your Benchtop POC Hematology Analyzer! Because it is a CLIA-waived unit, what is the single most important compliance rule for operating it day to day?',
@@ -2984,7 +3052,7 @@
             {
                 id: 'vendor_urine_hcg_lot_qc',
                 title: 'Waived Urine Pregnancy Test Lot Controls',
-                isEligible: ctx => ctx.hasUrineHcg,
+                isEligible: ctx => ctx.runningUrineHcg,
                 steps: [
                     {
                         text: 'Hi Director — {VENDOR_NAME} following up on your Waived Urine Pregnancy Test Bench! When a new lot number or shipment of qualitative urine hCG cassettes arrives, what does the manufacturer IFU require?',
@@ -3035,7 +3103,7 @@
             {
                 id: 'vendor_pm_docs',
                 title: 'Preventive Maintenance Documentation',
-                isEligible: ctx => ctx.hasNonWaived,
+                isEligible: ctx => ctx.runningNonWaivedHeme,
                 steps: [
                     {
                         text: 'Checking in from your hematology analyzer vendor team! Our field engineer just finished routine service on your non-waived hematology analyzer. How long should your laboratory retain preventive maintenance and QC records under CLIA/CAP?',
@@ -3069,7 +3137,7 @@
             {
                 id: 'vendor_top_tier_autoloader',
                 title: 'Top-Tier Autoloader Throughput & LIS Safeguards',
-                isEligible: ctx => ctx.hasTopTier,
+                isEligible: ctx => ctx.runningTopTier,
                 steps: [
                     {
                         text: 'Hi Director — {VENDOR_NAME} checking in on your Top-Tier Hematology Analyzer! Now that you’re running high-throughput barcoded racks at up to 250–350 CBCs/day, what is the strongest safeguard against systematic reporting errors?',
@@ -3085,10 +3153,8 @@
             }
         ];
 
-        function getEligibleVendorScenarios() {
-            const ctx = getVendorLabInventoryContext();
-            const eligible = VENDOR_STATCHAT_SCENARIOS.filter(s => typeof s.isEligible === 'function' ? s.isEligible(ctx) : true);
-            return eligible.length ? eligible : [VENDOR_STATCHAT_SCENARIOS[0]];
+        function getEligibleVendorScenarios(ctx = getLabTestingContext()) {
+            return filterEligibleStatChatCases(VENDOR_STATCHAT_SCENARIOS, ctx);
         }
 
         function getStatChatCaseById(caseId) {
@@ -3102,6 +3168,7 @@
         }
 
         function getStatChatContacts() {
+            const ctx = getLabTestingContext();
             const personas = ensureStatChatPersonas();
             const hemePersona = personas.clinician_hematology;
             const vendorPersona = personas.vendor_diagnostics;
@@ -3119,7 +3186,7 @@
                     subtitle: hemeSubtitle,
                     badge: 'Clinician',
                     avatarHtml: getStatChatPersonaAvatarHtml(hemePersona, getHematologistPortraitSvg),
-                    casePool: HEMATOLOGY_CONSULT_CASES
+                    casePool: filterEligibleStatChatCases(HEMATOLOGY_CONSULT_CASES, ctx)
                 }
             ];
             personnel.forEach(member => {
@@ -3133,7 +3200,7 @@
                     subtitle: getPersonnelShortLabel(member),
                     badge: 'Lab Staff',
                     avatarHtml: getPersonnelAvatarHtml(member),
-                    casePool: rolePool
+                    casePool: filterEligibleStatChatCases(rolePool, ctx)
                 });
             });
             contacts.push({
@@ -3143,7 +3210,7 @@
                 subtitle: 'Instrument Vendor Rep',
                 badge: 'Vendor',
                 avatarHtml: getStatChatPersonaAvatarHtml(vendorPersona, getVendorPortraitSvg),
-                casePool: getEligibleVendorScenarios()
+                casePool: getEligibleVendorScenarios(ctx)
             });
             return contacts;
         }
@@ -3166,13 +3233,14 @@
 
         function triggerStatChatIncoming(contactId, specificCaseId = null, { notifyFloor = true } = {}) {
             const contact = getStatChatContacts().find(c => c.id === contactId);
-            if (!contact || !contact.casePool?.length) return false;
+            if (!contact) return false;
+            if (!specificCaseId && !contact.casePool?.length) return false;
             const thread = ensureStatChatThread(contactId);
             const completedSet = new Set(statChatState.completedCaseIds || []);
             let chosen = specificCaseId
                 ? (contact.casePool.find(c => c.id === specificCaseId) || getStatChatCaseById(specificCaseId))
                 : contact.casePool.find(c => !completedSet.has(c.id));
-            if (!chosen) {
+            if (!chosen && contact.casePool?.length) {
                 chosen = contact.casePool[Math.floor(Math.random() * contact.casePool.length)];
             }
             if (!chosen) return false;
@@ -3231,13 +3299,14 @@
         function ensureInitialStatChatMessage() {
             const hemeUnlock = getHematologyClinicianUnlockInfo();
             const hemeThread = statChatState.threads?.['clinician_hematology'];
+            const ctx = getLabTestingContext();
             if (!hemeUnlock.hasAnalyzer && currentDay >= HEMATOLOGY_UPGRADE_REQUEST_DAY) {
                 if (!hemeThread?.activeCaseId && !hasHemeUpgradeRequestBeenSent()) {
                     triggerStatChatIncoming('clinician_hematology', HEMATOLOGY_UPGRADE_REQUEST_CASE.id, { notifyFloor: true });
                     return true;
                 }
             }
-            if (hemeUnlock.unlocked) {
+            if (hemeUnlock.unlocked && ctx.runningNonWaivedHeme) {
                 if (!hemeThread?.activeCaseId && !hasHemeClinicalConsultBeenSent()) {
                     triggerStatChatIncoming('clinician_hematology', 'heme_plt_clumping', { notifyFloor: true });
                     return true;
@@ -3255,11 +3324,12 @@
             const daysSinceLast = currentDay - (statChatState.lastIncomingDay || 0);
             if (daysSinceLast < 2) return;
 
-            // Prioritize hired staff & Hematology with realistic periodic cadence
+            // Only contacts with eligible scenarios matching tests/instruments currently running in the lab
             const completedSet = new Set(statChatState.completedCaseIds || []);
             const eligible = contacts.filter(c => {
                 if (c.id === 'clinician_hematology' && !hemeUnlock.unlocked) return false;
-                if (c.kind === 'vendor' && !c.casePool?.some(item => !completedSet.has(item.id))) return false;
+                if (!c.casePool?.length) return false;
+                if (!c.casePool.some(item => !completedSet.has(item.id))) return false;
                 const t = statChatState.threads?.[c.id];
                 if (t?.activeCaseId) return false; // Already has an unanswered question open
                 return true;
@@ -3899,21 +3969,28 @@
                 const currentStep = activeCase?.steps[activeThread.stepIndex] || null;
                 const hemeUnlock = activeContact.id === 'clinician_hematology' ? getHematologyClinicianUnlockInfo() : null;
                 const isHemeLocked = Boolean(hemeUnlock && !hemeUnlock.unlocked);
+                const hasEligibleCases = Boolean(activeContact.casePool && activeContact.casePool.length > 0);
 
                 const emptyThreadHtml = isHemeLocked
                     ? `<div class="statchat-empty-thread">
                             <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
                             <strong>${escapeStatChatHtml(activeContact.name)}</strong>
                             <p>${hemeUnlock.hasAnalyzer
-                                ? `Your Moderate/High-Complexity Hematology Analyzer was installed on Day ${hemeUnlock.installedDay}. ${escapeStatChatHtml(activeContact.name)} will begin sending Hematology LabTeams messages on <strong>Day ${hemeUnlock.unlockDay}</strong> (${hemeUnlock.daysRemaining} day${hemeUnlock.daysRemaining === 1 ? '' : 's'} remaining).`
+                                ? `Your Moderate/High-Complexity Hematology Analyzer was installed on Day ${hemeUnlock.installedDay}. ${escapeStatChatHtml(activeContact.name)} will begin sending Hematology LabTeams messages on <strong>Day ${hemeUnlock.unlockDay}</strong> (${hemeUnlock.daysRemaining} day${hemeUnlock.daysRemaining === 1 ? '' : 's'} remaining) once your analyzer is Online.`
                                 : `${escapeStatChatHtml(activeContact.name)} (Hematology Service) will begin sending clinical consults via LabTeams <strong>30 days after</strong> you install a Moderate- or High-Complexity Hematology Analyzer (Mid-Range or Top-Tier).`}</p>
                        </div>`
-                    : `<div class="statchat-empty-thread">
-                            <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
-                            <strong>${escapeStatChatHtml(activeContact.name)}</strong>
-                            <p>No messages yet from ${escapeStatChatHtml(activeContact.name)}. They will message you periodically as lab situations arise, or you can check in now.</p>
-                            <button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">Check In with ${escapeStatChatHtml(activeContact.name.split(' ')[0])}</button>
-                       </div>`;
+                    : !hasEligibleCases
+                        ? `<div class="statchat-empty-thread">
+                                <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
+                                <strong>${escapeStatChatHtml(activeContact.name)}</strong>
+                                <p>No active bench questions right now. ${escapeStatChatHtml(activeContact.name)} will message you once relevant testing is Online and running in your laboratory.</p>
+                           </div>`
+                        : `<div class="statchat-empty-thread">
+                                <span class="statchat-empty-avatar">${activeContact.avatarHtml}</span>
+                                <strong>${escapeStatChatHtml(activeContact.name)}</strong>
+                                <p>No messages yet from ${escapeStatChatHtml(activeContact.name)}. They will message you periodically as lab situations arise, or you can check in now.</p>
+                                <button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">Check In with ${escapeStatChatHtml(activeContact.name.split(' ')[0])}</button>
+                           </div>`;
 
                 const messagesHtml = activeThread.messages.length
                     ? activeThread.messages.map(msg => {
@@ -3963,7 +4040,7 @@
                             <div>
                                 ${activeThread.lastTakeaway ? `<span class="statchat-takeaway-inline"><strong>✓ Takeaway:</strong> ${escapeStatChatHtml(activeThread.lastTakeaway)}</span>` : `<span class="devtools-note" style="margin:0;">No open question from ${escapeStatChatHtml(activeContact.name)} right now.</span>`}
                             </div>
-                            <button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">New Message / Check In</button>
+                            ${hasEligibleCases ? `<button type="button" class="compliance-action" onclick="requestNewStatChatMessage('${activeContact.id}')">New Message / Check In</button>` : ''}
                         </div>`);
 
                 rightPaneHtml = `
@@ -4387,8 +4464,8 @@
                 floorValidity.textContent = daysValid === null ? '' : daysValid > 0 ? `${daysValid} days` : 'Expired';
             }
             if (floorInspection) {
-                const capApplicationPending = hasCertificate && complianceState.certificationPath === 'cap' && complianceState.certificate.grade === 'registration' && complianceState.capApplicationSubmittedDay === null;
-                const cmsProfilePending = hasCertificate && complianceState.certificationPath === 'cms' && complianceState.certificate.grade === 'registration' && complianceState.cmsApplicationSubmittedDay === null;
+                const capApplicationPending = hasCertificate && complianceState.certificationPath === 'cap' && complianceState.certificate.grade === 'registration' && !Number.isFinite(complianceState.capApplicationSubmittedDay);
+                const cmsProfilePending = hasCertificate && complianceState.certificationPath === 'cms' && complianceState.certificate.grade === 'registration' && !Number.isFinite(complianceState.cmsApplicationSubmittedDay);
                 const cmsInitialAnnounced = hasCertificate && complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open' && Number.isFinite(complianceState.cmsInspectionScheduledDay) && (complianceState.cmsInspectionScheduledDay - currentDay) <= 14;
                 if (floorInspectionLabel) {
                     floorInspectionLabel.textContent = capApplicationPending
@@ -4396,7 +4473,7 @@
                         : cmsProfilePending
                             ? 'CMS survey profile'
                             : complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open'
-                                ? 'CAP inspection'
+                                ? 'CAP initial inspection'
                                 : cmsInitialAnnounced
                                     ? 'CMS survey notice'
                                     : complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open'
@@ -4406,8 +4483,12 @@
                 if (!hasCertificate) floorInspection.textContent = '';
                 else if (complianceState.certificate.grade === 'waiver') floorInspection.textContent = 'Waived (No routine survey)';
                 else if (capApplicationPending) {
-                    const daysToApply = Math.max(0, (complianceState.capApplicationDeadlineDay ?? currentDay) - currentDay);
-                    floorInspection.textContent = daysToApply === 330 ? '11 months (330 days)' : `${daysToApply} day${daysToApply === 1 ? '' : 's'}`;
+                    const daysToApply = Math.max(0, (complianceState.capApplicationDeadlineDay ?? (currentDay + 330)) - currentDay);
+                    floorInspection.textContent = daysToApply === 0
+                        ? 'CAP deadline expired'
+                        : daysToApply === 330
+                            ? '11 months (330 days)'
+                            : `${daysToApply} day${daysToApply === 1 ? '' : 's'} left`;
                 }
                 else if (cmsProfilePending) {
                     floorInspection.textContent = 'Submit Form CMS-116 profile';
@@ -4511,7 +4592,7 @@
             complianceState.cmsReinspectionScheduledDay = null;
             complianceState.cmsReinspectionWindowDaysRemaining = null;
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
-            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Registration Issued (${complexity} complexity)`, detail: `Form CMS-116 approved for ${certificationPath.toUpperCase()} pathway. CLIA ID: ${complianceState.cliaId}.${certificationPath === 'cms' ? ' Open Compliance to submit your State Agency Survey Profile (42 CFR §493.1777).' : ''}` });
+            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Registration Issued (${complexity} complexity)`, detail: `Form CMS-116 approved for ${certificationPath.toUpperCase()} pathway. CLIA ID: ${complianceState.cliaId}.${certificationPath === 'cap' ? ' You have 11 months (330 days) to submit your formal CAP application under Manage → Compliance.' : ' Open Compliance to submit your State Agency Survey Profile (42 CFR §493.1777).'}` });
             closeComplianceModal(); updateUI();
         }
         function openComplexityUpgradeForm() {
@@ -4526,7 +4607,7 @@
                 <div class="compliance-section"><h3>Certificate Pathway</h3>
                     <div class="compliance-grid certificate-path-grid">
                         <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>State Agency on-site survey (90–180d window, announced ≤14d prior), Form CMS-2567 with 10-day response deadline, and 2-year biennial recertification.</span></label>
-                        <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Apply within 11 months (330 days); initial inspection occurs 90–180 days after application with non-monetary 30-day Plans of Correction.</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Submit formal CAP application within 11 months (330 days) of registration; announced initial inspection occurs within 90 days after CAP application submission, with non-monetary 30-day Plans of Correction.</span></label>
                     </div>
                 </div>
                 <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back</button><button class="compliance-action" onclick="confirmWaiverUpgrade()">Submit Upgrade · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
@@ -4541,7 +4622,20 @@
             complianceState.certificationPath = certificationPath;
             complianceState.agency = 'CMS';
             complianceState.inspectionTimer = 90;
+            complianceState.capApplication = null;
             complianceState.capApplicationDeadlineDay = certificationPath === 'cap' ? currentDay + 330 : null;
+            complianceState.capApplicationSubmittedDay = null;
+            complianceState.capNumber = null;
+            complianceState.capInspectionWindowDaysRemaining = null;
+            complianceState.capInspectionScheduledDay = null;
+            complianceState.capInspectionStatus = null;
+            complianceState.capInspectionCycle = null;
+            complianceState.capLastInspectionCycle = null;
+            complianceState.capAccreditationDay = null;
+            complianceState.capNextReinspectionDueDay = null;
+            complianceState.capReinspectionWindowStartDay = null;
+            complianceState.capReinspectionScheduledDay = null;
+            complianceState.capReinspectionWindowDaysRemaining = null;
             complianceState.cmsApplication = null;
             complianceState.cmsApplicationSubmittedDay = null;
             complianceState.cmsSurveyWindowDaysRemaining = null;
@@ -4556,7 +4650,7 @@
             complianceState.cmsReinspectionScheduledDay = null;
             complianceState.cmsReinspectionWindowDaysRemaining = null;
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
-            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Certificate Upgraded (${complexity} complexity)`, detail: `Upgraded from Certificate of Waiver to ${complexity} complexity under the ${certificationPath.toUpperCase()} pathway.` });
+            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Certificate Upgraded (${complexity} complexity)`, detail: `Upgraded from Certificate of Waiver to ${complexity} complexity under the ${certificationPath.toUpperCase()} pathway.${certificationPath === 'cap' ? ' You have 11 months (330 days) to submit your formal CAP application under Manage → Compliance.' : ' Open Compliance to submit your State Agency Survey Profile (42 CFR §493.1777).'}` });
             renderComplianceModal();
             updateUI();
         }
@@ -4969,13 +5063,13 @@
             if (cmsInspectionResultsModal) cmsInspectionResultsModal.style.display = 'none';
         }
         function openCapApplicationForm() {
-            if (!complianceState.certificate || complianceState.certificationPath !== 'cap' || currentDay > complianceState.capApplicationDeadlineDay || complianceState.capApplicationSubmittedDay !== null) return;
+            if (!complianceState.certificate || complianceState.certificationPath !== 'cap' || currentDay > complianceState.capApplicationDeadlineDay || Number.isFinite(complianceState.capApplicationSubmittedDay)) return;
             const actual = getActualLabComplexity();
             const mismatchWarning = actual.level !== complianceState.complexity
                 ? `<div class="instrument-readiness-warning"><strong>Complexity readiness warning:</strong> Your CLIA registration is <strong>${(complianceState.complexity || '').toUpperCase()} Complexity</strong>, but your lab currently has <strong>${actual.label}</strong> Online. If CAP inspects before you have active ${complianceState.complexity}-complexity testing running, accreditation will be <strong>withheld</strong> (or cited for complexity mismatch).</div>`
                 : '';
             complianceContent.innerHTML = `
-                <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">Simulated Accreditation Pathway · CAP Model</span><h3>Simulated Laboratory Accreditation Application</h3><p class="devtools-note">Complete this simulated application profile to schedule the initial accreditation inspection 90–180 days from submission. <em>Educational simulation only — not an official CAP form or submission.</em></p></div>
+                <div class="compliance-section cap-application-intro"><span class="cap-form-kicker">Simulated Accreditation Pathway · CAP Model</span><h3>Simulated Laboratory Accreditation Application</h3><p class="devtools-note">Complete this formal CAP accreditation application to open your <strong>90-day initial inspection window</strong> (announced inspection scheduled 90 days from submission). <em>Educational simulation only — not an official CAP form or submission.</em></p></div>
                 ${mismatchWarning}
                 <div class="cap-application-form">
                     <label>Laboratory name<input id="cap-lab-name" type="text" autocomplete="organization" placeholder="e.g. Example Community Clinical Laboratory" required></label>
@@ -4997,8 +5091,8 @@
             complianceState.capApplication = { labName, directorName, program, submittedDay: currentDay };
             complianceState.capApplicationSubmittedDay = currentDay;
             complianceState.capNumber ||= `CAP-${Math.floor(100000 + Math.random() * 900000)}`;
-            complianceState.capInspectionWindowDaysRemaining = 180;
-            complianceState.capInspectionScheduledDay = currentDay + Math.floor(Math.random() * 91) + 90;
+            complianceState.capInspectionWindowDaysRemaining = 90;
+            complianceState.capInspectionScheduledDay = currentDay + 90;
             complianceState.capInspectionStatus = 'window-open';
             complianceState.capInspectionCycle = 'initial';
             complianceState.capLastInspectionCycle = null;
@@ -5007,7 +5101,7 @@
             complianceState.capReinspectionWindowStartDay = null;
             complianceState.capReinspectionScheduledDay = null;
             complianceState.capReinspectionWindowDaysRemaining = null;
-            recordTurnEvent({ category: 'event', severity: 'info', title: `CAP Application Submitted (${complianceState.capNumber})`, detail: `Initial CAP accreditation inspection scheduled for Day ${complianceState.capInspectionScheduledDay}.` });
+            recordTurnEvent({ category: 'event', severity: 'info', title: `CAP Application Submitted (${complianceState.capNumber})`, detail: `Announced initial CAP accreditation inspection scheduled for Day ${complianceState.capInspectionScheduledDay} (90 days from application submission).` });
             renderComplianceModal();
             updateUI();
         }
@@ -5168,7 +5262,7 @@
                     <div class="compliance-section" id="registration-pathway-section" hidden><h3>Certificate Pathway</h3><p class="devtools-note">Choose the inspection pathway you plan to pursue after initial registration.</p>
                         <div class="compliance-grid certificate-path-grid">
                             <label class="compliance-choice"><input type="radio" name="certificate-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>State Agency on-site survey (90–180d window, announced ≤14d prior), Form CMS-2567 with 10-calendar-day response deadline, and 2-year biennial recertification.</span></label>
-                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Apply within 11 months (330 days); initial inspection occurs 90–180 days after submission with non-monetary 30-day Plans of Correction.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="certificate-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Submit formal CAP application within 11 months (330 days) of registration; announced initial inspection occurs 90 days after CAP application submission, with non-monetary 30-day Plans of Correction.</span></label>
                         </div>
                     </div>
                     <div class="cap-form-actions"><button class="compliance-action" id="registration-submit-btn" onclick="submitRegistration()">Submit CMS-116 (Certificate of Waiver) · $${gameConfig.waiverFee}</button></div>`;
@@ -5216,7 +5310,7 @@
                 const capDaysRemaining = Math.max(0, (complianceState.capApplicationDeadlineDay ?? currentDay) - currentDay);
                 if (complianceState.capInspectionStatus === 'window-open') {
                     const daysToInitialInspection = Math.max(0, (complianceState.capInspectionScheduledDay ?? currentDay) - currentDay);
-                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application submitted · ${complianceState.capNumber || 'Number pending'}</span><h3>Initial inspection scheduled · Day ${complianceState.capInspectionScheduledDay}</h3><p class="devtools-note">The initial accreditation inspection is scheduled in ${daysToInitialInspection} days, within the 90–180-day period after application.</p></div>`;
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application submitted · ${complianceState.capNumber || 'Number pending'}</span><h3>Announced Initial Inspection · Day ${complianceState.capInspectionScheduledDay}</h3><p class="devtools-note">Your formal CAP application is on file. Your announced initial accreditation inspection is scheduled in <strong>${daysToInitialInspection} day${daysToInitialInspection === 1 ? '' : 's'}</strong> (90-day initial inspection window from application submission).</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'reinspection-window') {
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP reaccreditation</span><h3>Inspection window: NOW</h3><p class="devtools-note">${complianceState.capReinspectionWindowDaysRemaining} days remain before the two-year reaccreditation due date. Inspection may occur on any day in this 90-day window.</p></div>`;
                 } else if (complianceState.capInspectionStatus === 'results-ready' && complianceState.capInspectionCycle === 'reaccreditation') {
@@ -5229,9 +5323,9 @@
                     const timeline = getCapReinspectionTimeline();
                     capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP accreditation</span><h3>Accreditation active</h3><p class="devtools-note">${timeline?.text || 'The CAP inspection was completed successfully.'}. CAP reaccreditation repeats every two years; the inspection window opens 90 days before its due date.</p></div>`;
                 } else if (capDaysRemaining > 0) {
-                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Next pathway</span><h3>Apply for CAP accreditation</h3><p class="devtools-note">Application is available now. Submit within ${capDaysRemaining} days of registration (11 months) to open the six-month inspection window.</p><button class="compliance-action" onclick="openCapApplicationForm()">Open CAP Application</button></div>`;
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Step 2 · Formal CAP Application (11-Month CLIA Window)</span><h3>Apply for CAP accreditation</h3><p class="devtools-note">You have <strong>${capDaysRemaining} day${capDaysRemaining === 1 ? '' : 's'}</strong> remaining (11 months from registration under 42 CFR §493.61) to submit your formal CAP application. Once submitted, your announced initial CAP inspection will be scheduled in <strong>90 days</strong>.</p><button class="compliance-action" onclick="openCapApplicationForm()">Open CAP Application</button></div>`;
                 } else {
-                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application period ended</span><h3>Application deadline passed</h3><p class="devtools-note">The CAP application must be submitted within 11 months after registration.</p></div>`;
+                    capApplicationSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">CAP application period ended</span><h3>Application deadline passed</h3><p class="devtools-note">The formal CAP application must be submitted within 11 months (330 days) after CLIA registration.</p></div>`;
                 }
             } else if (complianceState.certificationPath === 'cms') {
                 if (complianceState.cmsInspectionStatus === 'window-open') {
@@ -5254,20 +5348,104 @@
                     capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">Next step · 42 CFR §493.1777</span><h3>Submit CMS / State Agency Survey Profile</h3><p class="devtools-note">Your CLIA Certificate of Registration allows testing while awaiting your initial State Agency survey (within 90 days–12 months). Submit your Form CMS-116 facility &amp; volume profile once ready to enter the initial survey queue.</p><button class="compliance-action" onclick="openCmsApplicationForm()">Open CMS Survey Profile</button></div>`;
                 }
             }
-                const complianceTimerMarkup = (complianceState.certificate.grade === 'registration' || complianceState.certificate.grade === 'waiver')
-                    ? (complianceState.pocTimer !== null ? `<div><strong>${complianceState.pocTimer} days</strong><p class="devtools-note">${isCmsPath ? 'CMS-2567 timer' : 'POC timer'}</p></div>` : '')
-                    : complianceState.pocTimer !== null
-                        ? `<div><strong>${complianceState.pocTimer} days</strong><p class="devtools-note">${isCmsPath ? 'CMS-2567 timer' : 'POC timer'}</p></div>`
-                        : complianceState.agency === 'CAP' && complianceState.certificate.grade === 'gold'
-                            ? `<div><strong>${getCapReinspectionTimeline()?.shortText || 'CAP accredited'}</strong><p class="devtools-note">Reaccreditation</p></div>`
-                            : complianceState.certificationPath === 'cms' && complianceState.certificate.grade === 'gold'
-                                ? `<div><strong>${getCmsReinspectionTimeline()?.shortText || 'CMS certified'}</strong><p class="devtools-note">Biennial survey</p></div>`
-                                : `<div><strong>${complianceState.inspectionTimer} days</strong><p class="devtools-note">until inspection</p></div>`;
+                const cert = complianceState.certificate;
+                const isGoldCert = cert.grade === 'gold';
+                const isCapCert = isGoldCert && complianceState.agency === 'CAP';
+                const isCmsGoldCert = isGoldCert && complianceState.agency !== 'CAP';
+                const certThemeClass = cert.grade === 'waiver'
+                    ? 'cert-theme-waiver'
+                    : isCapCert
+                        ? 'cert-theme-cap'
+                        : isCmsGoldCert
+                            ? 'cert-theme-cms'
+                            : 'cert-theme-registration';
+                const certSealCode = cert.grade === 'waiver'
+                    ? 'COW'
+                    : cert.grade === 'registration'
+                        ? 'REG'
+                        : isCapCert
+                            ? 'CAP'
+                            : 'CMS';
+                const certAuthorityLine = cert.grade === 'waiver'
+                    ? 'CLIA · Certificate Status'
+                    : isCapCert
+                        ? 'College of American Pathologists · CLIA Deemed'
+                        : isCmsGoldCert
+                            ? 'CMS · CLIA Compliance Program'
+                            : 'CMS · CLIA Registration';
+                const complexityDisplay = complianceState.complexity === 'high'
+                    ? `High Complexity${complianceState.manualDiffEnabled ? ' · Manual Diffs Active' : ''}`
+                    : complianceState.complexity === 'moderate'
+                        ? 'Moderate Complexity'
+                        : 'CLIA-Waived';
+                const daysValid = Number.isFinite(cert.expiresDay) ? Math.max(0, cert.expiresDay - currentDay) : null;
+                const validityText = daysValid === null ? 'Active' : daysValid > 0 ? `${daysValid} days remaining` : 'Expired';
+                const milestoneText = complianceState.pocTimer !== null
+                    ? `${isCmsPath ? 'CMS-2567' : 'POC'} · ${complianceState.pocTimer}d left`
+                    : isCapCert
+                        ? (getCapReinspectionTimeline()?.shortText || 'CAP Accredited')
+                        : isCmsGoldCert
+                            ? (getCmsReinspectionTimeline()?.shortText || 'CMS Certified')
+                            : cert.grade === 'waiver'
+                                ? 'No routine survey'
+                                : complianceState.certificationPath === 'cap'
+                                    ? (Number.isFinite(complianceState.capApplicationSubmittedDay) && Number.isFinite(complianceState.capInspectionScheduledDay)
+                                        ? `Initial insp. Day ${complianceState.capInspectionScheduledDay}`
+                                        : 'CAP app. pending')
+                                    : (Number.isFinite(complianceState.cmsApplicationSubmittedDay)
+                                        ? 'CMS survey window'
+                                        : 'CMS profile pending');
+
+                const certificateGraphicCard = `
+                    <aside class="compliance-cert-frame ${certThemeClass}" aria-label="Certificate Status">
+                        <div class="compliance-cert-inner">
+                            <div class="compliance-cert-corner tl"></div>
+                            <div class="compliance-cert-corner tr"></div>
+                            <div class="compliance-cert-corner bl"></div>
+                            <div class="compliance-cert-corner br"></div>
+                            <div class="compliance-cert-eyebrow">${certAuthorityLine}</div>
+                            <div class="compliance-cert-title">${cert.title}</div>
+                            <div class="compliance-cert-complexity-pill">${complexityDisplay}</div>
+                            <div class="compliance-cert-divider"></div>
+                            <div class="compliance-cert-details">
+                                <div class="compliance-cert-field">
+                                    <span>CLIA ID</span>
+                                    <strong>${complianceState.cliaId || 'Pending'}</strong>
+                                </div>
+                                <div class="compliance-cert-field">
+                                    <span>${complianceState.capNumber ? 'CAP Number' : 'Agency'}</span>
+                                    <strong>${complianceState.capNumber || complianceState.agency || 'CMS'}</strong>
+                                </div>
+                                <div class="compliance-cert-field">
+                                    <span>Validity</span>
+                                    <strong>${validityText}</strong>
+                                </div>
+                                <div class="compliance-cert-field">
+                                    <span>Status</span>
+                                    <strong>${milestoneText}</strong>
+                                </div>
+                            </div>
+                            <div class="compliance-cert-seal" aria-hidden="true">
+                                <svg viewBox="0 0 64 64" width="54" height="54" xmlns="http://www.w3.org/2000/svg">
+                                    <polygon points="32,3 38,11 48,8 50,18 60,21 56,31 61,40 52,45 52,55 42,54 36,62 28,56 18,60 16,50 6,47 10,37 5,28 14,23 14,13 24,14" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="2"/>
+                                    <circle cx="32" cy="32" r="19" fill="#0f172a" stroke="currentColor" stroke-width="2"/>
+                                    <circle cx="32" cy="32" r="15" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2" opacity="0.7"/>
+                                    <text x="32" y="36" text-anchor="middle" font-size="11" font-weight="900" letter-spacing="1" fill="currentColor">${certSealCode}</text>
+                                </svg>
+                            </div>
+                        </div>
+                    </aside>`;
+
+                const topLeftSection = capApplicationSection || upgradeSection;
+                const bottomUpgradeSection = capApplicationSection ? upgradeSection : '';
+
             complianceContent.innerHTML = `
-                    <div class="compliance-section"><div class="compliance-status"><div><h3>Certificate Status</h3><strong>${complianceState.certificate.title}</strong><p class="devtools-note">${complianceState.agency} | ${complianceState.complexity} complexity${complianceState.manualDiffEnabled ? ' | Manual Diffs Active' : ''}</p></div>${complianceTimerMarkup}</div></div>
-                ${upgradeSection}
-                ${capApplicationSection}
+                <div class="compliance-hero-grid">
+                    <div class="compliance-hero-left">${topLeftSection}</div>
+                    ${certificateGraphicCard}
+                </div>
                 ${findings}
+                ${bottomUpgradeSection}
                 <div class="compliance-section"><h3>Audit Record</h3><p class="devtools-note">Permanent preventive actions: ${complianceState.permanentActions.length ? complianceState.permanentActions.join(' | ') : 'None recorded'}</p><p class="devtools-note">Patient testing: ${complianceState.testingDisabled ? 'DISABLED until compliance is restored' : 'Enabled'}</p><p class="compliance-disclaimer-note">Educational simulation only — not affiliated with, endorsed by, or sponsored by CMS or the College of American Pathologists (CAP).</p></div>`;
         }
 

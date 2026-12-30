@@ -462,6 +462,14 @@
             microbiology: 'waived',
             coagulation: 'waived'
         };
+        let activeRosterDepartment = 'hematology';
+        const activeRosterDeptComplexity = {
+            hematology: 'waived',
+            chemistry: 'waived',
+            urinalysis: 'waived',
+            microbiology: 'waived',
+            coagulation: 'waived'
+        };
 
         const instrumentCatalog = [
             {
@@ -1133,6 +1141,8 @@
                 permanentActions: []
             });
             ownedInstruments = [];
+            activeRosterDepartment = 'hematology';
+            CORE_LAB_DEPARTMENTS.forEach(d => { activeRosterDeptComplexity[d.id] = 'waived'; });
             personnel = [];
             delegationState = createDefaultDelegationState();
             delegationFeedback = null;
@@ -6180,8 +6190,57 @@
                 ${cancelSection}`;
         }
 
+        function getInstrumentDepartmentId(inst) {
+            const cat = getCatalogItem(inst?.catalogId);
+            return cat?.department || 'hematology';
+        }
+        function getActiveRosterDeptComplexity(deptId) {
+            const current = activeRosterDeptComplexity[deptId];
+            return COMPLEXITY_TIERS.some(t => t.id === current) ? current : 'waived';
+        }
+        function selectRosterDepartment(deptId) {
+            if (!CORE_LAB_DEPARTMENTS.some(d => d.id === deptId)) return;
+            activeRosterDepartment = deptId;
+            const deptInsts = ownedInstruments.filter(inst => getInstrumentDepartmentId(inst) === deptId);
+            const currentTier = getActiveRosterDeptComplexity(deptId);
+            const hasInCurrentTier = deptInsts.some(inst => getInstrumentComplexityMeta(inst).id === currentTier);
+            if (!hasInCurrentTier && deptInsts.length > 0) {
+                const firstPopulatedTier = COMPLEXITY_TIERS.find(t => deptInsts.some(inst => getInstrumentComplexityMeta(inst).id === t.id));
+                if (firstPopulatedTier) activeRosterDeptComplexity[deptId] = firstPopulatedTier.id;
+            }
+            populateRoster();
+        }
+        function selectRosterDeptComplexity(deptId, tierId) {
+            if (!CORE_LAB_DEPARTMENTS.some(d => d.id === deptId) || !COMPLEXITY_TIERS.some(t => t.id === tierId)) return;
+            activeRosterDepartment = deptId;
+            activeRosterDeptComplexity[deptId] = tierId;
+            populateRoster();
+        }
         /** --- ROSTER & VERIFICATION SCREEN --- */
-        function openRoster() { if (activeInstrument) return; populateRoster(); rosterModal.style.display = 'flex'; }
+        function openRoster() {
+            if (activeInstrument) return;
+            if (ownedInstruments.length > 0) {
+                const currentDeptInsts = ownedInstruments.filter(inst => getInstrumentDepartmentId(inst) === activeRosterDepartment);
+                const currentTier = getActiveRosterDeptComplexity(activeRosterDepartment);
+                const hasInCurrentSlot = currentDeptInsts.some(inst => getInstrumentComplexityMeta(inst).id === currentTier);
+                if (!hasInCurrentSlot) {
+                    if (currentDeptInsts.length > 0) {
+                        const firstTier = COMPLEXITY_TIERS.find(t => currentDeptInsts.some(inst => getInstrumentComplexityMeta(inst).id === t.id));
+                        if (firstTier) activeRosterDeptComplexity[activeRosterDepartment] = firstTier.id;
+                    } else {
+                        const firstDept = CORE_LAB_DEPARTMENTS.find(d => ownedInstruments.some(inst => getInstrumentDepartmentId(inst) === d.id));
+                        if (firstDept) {
+                            activeRosterDepartment = firstDept.id;
+                            const firstDeptInsts = ownedInstruments.filter(inst => getInstrumentDepartmentId(inst) === firstDept.id);
+                            const firstTier = COMPLEXITY_TIERS.find(t => firstDeptInsts.some(inst => getInstrumentComplexityMeta(inst).id === t.id));
+                            if (firstTier) activeRosterDeptComplexity[firstDept.id] = firstTier.id;
+                        }
+                    }
+                }
+            }
+            populateRoster();
+            rosterModal.style.display = 'flex';
+        }
         function closeRoster() { rosterModal.style.display = 'none'; }
         function openPersonnelModal() {
             if (activeInstrument) return;
@@ -8489,9 +8548,71 @@
             return { label: 'Enrolled', className: 'badge-pass', actionClass: 'green-action', showWarning: false };
         }
         function populateRoster() {
+            const deptTabsEl = document.getElementById('roster-dept-tabs');
+            const deptHeaderEl = document.getElementById('roster-dept-header');
+            const complexityTabsEl = document.getElementById('roster-complexity-tabs');
+            const folderPaneEl = document.getElementById('roster-folder-pane');
+            const summaryEl = document.getElementById('roster-summary');
+
+            const activeDept = CORE_LAB_DEPARTMENTS.find(d => d.id === activeRosterDepartment) || CORE_LAB_DEPARTMENTS[0];
+            activeRosterDepartment = activeDept.id;
+            const activeTierId = getActiveRosterDeptComplexity(activeDept.id);
+            const activeTier = COMPLEXITY_TIERS.find(t => t.id === activeTierId) || COMPLEXITY_TIERS[0];
+
+            if (summaryEl) {
+                summaryEl.textContent = ownedInstruments.length
+                    ? `${ownedInstruments.length} instrument${ownedInstruments.length === 1 ? '' : 's'} installed across Core Lab departments · Select a department folder and complexity sub-folder.`
+                    : 'No instruments installed yet · Organized by Core Lab department and CLIA complexity.';
+            }
+
+            if (deptTabsEl) {
+                deptTabsEl.innerHTML = CORE_LAB_DEPARTMENTS.map(dept => {
+                    const deptInsts = ownedInstruments.filter(inst => getInstrumentDepartmentId(inst) === dept.id);
+                    const isActive = dept.id === activeDept.id;
+                    const hasAlert = deptInsts.some(inst => Boolean(inst.activeQcIssue && !inst.activeQcIssue.resolved));
+                    return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" class="roster-dept-tab${isActive ? ' active' : ''}" onclick="selectRosterDepartment('${dept.id}')"><span aria-hidden="true">${dept.icon}</span><span>${dept.label}</span><span class="shop-dept-count">${deptInsts.length}</span>${hasAlert ? '<span class="roster-tab-alert-dot" title="Active QC alert" aria-label="Active QC alert"></span>' : ''}</button>`;
+                }).join('');
+            }
+
+            const deptInsts = ownedInstruments.filter(inst => getInstrumentDepartmentId(inst) === activeDept.id);
+
+            if (deptHeaderEl) {
+                deptHeaderEl.innerHTML = `
+                    <div class="shop-dept-title-wrap">
+                        <span aria-hidden="true">${activeDept.icon}</span>
+                        <div>
+                            <h3>${activeDept.label}</h3>
+                            <span class="shop-dept-sub">${activeDept.desc}</span>
+                        </div>
+                    </div>
+                    <span class="shop-dept-count">${deptInsts.length} instrument${deptInsts.length === 1 ? '' : 's'}</span>`;
+            }
+
+            if (complexityTabsEl) {
+                complexityTabsEl.innerHTML = COMPLEXITY_TIERS.map(tier => {
+                    const tierInsts = deptInsts.filter(inst => getInstrumentComplexityMeta(inst).id === tier.id);
+                    const isActive = tier.id === activeTier.id;
+                    const hasAlert = tierInsts.some(inst => Boolean(inst.activeQcIssue && !inst.activeQcIssue.resolved));
+                    return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" class="shop-folder-tab ${tier.className}${isActive ? ' active' : ''}" onclick="selectRosterDeptComplexity('${activeDept.id}', '${tier.id}')"><span class="complexity-dot ${tier.dotClass}"></span><span>${tier.label}</span><span class="shop-folder-count">${tierInsts.length}</span>${hasAlert ? '<span class="roster-tab-alert-dot" title="Active QC alert" aria-label="Active QC alert"></span>' : ''}</button>`;
+                }).join('');
+            }
+
+            if (folderPaneEl) {
+                folderPaneEl.className = `shop-folder-pane roster-folder-pane ${activeTier.className}`;
+            }
+
+            const visibleInstruments = deptInsts.filter(inst => getInstrumentComplexityMeta(inst).id === activeTier.id);
             rosterBody.innerHTML = '';
-            if (ownedInstruments.length === 0) { rosterBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No instruments currently in lab.</td></tr>`; return; }
-            ownedInstruments.forEach(inst => {
+            if (visibleInstruments.length === 0) {
+                const emptyText = ownedInstruments.length === 0
+                    ? 'No instruments currently in lab.'
+                    : deptInsts.length === 0
+                        ? `No ${activeDept.label} instruments installed in the lab yet.`
+                        : `No ${activeTier.label} instruments installed in ${activeDept.label} yet.`;
+                rosterBody.innerHTML = `<tr><td colspan="7" class="roster-empty-cell">${emptyText}</td></tr>`;
+                return;
+            }
+            visibleInstruments.forEach(inst => {
                 const tr = document.createElement('tr');
                 const waived = isWaivedInstrument(inst);
                 const compMeta = getInstrumentComplexityMeta(inst);

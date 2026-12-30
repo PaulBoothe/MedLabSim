@@ -660,10 +660,27 @@
             .analyzer-results-table th, .analyzer-results-table td { padding: 8px 7px; font-size: .78rem; }
             .analyzer-results-table input { width: 86px; padding: 7px 5px; font-size: .82rem; }
         }
-        #roster-modal .roster-table { table-layout: fixed; }
+        #roster-modal .roster-modal-content { width: min(1080px, 95vw); max-width: 1080px; }
+        .roster-dept-tabs { display: flex; align-items: flex-end; gap: 6px; padding: 0 8px; flex-wrap: wrap; }
+        .roster-dept-tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px 10px; border: 1px solid rgba(71, 85, 105, 0.72); border-bottom: none; border-radius: 10px 10px 0 0; background: rgba(15, 23, 42, 0.56); color: var(--text-muted); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; transition: background-color 0.15s, color 0.15s, border-color 0.15s, padding 0.12s; }
+        .roster-dept-tab:hover { color: var(--text-main); background: rgba(24, 36, 58, 0.85); }
+        .roster-dept-tab.active { z-index: 2; margin-bottom: -1px; padding-top: 11px; padding-bottom: 11px; border-color: rgba(56, 189, 248, 0.65); border-top: 3px solid var(--accent-color); background: rgba(15, 23, 42, 0.92); color: #ffffff; box-shadow: 0 -3px 12px rgba(56, 189, 248, 0.14); }
+        .roster-dept-tab.active .shop-dept-count { background: rgba(56, 189, 248, 0.26); color: #bae6fd; }
+        .roster-dept-folder { position: relative; z-index: 1; padding: 14px 16px 16px; border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 10px; background: rgba(15, 23, 42, 0.92); }
+        .roster-dept-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(51, 65, 85, 0.6); flex-wrap: wrap; }
+        .roster-folder-pane { padding: 12px; }
+        .roster-table-wrap { width: 100%; overflow-x: auto; }
+        .roster-tab-alert-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--negative-color); box-shadow: 0 0 8px rgba(248, 113, 113, 0.8); flex: 0 0 8px; }
+        .roster-empty-cell { text-align: center; padding: 24px 14px !important; color: var(--text-muted); font-size: 0.86rem; }
+        #roster-modal .roster-table { table-layout: fixed; min-width: 760px; }
         #roster-modal .roster-table button { display: inline-block; box-sizing: border-box; max-width: 100%; padding: 6px 10px; border: 1px solid var(--positive-color); border-radius: 4px; background-color: rgba(74, 222, 128, 0.2); color: var(--positive-color); font-family: inherit; font-size: 0.8rem; font-weight: 700; line-height: 1.2; text-transform: uppercase; text-decoration: none; white-space: normal; overflow-wrap: anywhere; cursor: pointer; transition: background-color 0.2s ease, box-shadow 0.2s ease; }
         #roster-modal .roster-table button:hover:not(:disabled) { border-color: var(--positive-color); background-color: var(--positive-color); color: #0f172a; box-shadow: 0 0 12px rgba(74, 222, 128, 0.35); transform: none; text-decoration: none; }
         #roster-modal .roster-table button:disabled { opacity: 1; cursor: default; }
+        @media (max-width: 720px) {
+            .roster-dept-tabs { padding: 0 2px; }
+            .roster-dept-tab { flex: 1 1 auto; justify-content: center; padding: 8px 10px; font-size: 0.72rem; }
+            .roster-dept-folder { padding: 10px; }
+        }
     
 
         /* --- ACCOUNT, SCOREBOARD & ACHIEVEMENTS BOARD --- */

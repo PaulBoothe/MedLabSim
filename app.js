@@ -433,6 +433,15 @@
                     <h3 style="color:var(--accent-color);">Reference Intervals</h3>
                     <ul><li>At least 95% of healthy donor samples must fall within established normal ranges (Mean &plusmn; 2SD).</li></ul>`;
 
+        const esrIfuHtml = `<h3 style="color:var(--accent-color); margin-top:0;">Precision Criteria (Automated ESR)</h3>
+                    <ul><li>Coefficient of Variation (%CV) must be &le; 10% across normal and abnormal ESR control levels.</li></ul>
+                    <h3 style="color:var(--accent-color);">Accuracy Criteria</h3>
+                    <ul><li>Correlation coefficient (R) must be &ge; 0.95 compared to the reference Westergren ESR method.</li></ul>
+                    <h3 style="color:var(--accent-color);">AMR Criteria</h3>
+                    <ul><li>Results must demonstrate linearity across the 1–130 mm/hr analytical measurement range.</li></ul>
+                    <h3 style="color:var(--accent-color);">Reference Intervals</h3>
+                    <ul><li>At least 95% of healthy adult male donors must fall within 0–15 mm/hr (female 0–20 mm/hr).</li></ul>`;
+
         const CORE_LAB_DEPARTMENTS = [
             { id: 'hematology', label: 'Hematology', icon: '🩸', desc: 'CBCs, differentials, and cellular blood analyzers' },
             { id: 'chemistry', label: 'Chemistry', icon: '🧪', desc: 'Metabolic panels, enzymes, electrolytes, and immunoassays' },
@@ -484,6 +493,36 @@
                 ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Point-of-Care Hematology</h3>
                     <ul><li>Follow manufacturer instructions for use (IFU) and run built-in electronic checks.</li><li>Flagged abnormal specimens (25%) require referral send-out to a moderate/high-complexity laboratory.</li></ul>`,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="18" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="66" y="80" width="12" height="5" rx="2" fill="#334155"/><rect x="14" y="20" width="68" height="62" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.8"/><path d="M14 27a7 7 0 0 1 7-7h54a7 7 0 0 1 7 7v5H14v-5Z" fill="#0d9488"/><rect x="20" y="24.5" width="22" height="3" rx="1.2" fill="#ccfbf1"/><circle cx="71" cy="26" r="2" fill="#4ade80"/><rect x="20" y="37" width="32" height="22" rx="3" fill="#061626" stroke="#475569" stroke-width="1.5"/><rect x="24" y="41" width="14" height="2.4" rx="1" fill="#2dd4bf"/><rect x="24" y="46" width="11" height="2.4" rx="1" fill="#38bdf8"/><rect x="24" y="51" width="16" height="2.4" rx="1" fill="#f87171"/><path d="M40 53c1.5-5 3.5-5 5-1 1-2.5 2-2.5 3.5 1" fill="none" stroke="#4ade80" stroke-width="1.5" stroke-linecap="round"/><rect x="57" y="37" width="19" height="32" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/><line x1="66.5" y1="39" x2="66.5" y2="48" stroke="#cbd5e1" stroke-width="2"/><rect x="62" y="48" width="9" height="3.8" rx="1.2" fill="#a855f7"/><rect x="63" y="51.8" width="7" height="12" rx="1.2" fill="#dc2626"/><rect x="63.8" y="54" width="5.4" height="4.5" fill="#f8fafc" opacity="0.92"/><rect x="20" y="64" width="32" height="12" rx="2.5" fill="#cbd5e1"/><circle cx="28" cy="70" r="3.4" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="36" y="68" width="12" height="4" rx="1.5" fill="#0f172a"/></svg>`
+            },
+            {
+                id: 'manual_esr_rack',
+                department: 'hematology',
+                complexityTier: 'waived',
+                tierLabel: 'Waived · Hematology',
+                name: 'Manual ESR Rack',
+                testLabel: 'ESR',
+                revenuePerTest: 5.50,
+                price: 380,
+                color: '#0f172a',
+                w: 66,
+                h: 66,
+                abv: 'ESR-M',
+                floorLabel: 'Manual ESR',
+                waived: true,
+                requiredComplexity: 'waived',
+                machineCapacity: 12,
+                dailyDemandCap: 12,
+                shiftLoad: 0.20,
+                staffThroughput: { mla: 12, mlt: 12, mls: 12, lead_tech: 12 },
+                allowedRoles: ['mla', 'mlt', 'mls', 'lead_tech'],
+                reagentCostPerTest: 0.65,
+                abnormalSendOutRate: 0.05,
+                manualDiffSendOutRate: 0.05,
+                dailyServiceContract: 0,
+                summary: 'CLIA-waived non-automated Westergren sedimentation rack & 60-minute timer ($5.50/test · 12/day lab-wide demand cap · 20% shift load). Classic hematology ESR bench that snaps next to your starter analyzer to share 1 MLA.',
+                ifu: `<h3 style="color:var(--accent-color); margin-top:0;">CLIA-Waived Non-Automated ESR (42 CFR &sect;493.15)</h3>
+                    <ul><li>Gently mix well-labeled whole blood specimen, fill graduated Westergren tube to the 0 mm mark free of air bubbles, and mount strictly vertical in the vibration-free rack.</li><li>Keep away from drafts, centrifuges, and direct sunlight; read the plasma-to-RBC interface at exactly 60 minutes in mm/hr. Clotted or hemolyzed specimens (5%) require redraw or referral send-out.</li></ul>`,
+                icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="76" width="76" height="10" rx="3" fill="#475569" stroke="#94a3b8" stroke-width="1.4"/><rect x="14" y="20" width="52" height="56" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/><rect x="14" y="20" width="52" height="6" rx="2" fill="#94a3b8"/><rect x="14" y="71" width="52" height="5" rx="1.5" fill="#64748b"/><line x1="17" y1="31" x2="20" y2="31" stroke="#cbd5e1" stroke-width="1"/><line x1="17" y1="40" x2="20" y2="40" stroke="#cbd5e1" stroke-width="1"/><line x1="17" y1="49" x2="20" y2="49" stroke="#cbd5e1" stroke-width="1"/><line x1="17" y1="58" x2="20" y2="58" stroke="#cbd5e1" stroke-width="1"/><line x1="17" y1="67" x2="20" y2="67" stroke="#cbd5e1" stroke-width="1"/><rect x="24" y="24" width="5.5" height="48" rx="2" fill="#fde68a" stroke="#cbd5e1" stroke-width="0.9"/><rect x="24.5" y="34" width="4.5" height="37.5" rx="1" fill="#dc2626"/><rect x="35" y="24" width="5.5" height="48" rx="2" fill="#fde68a" stroke="#cbd5e1" stroke-width="0.9"/><rect x="35.5" y="45" width="4.5" height="26.5" rx="1" fill="#dc2626"/><rect x="46" y="24" width="5.5" height="48" rx="2" fill="#fde68a" stroke="#cbd5e1" stroke-width="0.9"/><rect x="46.5" y="54" width="4.5" height="17.5" rx="1" fill="#dc2626"/><rect x="57" y="24" width="5.5" height="48" rx="2" fill="#fde68a" stroke="#cbd5e1" stroke-width="0.9"/><rect x="57.5" y="38" width="4.5" height="33.5" rx="1" fill="#dc2626"/><rect x="70" y="28" width="18" height="32" rx="3.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.4"/><rect x="72" y="32" width="14" height="12" rx="1.5" fill="#061626"/><text x="79" y="40.5" text-anchor="middle" font-family="Courier New, monospace" font-size="6.2" font-weight="700" fill="#4ade80">60m</text><circle cx="79" cy="52" r="3.5" fill="#ef4444" stroke="#fca5a5" stroke-width="1"/></svg>`
             },
             {
                 id: 'urine_hcg_station',
@@ -607,6 +646,39 @@
                 summary: '5-part differential benchtop hematology analyzer (85–120 CBCs/day per tech, 80% shift load). Cuts abnormal send-outs to 10% (2% w/ manual diff). Available via capital purchase or $0-upfront Reagent Rental (after 20 active waived testing days).',
                 ifu: hematologyIfuHtml,
                 icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="73" y="86" width="11" height="5" rx="2" fill="#334155"/><rect x="8" y="10" width="50" height="47" rx="5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><path d="M8 15a5 5 0 0 1 5-5h40a5 5 0 0 1 5 5v4H8v-4Z" fill="#0284c7"/><rect x="12" y="13" width="16" height="2.5" rx="1" fill="#e0f2fe"/><circle cx="48" cy="14.2" r="1.6" fill="#4ade80"/><circle cx="53" cy="14.2" r="1.6" fill="#38bdf8"/><rect x="12" y="22" width="30" height="29" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/><path d="M14 24h9l-9 11V24Z" fill="#ffffff" opacity="0.06"/><path d="M16 25c4 0 5 3 8 3" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><path d="M38 25c-4 0-5 3-8 3" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-linecap="round"/><rect x="24" y="23" width="6" height="9" rx="1.5" fill="#94a3b8"/><rect x="25.5" y="25" width="3" height="5" fill="#e2e8f0"/><line x1="27" y1="32" x2="27" y2="39" stroke="#cbd5e1" stroke-width="1.6"/><rect x="23" y="38" width="8" height="3.2" rx="1" fill="#a855f7"/><rect x="24" y="41.2" width="6" height="8" rx="1" fill="#dc2626"/><rect x="24.5" y="42.5" width="5" height="3.2" fill="#f8fafc" opacity="0.9"/><rect x="22" y="48.5" width="10" height="2" rx="1" fill="#475569"/><rect x="45" y="22" width="9" height="29" rx="2" fill="#cbd5e1"/><circle cx="49.5" cy="27.5" r="3" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="47" y="33" width="5" height="2" rx="1" fill="#38bdf8"/><rect x="46.5" y="38" width="6" height="10" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="1"/><rect x="57" y="37" width="6" height="8" rx="1" fill="#475569"/><rect x="60" y="13" width="31" height="32" rx="3.5" fill="#0f172a" stroke="#64748b" stroke-width="1.8"/><rect x="62.5" y="15.5" width="26" height="24" rx="2" fill="#061626"/><line x1="65" y1="32" x2="77" y2="32" stroke="#334155" stroke-width="1"/><line x1="65" y1="18" x2="65" y2="32" stroke="#334155" stroke-width="1"/><circle cx="67.5" cy="29.5" r="1.2" fill="#38bdf8"/><circle cx="69.5" cy="28.5" r="1.1" fill="#38bdf8"/><circle cx="68.5" cy="27" r="1" fill="#38bdf8"/><circle cx="71" cy="25.5" r="1.2" fill="#4ade80"/><circle cx="72.5" cy="26.5" r="1" fill="#4ade80"/><circle cx="73" cy="22" r="1.4" fill="#a855f7"/><circle cx="74.8" cy="23.2" r="1.2" fill="#a855f7"/><circle cx="71.5" cy="21" r="1.1" fill="#a855f7"/><circle cx="75.2" cy="20" r="1" fill="#fbbf24"/><rect x="79" y="18.5" width="8" height="1.8" rx="0.8" fill="#38bdf8"/><rect x="79" y="21.8" width="6.5" height="1.8" rx="0.8" fill="#4ade80"/><rect x="79" y="25.1" width="7.5" height="1.8" rx="0.8" fill="#f87171"/><path d="M78.5 32c1.5-5 3.5-5 5-1.5 1.2-2.5 2.5-2.5 3.8 1.5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/><rect x="64" y="35.5" width="16" height="2" rx="1" fill="#1e3a5f"/><circle cx="85" cy="36.5" r="1.5" fill="#4ade80"/><rect x="6" y="54" width="84" height="33" rx="4.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="6" y="54" width="84" height="4" rx="2" fill="#cbd5e1"/><rect x="11" y="59" width="74" height="23" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.2"/><rect x="13" y="76" width="70" height="3.5" rx="1" fill="#1e293b"/><rect x="17" y="67.5" width="58" height="11" rx="2" fill="#0284c7" stroke="#38bdf8" stroke-width="1"/><rect x="19" y="73.5" width="54" height="3.5" rx="1" fill="#0369a1"/><g><rect x="21" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="21.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="21.8" y="62.5" width="4.9" height="8.5" rx="0.8" fill="#dc2626"/><rect x="22.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="32" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="32.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="32.8" y="62" width="4.9" height="9" rx="0.8" fill="#dc2626"/><rect x="33.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="43" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="43.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="43.8" y="63" width="4.9" height="8" rx="0.8" fill="#dc2626"/><rect x="44.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="54" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="54.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="54.8" y="62.2" width="4.9" height="8.8" rx="0.8" fill="#dc2626"/><rect x="55.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/><rect x="65" y="56.5" width="6.5" height="3.5" rx="1" fill="#a855f7"/><rect x="65.8" y="60" width="4.9" height="11" rx="1" fill="#e2e8f0" opacity="0.3"/><rect x="65.8" y="62.8" width="4.9" height="8.2" rx="0.8" fill="#dc2626"/><rect x="66.3" y="63.5" width="3.9" height="3.5" fill="#f8fafc"/></g><rect x="78" y="63" width="4.5" height="13" rx="1.5" fill="#1e293b" stroke="#475569" stroke-width="1"/><circle cx="80.2" cy="66.5" r="1.2" fill="#4ade80"/><rect x="79.2" y="70" width="2" height="4" rx="0.8" fill="#38bdf8"/></svg>`
+            },
+            {
+                id: 'automated_esr_analyzer',
+                department: 'hematology',
+                complexityTier: 'moderate',
+                tierLabel: 'Moderate · Hematology',
+                name: 'Automated ESR Analyzer',
+                testLabel: 'ESR',
+                revenuePerTest: 6.00,
+                price: 14500,
+                color: '#1e293b',
+                w: 76,
+                h: 76,
+                abv: 'ESR-A',
+                floorLabel: 'Auto ESR',
+                waived: false,
+                requiredComplexity: 'moderate',
+                supportsReagentRental: true,
+                reagentRentalReqType: 'waived',
+                reagentRentalMinActiveDays: 20,
+                machineCapacity: 80,
+                shiftLoad: 0.20,
+                staffThroughput: { mlt: 60, mls: 80, lead_tech: 80 },
+                allowedRoles: ['mlt', 'mls', 'lead_tech'],
+                reagentCostPerTest: 0.85,
+                reagentRentalCostPerTest: 1.55,
+                dailyServiceContract: 8,
+                reagentRentalDailyFee: 12,
+                abnormalSendOutRate: 0.01,
+                manualDiffSendOutRate: 0.01,
+                summary: 'Closed-tube automated photometric ESR analyzer (60–80 ESRs/day directly from EDTA tubes, 20% shift load). Requires Moderate/High CLIA, verification, QC, PT & LIS mapping. Pairs cleanly in a workcell with your Hematology Analyzer.',
+                ifu: esrIfuHtml,
+                icon: `<svg viewBox="0 0 96 96" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="14" y="84" width="12" height="5" rx="2" fill="#334155"/><rect x="70" y="84" width="12" height="5" rx="2" fill="#334155"/><rect x="10" y="14" width="76" height="71" rx="7" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/><path d="M10 21a7 7 0 0 1 7-7h62a7 7 0 0 1 7 7v6H10v-6Z" fill="#0369a1"/><rect x="16" y="19" width="24" height="3.2" rx="1.2" fill="#bae6fd"/><circle cx="72" cy="20.5" r="2" fill="#4ade80"/><circle cx="78" cy="20.5" r="2" fill="#38bdf8"/><rect x="16" y="32" width="38" height="24" rx="3.5" fill="#061626" stroke="#475569" stroke-width="1.5"/><text x="35" y="43.5" text-anchor="middle" font-family="Courier New, monospace" font-size="11" font-weight="800" fill="#38bdf8">42</text><text x="35" y="52.5" text-anchor="middle" font-family="Courier New, monospace" font-size="6.8" font-weight="700" fill="#94a3b8">ESR mm/hr</text><rect x="58" y="32" width="22" height="45" rx="3.5" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/><rect x="61" y="35" width="16" height="39" rx="2" fill="#1e293b"/><rect x="62.5" y="39" width="5.5" height="3.2" rx="1" fill="#a855f7"/><rect x="63.2" y="42.2" width="4.1" height="12" rx="0.8" fill="#dc2626"/><rect x="70.5" y="39" width="5.5" height="3.2" rx="1" fill="#a855f7"/><rect x="71.2" y="42.2" width="4.1" height="12" rx="0.8" fill="#dc2626"/><rect x="62.5" y="58" width="13.5" height="12" rx="2" fill="#0284c7" opacity="0.4" stroke="#38bdf8" stroke-width="1"/><rect x="16" y="61" width="38" height="16" rx="3" fill="#cbd5e1"/><circle cx="24" cy="69" r="3.6" fill="#16a34a" stroke="#86efac" stroke-width="1"/><rect x="32" y="65.5" width="18" height="3" rx="1.2" fill="#334155"/><rect x="32" y="70.5" width="12" height="3" rx="1.2" fill="#0284c7"/></svg>`
             },
             {
                 id: 'top_tier_analyzer',
@@ -3058,9 +3130,43 @@
                         }
                     ],
                     takeaway: 'Follow rapid Group A Strep IFU strictly: negative rapid antigen screens in pediatric patients require backup throat culture or molecular testing.'
+                },
+                {
+                    id: 'mla_manual_esr_tilt',
+                    title: 'Tilted Tube & Vibration on Manual ESR Rack',
+                    isEligible: ctx => ctx.runningManualEsr,
+                    steps: [
+                        {
+                            text: 'Hi Director — I set up our Manual ESR Rack right next to the tabletop centrifuge, and one of the Westergren tubes is leaning slightly at an angle. Will that affect the 60-minute ESR reading?',
+                            choices: [
+                                { text: 'Yes — even a 3° tube tilt or bench vibration causes falsely elevated ESR results. Move the rack to a level, vibration-free surface and repeat the specimen strictly vertical.', best: true, reply: 'Great catch! I moved the Manual ESR Rack away from the centrifuge onto a level, vibration-free bench and set up a fresh vertical tube so we don’t report a falsely high sed rate.' },
+                                { text: 'No — tilting only lowers the ESR slightly, so you can just add 5 mm/hr.', best: false, reply: 'A tilted sedimentation tube lets plasma stream up along the upper wall while RBCs slide down the lower wall, causing a markedly FALSELY ELEVATED ESR!' },
+                                { text: 'Leave it running — centrifuge vibration speeds up accurate settling.', best: false, reply: 'Bench vibrations disrupt rouleaux formation and distort sedimentation — manual ESR racks must sit on a level, vibration-free surface away from drafts and sunlight.' },
+                                { text: 'Read it at 30 minutes instead of 60 minutes and multiply by 2.', best: false, reply: 'ESR settling is nonlinear across the hour (lag, decantation, and packing phases) — you must read a manual Westergren ESR at the exact 60-minute IFU mark!' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'Manual ESR tubes must be strictly vertical on a level, vibration-free bench away from drafts/sunlight and read at exactly 60 minutes; tilting causes falsely elevated ESR.'
                 }
             ],
             mlt: [
+                {
+                    id: 'mlt_auto_esr_stability',
+                    title: 'Delayed & Refrigerated EDTA Tube for Automated ESR',
+                    isEligible: ctx => ctx.runningAutoEsr,
+                    steps: [
+                        {
+                            text: 'Director, a clinic courier just dropped off an EDTA tube for our Automated ESR Analyzer that sat at room temperature for 9 hours (and another one straight out of the 4 °C refrigerator). Can I load both onto the analyzer now?',
+                            choices: [
+                                { text: 'Reject the 9-hour room-temp tube (exceeds 4-hour room-temp ESR stability — RBCs spherocyte and falsely lower ESR); warm the refrigerated tube (<24h) to room temperature and mix gently before running.', best: true, reply: 'Spot on! I rejected the 9-hour room-temp tube for redraw and let the refrigerated tube equilibrate to room temperature with gentle inversion before loading it on the Automated ESR Analyzer.' },
+                                { text: 'Run both immediately — EDTA keeps ESR stable for 72 hours at any temperature.', best: false, reply: 'After >4 hours at room temperature, RBCs lose biconcave shape (sphering), inhibiting rouleaux and causing falsely DECREASED ESR! Cold specimens also alter viscosity and must be warmed to room temp first.' },
+                                { text: 'Run the 9-hour tube and reject the refrigerated tube since ESR samples can never be refrigerated.', best: false, reply: 'Opposite! EDTA ESR samples are generally stable up to 4 hours at room temp or up to 24 hours refrigerated (if returned to room temperature and well mixed prior to testing).' },
+                                { text: 'Add saline to the 9-hour tube to restore the RBCs.', best: false, reply: 'Diluting EDTA blood changes hematocrit and plasma fibrinogen concentration, invalidating the ESR! Always reject over-aged room-temp ESR specimens.' }
+                            ]
+                        }
+                    ],
+                    takeaway: 'ESR specimens are time- and temperature-sensitive: >4h at room temp causes RBC sphering and falsely low ESR; refrigerated EDTA samples (<24h) must return to room temp and be gently mixed before testing.'
+                },
                 {
                     id: 'mlt_pt_referral',
                     title: 'Outside Lab Calling About PT Results',
@@ -3205,6 +3311,8 @@
         function getLabTestingContext() {
             const hasAnyInstrument = ownedInstruments.length > 0;
             const hasPocHeme = ownedInstruments.some(i => i.catalogId === 'benchtop_poc_analyzer');
+            const hasManualEsr = ownedInstruments.some(i => i.catalogId === 'manual_esr_rack');
+            const hasAutoEsr = ownedInstruments.some(i => i.catalogId === 'automated_esr_analyzer');
             const hasUrineHcg = ownedInstruments.some(i => i.catalogId === 'urine_hcg_station');
             const hasUrinalysis = ownedInstruments.some(i => i.catalogId === 'urinalysis_dipstick_station');
             const hasRapidStrepFlu = ownedInstruments.some(i => i.catalogId === 'rapid_strep_flu_station');
@@ -3215,6 +3323,8 @@
 
             const isOnline = inst => inst.status === 'Online' && Boolean(inst.staffAssignmentId);
             const runningPocHeme = ownedInstruments.some(i => i.catalogId === 'benchtop_poc_analyzer' && isOnline(i));
+            const runningManualEsr = ownedInstruments.some(i => i.catalogId === 'manual_esr_rack' && isOnline(i));
+            const runningAutoEsr = ownedInstruments.some(i => i.catalogId === 'automated_esr_analyzer' && isOnline(i));
             const runningUrineHcg = ownedInstruments.some(i => i.catalogId === 'urine_hcg_station' && isOnline(i));
             const runningUrinalysis = ownedInstruments.some(i => i.catalogId === 'urinalysis_dipstick_station' && isOnline(i));
             const runningRapidStrepFlu = ownedInstruments.some(i => i.catalogId === 'rapid_strep_flu_station' && isOnline(i));
@@ -3234,6 +3344,8 @@
             return {
                 hasAnyInstrument,
                 hasPocHeme,
+                hasManualEsr,
+                hasAutoEsr,
                 hasUrineHcg,
                 hasUrinalysis,
                 hasRapidStrepFlu,
@@ -3243,6 +3355,8 @@
                 hasOnlyWaived: hasAnyInstrument && !hasNonWaived,
                 hasUnverifiedNonWaived,
                 runningPocHeme,
+                runningManualEsr,
+                runningAutoEsr,
                 runningUrineHcg,
                 runningUrinalysis,
                 runningRapidStrepFlu,
@@ -4496,16 +4610,20 @@
             const compMeta = getInstrumentComplexityMeta(inst);
             const card = document.createElement('div');
             card.className = `catalog-item analyzer-tier-card ${compMeta.className}`;
+            const nonWaivedCaps = Object.values(inst.staffThroughput || {}).filter(Number.isFinite);
+            const minCap = nonWaivedCaps.length ? Math.min(...nonWaivedCaps) : inst.machineCapacity;
+            const maxCap = nonWaivedCaps.length ? Math.max(...nonWaivedCaps) : inst.machineCapacity;
+            const capRangeText = minCap === maxCap ? `${maxCap}/day` : `${minCap}–${maxCap}/day`;
             const staffRange = inst.waived
                 ? `MLA+ · Cap ${inst.dailyDemandCap ?? inst.machineCapacity}/day · ${Math.round((inst.shiftLoad ?? 0.5) * 100)}% shift`
-                : inst.id === 'mid_range_analyzer'
-                    ? `MLT / MLS · 85–120/day · ${Math.round((inst.shiftLoad ?? 0.8) * 100)}% shift`
-                    : `MLT / MLS · 250–350/day · ${Math.round((inst.shiftLoad ?? 0.75) * 100)}% shift`;
+                : `MLT / MLS · ${capRangeText} · ${Math.round((inst.shiftLoad ?? 0.75) * 100)}% shift`;
             let tipHtml = '';
             if (inst.waived && inst.dailyDemandCap && ownedCount > 0) {
                 tipHtml = `<p class="catalog-tip">Clinic demand is capped at ${inst.dailyDemandCap}/day lab-wide — extra ${inst.floorLabel || inst.name} benches will not multiply daily demand.</p>`;
             } else if (inst.waived && inst.id !== 'benchtop_poc_analyzer') {
                 tipHtml = '<p class="catalog-tip">Snap next to your other waived benches on the lab floor to share 1 MLA’s shift (up to 100% load)!</p>';
+            } else if (inst.id === 'automated_esr_analyzer') {
+                tipHtml = '<p class="catalog-tip">Only 20% shift load — snap next to a Mid-Range (80%) or Top-Tier (75%) Hematology Analyzer to share 1 MLT/MLS!</p>';
             } else if (!hasCert && inst.waived) {
                 tipHtml = '<p class="catalog-tip">Tip: File CMS-116 for a Certificate of Waiver ($248) in Compliance to start billing waived tests.</p>';
             }
@@ -6926,6 +7044,8 @@
             activeSopInstrumentId = instId;
             const sopPolicies = {
                 benchtop_poc_analyzer: { title: 'Benchtop POC Hematology Analyzer Operations (CLIA-Waived)', purpose: 'Standardize waived point-of-care CBC testing in strict compliance with the manufacturer Instructions for Use (IFU).', steps: ['Verify analyzer warm-up and internal electronic quality checks prior to patient testing.', 'Confirm patient specimen identification and whole-blood tube mixing per IFU.', 'Aspirate specimen and monitor analyzer cycle completion.', 'Review flags; route abnormal or out-of-range flagged specimens to a reference laboratory.', 'Document daily IFU checks, reagent lot changes, and send-out referrals.'] },
+                manual_esr_rack: { title: 'Manual ESR Rack Operations (CLIA-Waived Non-Automated ESR)', purpose: 'Standardize CLIA-waived non-automated Westergren erythrocyte sedimentation rate testing in strict compliance with manufacturer IFU.', steps: ['Confirm whole-blood EDTA/citrate specimen identity, absence of clots, and testing within 4 hours at room temperature (or warmed after ≤24h refrigeration).', 'Gently invert specimen to mix thoroughly and fill the graduated Westergren tube to the 0 mm mark without air bubbles.', 'Place the tube strictly vertical in the level, vibration-free rack away from direct sunlight, heat, and drafts.', 'Set the timer for exactly 60 minutes and avoid disturbing the rack during sedimentation.', 'Read the plasma-to-erythrocyte meniscus in mm/hr at 60 minutes and document results and lot checks per IFU.'] },
+                automated_esr_analyzer: { title: 'Automated ESR Analyzer Operations (Moderate Complexity)', purpose: 'Provide a standardized moderate-complexity workflow for automated closed-tube photometric ESR measurement directly from EDTA specimens.', steps: ['Perform daily analyzer startup checks, prime/clean fluidics, and verify internal optical diagnostics.', 'Run and evaluate two-level (Normal and Abnormal) ESR quality controls prior to patient testing.', 'Verify EDTA specimen identity, fill volume, absence of clots, and room-temperature stability (≤4h room temp or warmed after ≤24h refrigerated).', 'Load barcoded closed EDTA tubes onto the analyzer carousel and review photometric rouleaux flags.', 'Review and transmit verified mm/hr results to the LIS; investigate any QC alert before releasing patient runs.'] },
                 urine_hcg_station: { title: 'Waived Urine Pregnancy (hCG) Bench Operations', purpose: 'Ensure accurate qualitative detection of hCG in urine specimens following CLIA-waived manufacturer Instructions for Use (IFU).', steps: ['Verify cassette kit lot expiration date and room-temperature storage before opening.', 'Confirm patient identity on the urine collection cup and label the test cassette.', 'Dispense the exact specimen volume per IFU into the sample well and start the 3-minute digital timer.', 'Verify the internal procedural Control (C) line develops before reading the Test (T) line within the specified read window.', 'Report qualitative Positive/Negative result; refer equivocal or clinically discordant specimens for quantitative serum hCG send-out.'] },
                 urinalysis_dipstick_station: { title: 'Waived Urinalysis Dipstick Bench Operations', purpose: 'Standardize CLIA-waived chemical urinalysis reagent strip testing strictly per manufacturer Instructions for Use (IFU).', steps: ['Confirm reagent strip bottle expiration date, tight desiccant cap seal, and normal pad coloration.', 'Mix well-labeled, room-temperature urine specimen gently and immerse all reagent pads briefly per IFU.', 'Blot strip edge gently to prevent pad cross-contamination and read each analyte at the exact IFU timing or reflectance reader cycle.', 'Document external control checks with each new lot/shipment and daily maintenance per IFU.', 'Route specimens with positive leukocyte esterase, nitrite, blood, or abnormal flags for reference microscopic UA / culture send-out.'] },
                 rapid_strep_flu_station: { title: 'Waived Rapid Strep / Flu Bench Operations', purpose: 'Standardize CLIA-waived rapid Group A Strep and Influenza A/B antigen testing per manufacturer Instructions for Use (IFU).', steps: ['Verify kit expiration, storage temperature, and external positive/negative swab controls for each new lot or shipment.', 'Confirm patient identity and proper throat or nasopharyngeal swab collection type per IFU.', 'Perform timed reagent extraction and dispense into the test cartridge/reader per manufacturer instructions.', 'Confirm the internal procedural Control (C) line appears before reading results within the exact IFU read window.', 'Reflex negative pediatric Group A Strep antigen screens and clinically discordant flu swabs to backup culture or molecular PCR send-out.'] },
@@ -6974,11 +7094,24 @@
             inst.lisMapping ||= { signed: false, signedDay: null, attemptCount: 0, itFixed: false, rows: [], errors: [], reportFormat: 'Medical Director Approved' };
             activeLisInstrumentId = instId;
             lisInstrumentLabel.textContent = inst.name;
+            const orderTestEl = document.getElementById('lis-order-test-name');
+            const cat = getCatalogItem(inst.catalogId);
+            if (orderTestEl) orderTestEl.textContent = cat?.testLabel === 'ESR' ? 'Erythrocyte Sedimentation Rate (ESR)' : 'CBC with Differential';
             renderLisModal(inst);
             lisModal.style.display = 'flex';
         }
         function closeLisModal() { lisModal.style.display = 'none'; }
-        function getLisMappingRows() {
+        function getLisMappingRows(inst) {
+            const cat = getCatalogItem(inst?.catalogId);
+            if (cat?.testLabel === 'ESR') {
+                return [
+                    { code: 'ESR-N1', name: 'ESR (Adult Male Normal)', value: '8', units: 'mm/hr', referenceRange: '0–15', flag: '—', criticalAlert: 'None' },
+                    { code: 'ESR-N2', name: 'ESR (Adult Female Normal)', value: '14', units: 'mm/hr', referenceRange: '0–20', flag: '—', criticalAlert: 'None' },
+                    { code: 'ESR-M1', name: 'ESR (Moderate Elevation)', value: '48', units: 'mm/hr', referenceRange: '0–20', flag: 'H', criticalAlert: 'None' },
+                    { code: 'ESR-H1', name: 'ESR (Marked Elevation)', value: '96', units: 'mm/hr', referenceRange: '0–20', flag: 'H', criticalAlert: 'None' },
+                    { code: 'ESR-EX', name: 'ESR (Above AMR >130)', value: '>130', units: 'mm/hr', referenceRange: '0–20', flag: 'HH', criticalAlert: 'Marked elevation · Verify' }
+                ];
+            }
             return [
                 { code: 'WBC', name: 'White Blood Cells', value: '7.80', units: '10³/µL', referenceRange: '4.00–10.00', flag: '—', criticalAlert: 'None' },
                 { code: 'RBC', name: 'Red Blood Cells', value: '4.62', units: '10⁶/µL', referenceRange: '4.50–5.90', flag: '—', criticalAlert: 'None' },
@@ -6991,7 +7124,7 @@
             const inst = ownedInstruments.find(item => item.id === activeLisInstrumentId);
             if (!inst || inst.lisMapping.signed) return;
             const state = inst.lisMapping;
-            const rows = getLisMappingRows();
+            const rows = getLisMappingRows(inst);
             state.attemptCount = (state.attemptCount || 0) + 1;
             state.errors = [];
             const shouldInjectError = !state.itFixed && Math.random() < 0.5;
@@ -7000,7 +7133,7 @@
                 const rowIndex = field === 'flag' || field === 'criticalAlert' ? rows.length - 1 : Math.floor(Math.random() * rows.length);
                 const row = rows[rowIndex];
                 const receivedValues = {
-                    units: row.code === 'HGB' ? 'mmol/L' : 'cells/µL',
+                    units: row.units === 'mm/hr' ? 'mm/min' : (row.code === 'HGB' ? 'mmol/L' : 'cells/µL'),
                     referenceRange: '0.0–999.0',
                     flag: '—',
                     criticalAlert: 'Not transmitted'
@@ -7059,7 +7192,7 @@
             lisItNote.textContent = state.itFixed ? `IT corrected the LIS mapping on Day ${state.itFixDay}. Retest to confirm the correction.` : '';
             if (state.signed) {
                 lisModalActions.innerHTML = `<span class="lis-signed-note">✓ Signed by Medical Director · Day ${state.signedDay}</span><button class="quiz-back-btn" onclick="closeLisModal()">Close</button>`;
-            } else if (state.errors.length) {
+            } else if (state.errors?.length) {
                 lisModalActions.innerHTML = '<button class="quiz-back-btn" onclick="closeLisModal()">Close</button><button class="compliance-action lis-it-button" onclick="callLisIT()">Call IT</button>';
             } else if (rows.length) {
                 lisModalActions.innerHTML = `<button class="quiz-back-btn" onclick="closeLisModal()">Close</button>${state.itFixed ? '<button class="compliance-action" onclick="runLisMappingTest()">Retest Mapping</button>' : '<button class="compliance-action" onclick="runLisMappingTest()">Test Again</button>'}<button class="compliance-action lis-sign-button" onclick="signLisMapping()">Sign LIS Verification</button>`;
@@ -7525,10 +7658,11 @@
                     const refMean = analyte.target;
                     const ourResult = analyte.target + ((Math.random() - 0.5) * analyte.sd * 1.1);
                     const pass = Math.abs(ourResult - refMean) <= analyte.sd * 1.5;
+                    const digits = analyte.key === 'Platelets' || analyte.key === 'Hemoglobin' || analyte.key.startsWith('ESR') ? 1 : 2;
                     return {
                         analyte: analyte.label,
-                        referenceMean: Number(refMean.toFixed(analyte.key === 'Platelets' || analyte.key === 'Hemoglobin' ? 1 : 2)),
-                        ourResult: Number(ourResult.toFixed(analyte.key === 'Platelets' || analyte.key === 'Hemoglobin' ? 1 : 2)),
+                        referenceMean: Number(refMean.toFixed(digits)),
+                        ourResult: Number(ourResult.toFixed(digits)),
                         result: pass ? 'Pass' : 'Fail'
                     };
                 })
@@ -7683,6 +7817,12 @@
 
         function getInstrumentAnalytes(inst) {
             const catalogData = getCatalogItem(inst?.catalogId);
+            if (catalogData?.testLabel === 'ESR') {
+                return [
+                    { key: 'ESR_Normal', label: 'ESR Normal Control (mm/hr)', target: 10.0, sd: 1.5 },
+                    { key: 'ESR_Abnormal', label: 'ESR Abnormal Control (mm/hr)', target: 54.0, sd: 3.5 }
+                ];
+            }
             if (catalogData) {
                 return [
                     { key: 'RBC', label: 'RBC', target: 5.1, sd: 0.18 },
@@ -8381,9 +8521,23 @@
         }
         function closeVerificationScreen() { verificationView.style.display = 'none'; verifyingInstrumentId = null; }
 
-        function setResultsTableForStudy(studyKey) {
+        function isEsrVerificationInstrument(instData) {
+            const cat = getCatalogItem(instData?.catalogId);
+            return cat?.testLabel === 'ESR';
+        }
+        function setResultsTableForStudy(studyKey, isEsr = false) {
             const headerRow = document.querySelector('.results-table thead tr');
             if (!headerRow) return;
+            if (isEsr) {
+                if (studyKey === 'Accuracy') {
+                    headerRow.innerHTML = '<th>Sample #</th><th>Westergren Ref (mm/hr)</th><th>Automated ESR (mm/hr)</th>';
+                } else if (studyKey === 'Precision') {
+                    headerRow.innerHTML = '<th>Sample #</th><th>ESR Normal Ctrl (mm/hr)</th><th>ESR Abnormal Ctrl (mm/hr)</th>';
+                } else {
+                    headerRow.innerHTML = '<th>Sample #</th><th>ESR (mm/hr)</th>';
+                }
+                return;
+            }
             if (studyKey === 'Accuracy') {
                 headerRow.innerHTML = '<th>Sample #</th><th>WBC Ref</th><th>WBC</th><th>RBC Ref</th><th>RBC</th><th>HGB Ref</th><th>HGB</th><th>PLT Ref</th><th>PLT</th>';
             } else {
@@ -8391,13 +8545,15 @@
             }
         }
 
-        function buildAccuracyGraphSet(extraData, data) {
-            const params = [
-                { key: 'wbc', label: 'WBC', ref: extraData.refWbc, xLabel: 'Reference Method WBC', yLabel: 'Observed Test WBC' },
-                { key: 'rbc', label: 'RBC', ref: extraData.refRbc, xLabel: 'Reference Method RBC', yLabel: 'Observed Test RBC' },
-                { key: 'hgb', label: 'HGB', ref: extraData.refHgb, xLabel: 'Reference Method HGB', yLabel: 'Observed Test HGB' },
-                { key: 'plt', label: 'PLT', ref: extraData.refPlt, xLabel: 'Reference Method PLT', yLabel: 'Observed Test PLT' }
-            ];
+        function buildAccuracyGraphSet(extraData, data, isEsr = false) {
+            const params = isEsr
+                ? [{ key: 'esr', label: 'ESR', ref: extraData.refEsr, xLabel: 'Reference Westergren ESR (mm/hr)', yLabel: 'Observed Automated ESR (mm/hr)' }]
+                : [
+                    { key: 'wbc', label: 'WBC', ref: extraData.refWbc, xLabel: 'Reference Method WBC', yLabel: 'Observed Test WBC' },
+                    { key: 'rbc', label: 'RBC', ref: extraData.refRbc, xLabel: 'Reference Method RBC', yLabel: 'Observed Test RBC' },
+                    { key: 'hgb', label: 'HGB', ref: extraData.refHgb, xLabel: 'Reference Method HGB', yLabel: 'Observed Test HGB' },
+                    { key: 'plt', label: 'PLT', ref: extraData.refPlt, xLabel: 'Reference Method PLT', yLabel: 'Observed Test PLT' }
+                ];
 
             const row = document.createElement('div'); row.className = 'graph-choice-row';
             params.forEach(({ key, label, ref, xLabel, yLabel }) => {
@@ -8415,6 +8571,7 @@
 
         function openAccuracyGraphPopup(key, extraData, data, xLabel, yLabel) {
             const keyMap = {
+                esr: { ref: extraData.refEsr, y: data.esr, title: 'ESR (mm/hr)' },
                 wbc: { ref: extraData.refWbc, y: data.wbc, title: 'WBC' },
                 rbc: { ref: extraData.refRbc, y: data.rbc, title: 'RBC' },
                 hgb: { ref: extraData.refHgb, y: data.hgb, title: 'HGB' },
@@ -8573,18 +8730,88 @@
         function launchStudyRunner(studyKey) {
             activeStudyKey = studyKey; const def = studyDefs[studyKey];
             const instData = ownedInstruments.find(i => i.id === verifyingInstrumentId); const catalogData = getCatalogItem(instData.catalogId);
+            const isEsr = isEsrVerificationInstrument(instData);
 
             document.getElementById('runner-title').textContent = def.title; document.getElementById('runner-desc').textContent = def.desc;
             const machineIcon = document.getElementById('runner-machine-icon');
             machineIcon.innerHTML = catalogData.icon ? catalogData.icon : `<div style="background-color: ${catalogData.color}; width: 100%; height: 100%; border-radius: 8px; border: 4px solid #1e293b; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; color: white;">${catalogData.abv}</div>`;
               
-            setResultsTableForStudy(studyKey);
+            setResultsTableForStudy(studyKey, isEsr);
             runnerTableBody.innerHTML = ''; runnerProgress.textContent = `Processing 0 / ${def.samples}`;
             runnerStats.innerHTML = 'Awaiting Data...'; runnerDecisions.style.display = 'none';
             runnerGraphContainer.style.display = 'none'; runnerGraphContainer.innerHTML = '';
             runnerLight.classList.add('active');
 
             verificationView.style.display = 'none'; studyRunnerView.style.display = 'flex';
+
+            if (isEsr) {
+                let currentSample = 0;
+                const esrData = { esr: [], esrNorm: [], esrAbn: [] };
+                const esrExtra = { refEsr: [], expectedAmr: [] };
+                const shouldFailAccuracy = studyKey === 'Accuracy' && (accuracyRunCounter++ % 2 === 0);
+                const shouldFailRef = studyKey === 'Reference' && (referenceRunCounter++ % 2 === 0);
+                if (studyKey === 'Accuracy' || studyKey === 'Reference') scheduleGameSave();
+                const refSamples = studyKey === 'Reference'
+                    ? generateReferenceStudySamples(shouldFailRef ? [8, 34] : [1, 14])
+                    : [];
+                const amrLevels = [1, 30, 60, 95, 130];
+                const interval = setInterval(() => {
+                    currentSample++;
+                    runnerProgress.textContent = `Processing ${currentSample} / ${def.samples}`;
+                    const tr = document.createElement('tr');
+                    if (studyKey === 'Accuracy') {
+                        const refVal = 4 + Math.random() * 108;
+                        const obsVal = shouldFailAccuracy
+                            ? Math.max(1, 120 - refVal + (Math.random() - 0.5) * 6)
+                            : Math.max(1, refVal * 1.01 + (Math.random() - 0.5) * 3.5);
+                        esrExtra.refEsr.push(refVal);
+                        esrData.esr.push(obsVal);
+                        tr.innerHTML = `<td>${currentSample}</td><td>${refVal.toFixed(1)}</td><td>${obsVal.toFixed(1)}</td>`;
+                    } else if (studyKey === 'Precision') {
+                        const normVal = Math.max(1, 10 + (Math.random() - 0.5) * 1.4);
+                        const abnVal = Math.max(10, 54 + (Math.random() - 0.5) * 4.0);
+                        esrData.esrNorm.push(normVal);
+                        esrData.esrAbn.push(abnVal);
+                        tr.innerHTML = `<td>Sample ${currentSample}</td><td>${normVal.toFixed(1)}</td><td>${abnVal.toFixed(1)}</td>`;
+                    } else if (studyKey === 'AMR') {
+                        const level = amrLevels[currentSample - 1] ?? (currentSample * 25);
+                        esrExtra.expectedAmr.push(level);
+                        const obsVal = currentSample === 1 ? Math.max(0.5, 1 + Math.random() * 0.6) : level * (0.96 + Math.random() * 0.08);
+                        esrData.esr.push(obsVal);
+                        tr.innerHTML = `<td>${currentSample}</td><td>${obsVal.toFixed(1)}</td>`;
+                    } else {
+                        const val = Math.max(0, refSamples[currentSample - 1] ?? 7);
+                        esrData.esr.push(val);
+                        tr.innerHTML = `<td>${currentSample}</td><td>${val.toFixed(1)}</td>`;
+                    }
+                    runnerTableBody.insertBefore(tr, runnerTableBody.firstChild);
+
+                    if (currentSample >= def.samples) {
+                        clearInterval(interval);
+                        runnerLight.classList.remove('active');
+                        runnerProgress.textContent = 'Run Complete';
+                        if (studyKey === 'Precision') {
+                            const runIdx = precisionRunCounter++;
+                            const failPrecision = runIdx === 0 || (runIdx > 1 && Math.random() < 0.5);
+                            if (failPrecision) {
+                                esrData.esrAbn = buildFailSeries(54, esrData.esrAbn.length);
+                            } else {
+                                esrData.esrNorm = buildLowVarianceSeries(10, esrData.esrNorm.length);
+                                esrData.esrAbn = buildLowVarianceSeries(54, esrData.esrAbn.length);
+                            }
+                            runnerTableBody.innerHTML = '';
+                            for (let i = 0; i < esrData.esrNorm.length; i++) {
+                                const row = document.createElement('tr');
+                                row.innerHTML = `<td>Sample ${i + 1}</td><td>${esrData.esrNorm[i].toFixed(1)}</td><td>${esrData.esrAbn[i].toFixed(1)}</td>`;
+                                runnerTableBody.appendChild(row);
+                            }
+                        }
+                        showStats(esrData, esrExtra, null, true);
+                        runnerDecisions.style.display = 'flex';
+                    }
+                }, 100);
+                return;
+            }
 
             let currentSample = 0; let mockDataCache = { wbc: [], rbc: [], hgb: [], plt: [] };
             let extraData = { refWbc: [], refRbc: [], refHgb: [], refPlt: [], expectedAmr: [] };
@@ -8660,7 +8887,42 @@
             }, 100); // Speeds up the rendering for 40-sample accuracy runs
         }
 
-        function showStats(data, extraData, precisionFailureKey = null) {
+        function showStats(data, extraData, precisionFailureKey = null, isEsr = false) {
+            if (isEsr) {
+                if (activeStudyKey === 'Precision') {
+                    const nM = calcMean(data.esrNorm), nS = calcSD(data.esrNorm, nM), nC = calcCV(nS, nM);
+                    const aM = calcMean(data.esrAbn), aS = calcSD(data.esrAbn, aM), aC = calcCV(aS, aM);
+                    runnerStats.innerHTML = `
+                        <div style="color: var(--accent-color); font-weight: bold; margin-bottom: 5px;">ESR Precision Statistics Summary (IFU limit &le; 10% CV):</div>
+                        <table class="stats-grid">
+                            <tr><th>Control</th><th>Mean (mm/hr)</th><th>SD</th><th>%CV</th></tr>
+                            <tr><td>ESR Normal</td><td>${nM.toFixed(1)}</td><td>${nS.toFixed(2)}</td><td>${nC.toFixed(2)}%</td></tr>
+                            <tr><td>ESR Abnormal</td><td>${aM.toFixed(1)}</td><td>${aS.toFixed(2)}</td><td>${aC.toFixed(2)}%</td></tr>
+                        </table>
+                    `;
+                } else if (activeStudyKey === 'Accuracy') {
+                    const rEsr = pearsonR(extraData.refEsr, data.esr);
+                    runnerStats.innerHTML = `
+                        Run Complete.<br>
+                        <span style="color: var(--accent-color); font-weight:bold;">ESR vs Westergren Correlation (R) = ${rEsr.toFixed(4)}</span><br>
+                        <span style="color: var(--warning-color);">Review correlation against IFU limits (must be &ge; 0.95).</span>
+                    `;
+                    runnerGraphContainer.style.display = 'flex';
+                    buildAccuracyGraphSet(extraData, data, true);
+                } else if (activeStudyKey === 'AMR') {
+                    const rVal = pearsonR(extraData.expectedAmr, data.esr);
+                    runnerStats.innerHTML = `Run Complete.<br><span style="color: var(--accent-color); font-weight:bold;">ESR Linearity 1–130 mm/hr (R) = ${rVal.toFixed(4)}</span><br><span style="color: var(--warning-color);">Verify linear agreement across the Analytical Measurement Range.</span>`;
+                    runnerGraphContainer.style.display = 'flex';
+                    runnerGraphContainer.innerHTML = buildSVGPlot(extraData.expectedAmr, data.esr, 'Expected ESR (mm/hr)', 'Observed ESR (mm/hr)');
+                } else if (activeStudyKey === 'Reference') {
+                    const tr = document.createElement('tr');
+                    tr.style.backgroundColor = 'rgba(56, 189, 248, 0.15)'; tr.style.color = 'var(--accent-color)'; tr.style.fontWeight = 'bold';
+                    tr.innerHTML = `<td>Calc. Ref. Int.</td><td>${calcRI(data.esr)} mm/hr</td>`;
+                    runnerTableBody.insertBefore(tr, runnerTableBody.firstChild);
+                    runnerStats.innerHTML = 'Run Complete. Compare against adult male reference interval (0–15 mm/hr).';
+                }
+                return;
+            }
             if (activeStudyKey === 'Precision') {
                 const wM = calcMean(data.wbc), wS = calcSD(data.wbc, wM), wC = calcCV(wS, wM);
                 const rM = calcMean(data.rbc), rS = calcSD(data.rbc, rM), rC = calcCV(rS, rM);
@@ -8730,7 +8992,7 @@
             scheduleGameSave();
         }
         function triggerQcFailureForInstrument(inst, scenario, analyte) {
-            const digits = analyte.key === 'Platelets' || analyte.key === 'Hemoglobin' ? 1 : 2;
+            const digits = analyte.key === 'Platelets' || analyte.key === 'Hemoglobin' || analyte.key.startsWith('ESR') ? 1 : 2;
             const points = scenario.offsets.map((sdOffset, idx) => ({
                 label: idx === scenario.offsets.length - 1 ? `Day ${currentDay}` : `D-${scenario.offsets.length - 1 - idx}`,
                 value: Number((analyte.target + sdOffset * analyte.sd).toFixed(digits))

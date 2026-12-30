@@ -2352,6 +2352,7 @@
             let serviceCost = 0;
             let hasActiveWaivedRun = false;
             let hasActiveNonWaivedRun = false;
+            let hasActiveHighRun = false;
             const remainingDemandByCatalog = new Map();
             const analyzerBreakdown = [];
 
@@ -2384,7 +2385,10 @@
                 }
                 if (volume > 0) {
                     if (catalog.waived) hasActiveWaivedRun = true;
-                    else hasActiveNonWaivedRun = true;
+                    else {
+                        hasActiveNonWaivedRun = true;
+                        if (catalog.requiredComplexity === 'high') hasActiveHighRun = true;
+                    }
                 }
                 const testLabel = catalog.testLabel || 'CBC';
                 const unitPrice = Math.round((catalog.revenuePerTest ?? gameConfig.revenuePerTest) * revenueBonus * 100) / 100;
@@ -2433,7 +2437,14 @@
                 });
             });
 
-            const overheadKey = complianceState.complexity || 'none';
+            let overheadKey = 'none';
+            if (hasActiveHighRun || (hasActiveNonWaivedRun && manualDiffActive)) {
+                overheadKey = 'high';
+            } else if (hasActiveNonWaivedRun) {
+                overheadKey = 'moderate';
+            } else if (hasActiveWaivedRun) {
+                overheadKey = 'waived';
+            }
             const facilityOverhead = gameConfig.facilityOverhead[overheadKey] ?? 0;
             const payroll = getDailyPersonnelPayroll();
             const totalExpenses = Math.round((reagentCost + sendOutCost + serviceCost + facilityOverhead + payroll) * 100) / 100;
@@ -2446,6 +2457,8 @@
                 manualDiffActive,
                 hasActiveWaivedRun,
                 hasActiveNonWaivedRun,
+                hasActiveHighRun,
+                overheadTier: overheadKey,
                 totalVolume,
                 grossRevenue: Math.round(grossRevenue * 100) / 100,
                 reagentCost: Math.round(reagentCost * 100) / 100,
@@ -2670,6 +2683,17 @@
                     </div>`).join('')
                 : '<div class="budget-math-subrow"><span>No hired staff (Medical Director salary: $0/day)</span><span>-$0.00</span></div>';
 
+            const activeOverheadLabel = (fin.overheadTier || 'none').toUpperCase();
+            const certComplexity = complianceState.complexity || 'none';
+            let overheadFormulaText = `Active Testing Tier: ${activeOverheadLabel} (Waived $0 · Moderate $150 · High $300)`;
+            if (certComplexity === 'moderate' && fin.overheadTier !== 'moderate') {
+                overheadFormulaText = `Active Testing: ${activeOverheadLabel} (CLIA Moderate $150/day starts once a moderate-complexity analyzer is online & running)`;
+            } else if (certComplexity === 'high' && fin.overheadTier === 'moderate') {
+                overheadFormulaText = `Active Testing: MODERATE (CLIA High $300/day starts once high-complexity testing is running)`;
+            } else if (certComplexity === 'high' && fin.overheadTier !== 'high') {
+                overheadFormulaText = `Active Testing: ${activeOverheadLabel} (CLIA Moderate/High overhead starts once those analyzers are online & running)`;
+            }
+
             container.innerHTML = `
                 <div class="scoreboard-summary">
                     <div class="scoreboard-kpi"><span>Current Cash</span><strong style="color:${currentBudget >= 0 ? 'var(--positive-color)' : 'var(--negative-color)'}">${cashFormatted}</strong></div>
@@ -2708,7 +2732,7 @@
                             ${serviceRowsHtml}
                         </div>
                         <div class="budget-expense-block">
-                            <div class="budget-math-row"><div><strong>Facility Overhead</strong><span class="budget-formula">CLIA Tier: ${complianceState.complexity ? complianceState.complexity.toUpperCase() : 'NONE'} (Waived $0 · Moderate $150 · High $300)</span></div><strong class="net-negative">-$${fin.facilityOverhead.toFixed(2)}</strong></div>
+                            <div class="budget-math-row"><div><strong>Facility Overhead</strong><span class="budget-formula">${overheadFormulaText}</span></div><strong class="net-negative">-$${fin.facilityOverhead.toFixed(2)}</strong></div>
                         </div>
                         <div class="budget-expense-block">
                             <div class="budget-math-row"><div><strong>Staff Payroll (${personnel.length} hired)</strong></div><strong class="net-negative">-$${fin.payroll.toFixed(2)}</strong></div>

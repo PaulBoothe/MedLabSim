@@ -704,6 +704,7 @@ function computePlayerMetrics(snapshot, achievementsMap) {
     if (capAccredited) certificateLabel = 'CAP Accredited';
     else if (goldCertificate) certificateLabel = 'CMS Compliance';
     else if (cert?.grade === 'waiver') certificateLabel = 'CLIA Waiver';
+    else if (cert?.grade === 'ppm') certificateLabel = 'CLIA PPM';
     else if (cert) certificateLabel = 'CLIA Registration';
 
     const currentDay = clampInt(snapshot?.currentDay || 1, 1, 100000);

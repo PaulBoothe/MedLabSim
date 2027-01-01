@@ -4,10 +4,11 @@
             startingBudget: 18000,
             revenuePerTest: 10,
             waiverFee: 248,
+            ppmFee: 297,
             registrationFee: 1500,
             highComplexityUpgradeFee: 250,
             sendOutCostPerSpecimen: 6,
-            facilityOverhead: { none: 0, waived: 0, moderate: 150, high: 300 }
+            facilityOverhead: { none: 0, waived: 0, ppm: 0, moderate: 150, high: 300 }
         };
         const SAVE_STORAGE_KEY = 'medical-laboratory-simulator-save-v1';
         const CLIA_COMPETENCY_ELEMENTS = [
@@ -415,6 +416,12 @@
             cmsReinspectionWindowStartDay: null,
             cmsReinspectionScheduledDay: null,
             cmsReinspectionWindowDaysRemaining: null,
+            ppmRenewalNoticeSentDay: null,
+            ppmFinalNoticeSentDay: null,
+            ppmNextVerificationDueDay: null,
+            ppmLastVerificationDay: null,
+            ppmVerificationNoticeDay: null,
+            ppmRenewalCount: 0,
             pocTimer: null,
             deficiencies: [],
             ptEnrollment: false,
@@ -763,7 +770,10 @@
             };
         }
         function isComplexitySufficient(requiredComplexity) {
-            const rank = { none: 0, waived: 1, moderate: 2, high: 3 };
+            if (requiredComplexity === 'ppm') {
+                return ['ppm', 'moderate', 'high'].includes(complianceState.complexity);
+            }
+            const rank = { none: 0, waived: 1, ppm: 1, moderate: 2, high: 3 };
             const currentRank = rank[complianceState.complexity || 'none'] || 0;
             const reqRank = rank[requiredComplexity || 'waived'] || 1;
             return currentRank >= reqRank;
@@ -1132,6 +1142,12 @@
                 cmsReinspectionWindowStartDay: null,
                 cmsReinspectionScheduledDay: null,
                 cmsReinspectionWindowDaysRemaining: null,
+                ppmRenewalNoticeSentDay: null,
+                ppmFinalNoticeSentDay: null,
+                ppmNextVerificationDueDay: null,
+                ppmLastVerificationDay: null,
+                ppmVerificationNoticeDay: null,
+                ppmRenewalCount: 0,
                 pocTimer: null,
                 deficiencies: [],
                 ptEnrollment: false,
@@ -1244,6 +1260,15 @@
                     complianceState.cmsInspectionStatus = 'poc';
                     complianceState.cmsInspectionCycle ||= 'initial';
                 }
+            }
+            if (complianceState.certificate?.grade === 'ppm' || complianceState.certificationPath === 'ppm') {
+                complianceState.certificationPath = 'ppm';
+                complianceState.complexity = 'ppm';
+                complianceState.agency = 'CMS';
+                const issuedDay = complianceState.certificate?.issuedDay ?? currentDay;
+                complianceState.ppmLastVerificationDay ??= issuedDay;
+                complianceState.ppmNextVerificationDueDay ??= issuedDay + 180;
+                complianceState.ppmRenewalCount = Number.isFinite(complianceState.ppmRenewalCount) ? complianceState.ppmRenewalCount : 0;
             }
             ownedInstruments = save.ownedInstruments;
             personnel = Array.isArray(save.personnel) ? save.personnel : [];
@@ -2537,6 +2562,49 @@
                 }
             } else if (complianceState.certificate?.grade === 'waiver') {
                 // Certificate of Waiver has no routine CMS/CAP inspection countdown.
+            } else if (complianceState.certificate?.grade === 'ppm') {
+                // Certificate for PPM Procedures (42 CFR §493.47): exempt from routine biennial CMS/CAP surveys;
+                // follows 2-year renewal cycle (coupon 180d prior, payment due 30d prior) and semi-annual (180d) accuracy verification (42 CFR §493.1236(c)(1)).
+                const expiresDay = complianceState.certificate.expiresDay ?? ((complianceState.certificate.issuedDay ?? 1) + 730);
+                const daysUntilExpiry = expiresDay - currentDay;
+                if (daysUntilExpiry <= 180 && daysUntilExpiry > 30 && complianceState.ppmRenewalNoticeSentDay !== expiresDay) {
+                    complianceState.ppmRenewalNoticeSentDay = expiresDay;
+                    recordTurnEvent({
+                        category: 'compliance',
+                        severity: 'info',
+                        title: 'CLIA PPM Renewal Coupon Issued (6 Months Remaining)',
+                        detail: `Your 2-year Certificate for PPM Procedures expires on Day ${expiresDay} (${daysUntilExpiry} days left). Under 42 CFR §493.47, submit your $${gameConfig.ppmFee} biennial renewal at least 30 days prior to expiration.`,
+                        actionType: 'compliance'
+                    });
+                } else if (daysUntilExpiry <= 30 && daysUntilExpiry > 0 && complianceState.ppmFinalNoticeSentDay !== expiresDay) {
+                    complianceState.ppmFinalNoticeSentDay = expiresDay;
+                    recordTurnEvent({
+                        category: 'compliance',
+                        severity: 'warning',
+                        title: 'CLIA PPM Biennial Renewal Due Within 30 Days',
+                        detail: `Your Certificate for PPM Procedures expires on Day ${expiresDay} (${daysUntilExpiry} day${daysUntilExpiry === 1 ? '' : 's'} left). Pay the $${gameConfig.ppmFee} renewal fee in Laboratory Compliance to prevent a certificate lapse.`,
+                        actionType: 'compliance'
+                    });
+                } else if (daysUntilExpiry <= 0 && !complianceState.testingDisabled) {
+                    complianceState.testingDisabled = true;
+                    recordTurnEvent({
+                        category: 'compliance',
+                        severity: 'critical',
+                        title: 'Certificate for PPM Procedures Expired — Testing Suspended',
+                        detail: `Your 2-year CLIA PPM certificate expired on Day ${expiresDay} without biennial renewal. Renew ($${gameConfig.ppmFee}) or upgrade in Laboratory Compliance to resume testing.`,
+                        actionType: 'compliance'
+                    });
+                }
+                if (Number.isFinite(complianceState.ppmNextVerificationDueDay) && currentDay >= complianceState.ppmNextVerificationDueDay && complianceState.ppmVerificationNoticeDay !== complianceState.ppmNextVerificationDueDay) {
+                    complianceState.ppmVerificationNoticeDay = complianceState.ppmNextVerificationDueDay;
+                    recordTurnEvent({
+                        category: 'compliance',
+                        severity: 'warning',
+                        title: 'Semi-Annual PPM Accuracy Verification Due',
+                        detail: 'Under 42 CFR §493.1236(c)(1), PPM laboratories must verify the accuracy of PPM procedures at least twice per year (every 180 days). Open Laboratory Compliance to document this check.',
+                        actionType: 'compliance'
+                    });
+                }
             } else if (complianceState.certificationPath === 'cap' && complianceState.certificate?.grade === 'registration') {
                 // CAP registration uses its 11-month application deadline and scheduled CAP inspection, not the legacy timer.
             } else if (complianceState.certificationPath === 'cms' && complianceState.certificate?.grade === 'registration') {
@@ -5010,6 +5078,78 @@
             }
             return { windowOpen: false, text: `Biennial recertification window opens in ${daysToWindow} days · survey due in ${daysToDue} days`, shortText: `Biennial in ${daysToWindow}d` };
         }
+        function getPpmTimeline() {
+            if (!complianceState.certificate || complianceState.certificate.grade !== 'ppm') return null;
+            const issuedDay = complianceState.certificate.issuedDay ?? 1;
+            const expiresDay = complianceState.certificate.expiresDay ?? (issuedDay + 730);
+            const daysUntilExpiry = Math.max(0, expiresDay - currentDay);
+            const expired = currentDay >= expiresDay;
+            const renewalWindowStartDay = expiresDay - 180;
+            const renewalDueByDay = expiresDay - 30;
+            const renewalWindowOpen = currentDay >= renewalWindowStartDay;
+            const renewalUrgent = !expired && daysUntilExpiry <= 30;
+            const nextVerificationDueDay = complianceState.ppmNextVerificationDueDay ?? (issuedDay + 180);
+            const daysUntilVerification = nextVerificationDueDay - currentDay;
+            const verificationDue = daysUntilVerification <= 30;
+            const verificationOverdue = daysUntilVerification < 0;
+            return {
+                issuedDay,
+                expiresDay,
+                daysUntilExpiry,
+                expired,
+                renewalWindowStartDay,
+                renewalDueByDay,
+                renewalWindowOpen,
+                renewalUrgent,
+                nextVerificationDueDay,
+                daysUntilVerification,
+                verificationDue,
+                verificationOverdue
+            };
+        }
+        function renewPpmCertificate() {
+            const timeline = getPpmTimeline();
+            if (!timeline) return;
+            if (!timeline.renewalWindowOpen && !timeline.expired) {
+                alert(`CMS issues biennial PPM renewal coupons 6 months (180 days) before expiration — starting Day ${timeline.renewalWindowStartDay}.`);
+                return;
+            }
+            if (currentBudget < gameConfig.ppmFee) {
+                alert(`Insufficient funds. Biennial PPM certificate renewal costs $${gameConfig.ppmFee}.`);
+                return;
+            }
+            currentBudget -= gameConfig.ppmFee;
+            const baseDay = Math.max(currentDay, timeline.expiresDay);
+            const newExpiresDay = baseDay + 730;
+            complianceState.certificate.expiresDay = newExpiresDay;
+            complianceState.testingDisabled = false;
+            complianceState.ppmRenewalNoticeSentDay = null;
+            complianceState.ppmFinalNoticeSentDay = null;
+            complianceState.ppmRenewalCount = (complianceState.ppmRenewalCount || 0) + 1;
+            recordTurnEvent({
+                category: 'event',
+                severity: 'info',
+                title: 'CLIA Certificate for PPM Procedures Renewed',
+                detail: `Biennial renewal ($${gameConfig.ppmFee}) processed under 42 CFR §493.47. Certificate is now valid through Day ${newExpiresDay} (renewal cycle #${complianceState.ppmRenewalCount + 1}).`
+            });
+            renderComplianceModal();
+            updateUI();
+        }
+        function completePpmSemiAnnualVerification() {
+            const timeline = getPpmTimeline();
+            if (!timeline) return;
+            complianceState.ppmLastVerificationDay = currentDay;
+            complianceState.ppmNextVerificationDueDay = currentDay + 180;
+            complianceState.ppmVerificationNoticeDay = null;
+            recordTurnEvent({
+                category: 'event',
+                severity: 'info',
+                title: 'Semi-Annual PPM Accuracy Verification Documented',
+                detail: `Recorded twice-yearly alternative accuracy verification (42 CFR §493.1236(c)(1)). Next semi-annual check is due on Day ${complianceState.ppmNextVerificationDueDay}.`
+            });
+            renderComplianceModal();
+            updateUI();
+        }
         function updateCertificateFrame() {
             const floorCertificate = document.getElementById('floor-certificate-type');
             const floorCertificateSeal = document.getElementById('floor-certificate-seal');
@@ -5021,12 +5161,13 @@
             const floorCapNumber = document.getElementById('floor-cap-number');
             const hasCertificate = Boolean(complianceState.certificate);
             if (floorCertificateSeal) {
-                const certificateLabel = !hasCertificate ? 'NONE' : complianceState.certificate.grade === 'waiver' ? 'COW' : complianceState.certificate.grade === 'registration' ? 'REG' : complianceState.certificate.title.includes('Accreditation') ? 'CAP' : 'CMS';
+                const certificateLabel = !hasCertificate ? 'NONE' : complianceState.certificate.grade === 'waiver' ? 'COW' : complianceState.certificate.grade === 'ppm' ? 'PPM' : complianceState.certificate.grade === 'registration' ? 'REG' : complianceState.certificate.title.includes('Accreditation') ? 'CAP' : 'CMS';
                 const certificateText = floorCertificateSeal.querySelector('.floor-certificate-label');
                 if (certificateText) certificateText.textContent = certificateLabel;
                 else floorCertificateSeal.textContent = certificateLabel;
                 floorCertificateSeal.classList.toggle('cap-seal', hasCertificate && complianceState.certificate.title.includes('Accreditation'));
                 floorCertificateSeal.classList.toggle('cms-seal', hasCertificate && complianceState.certificate.grade === 'gold' && !complianceState.certificate.title.includes('Accreditation'));
+                floorCertificateSeal.classList.toggle('ppm-seal', hasCertificate && complianceState.certificate.grade === 'ppm');
             }
             if (floorCertificate) {
                 const capOutcome = complianceState.capLastInspectionCycle === 'reaccreditation' ? ' · Renewed' : complianceState.capLastInspectionCycle === 'initial' ? ' · Awarded' : '';
@@ -5047,21 +5188,30 @@
                 const capApplicationPending = hasCertificate && complianceState.certificationPath === 'cap' && complianceState.certificate.grade === 'registration' && !Number.isFinite(complianceState.capApplicationSubmittedDay);
                 const cmsProfilePending = hasCertificate && complianceState.certificationPath === 'cms' && complianceState.certificate.grade === 'registration' && !Number.isFinite(complianceState.cmsApplicationSubmittedDay);
                 const cmsInitialAnnounced = hasCertificate && complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open' && Number.isFinite(complianceState.cmsInspectionScheduledDay) && (complianceState.cmsInspectionScheduledDay - currentDay) <= 14;
+                const ppmTimeline = getPpmTimeline();
                 if (floorInspectionLabel) {
                     floorInspectionLabel.textContent = capApplicationPending
                         ? 'Time to apply to CAP'
                         : cmsProfilePending
                             ? 'CMS survey profile'
-                            : complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open'
-                                ? 'CAP initial inspection'
-                                : cmsInitialAnnounced
-                                    ? 'CMS survey notice'
-                                    : complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open'
-                                        ? 'CMS survey window'
-                                        : 'Inspection window';
+                            : ppmTimeline
+                                ? 'Survey / Renewal'
+                                : complianceState.capInspectionCycle === 'initial' && complianceState.capInspectionStatus === 'window-open'
+                                    ? 'CAP initial inspection'
+                                    : cmsInitialAnnounced
+                                        ? 'CMS survey notice'
+                                        : complianceState.certificationPath === 'cms' && complianceState.cmsInspectionStatus === 'window-open'
+                                            ? 'CMS survey window'
+                                            : 'Inspection window';
                 }
                 if (!hasCertificate) floorInspection.textContent = '';
                 else if (complianceState.certificate.grade === 'waiver') floorInspection.textContent = 'Waived (No routine survey)';
+                else if (ppmTimeline) {
+                    if (ppmTimeline.expired) floorInspection.textContent = 'Expired · Renew PPM';
+                    else if (ppmTimeline.renewalWindowOpen) floorInspection.textContent = `Renewal open · ${ppmTimeline.daysUntilExpiry}d left`;
+                    else if (ppmTimeline.verificationOverdue || ppmTimeline.daysUntilVerification <= 0) floorInspection.textContent = 'Semi-annual check due';
+                    else floorInspection.textContent = 'No routine survey (2-yr)';
+                }
                 else if (capApplicationPending) {
                     const daysToApply = Math.max(0, (complianceState.capApplicationDeadlineDay ?? (currentDay + 330)) - currentDay);
                     floorInspection.textContent = daysToApply === 0
@@ -5114,12 +5264,14 @@
             const complexity = document.querySelector('input[name="lab-complexity"]:checked')?.value;
             const pathSection = document.getElementById('registration-pathway-section');
             const submitBtn = document.getElementById('registration-submit-btn');
-            const isWaived = complexity === 'waived';
-            if (pathSection) pathSection.hidden = isWaived;
+            const noSurveyPathway = complexity === 'waived' || complexity === 'ppm';
+            if (pathSection) pathSection.hidden = noSurveyPathway;
             if (submitBtn) {
-                submitBtn.textContent = isWaived
+                submitBtn.textContent = complexity === 'waived'
                     ? `Submit CMS-116 (Certificate of Waiver) · $${gameConfig.waiverFee}`
-                    : `Submit CMS-116 (Registration) · $${gameConfig.registrationFee.toLocaleString()}`;
+                    : complexity === 'ppm'
+                        ? `Submit CMS-116 (Certificate for PPM) · $${gameConfig.ppmFee}`
+                        : `Submit CMS-116 (Registration) · $${gameConfig.registrationFee.toLocaleString()}`;
             }
         }
         function submitRegistration() {
@@ -5134,8 +5286,34 @@
                 complianceState.agency = 'CMS';
                 complianceState.cliaId ||= generateCliaId();
                 complianceState.inspectionTimer = 730;
+                complianceState.testingDisabled = false;
                 complianceState.certificate = { title: 'Certificate of Waiver', grade: 'waiver', issuedDay: currentDay, expiresDay: currentDay + 730 };
                 recordTurnEvent({ category: 'event', severity: 'info', title: 'CLIA Certificate of Waiver Issued', detail: `Form CMS-116 approved ($${gameConfig.waiverFee}). CLIA ID ${complianceState.cliaId} is now active for CLIA-waived testing.` });
+                closeComplianceModal(); updateUI();
+                return;
+            }
+            if (complexity === 'ppm') {
+                if (currentBudget < gameConfig.ppmFee) { alert(`The $${gameConfig.ppmFee} Certificate for PPM Procedures fee cannot be paid.`); return; }
+                currentBudget -= gameConfig.ppmFee;
+                complianceState.complexity = 'ppm';
+                complianceState.certificationPath = 'ppm';
+                complianceState.agency = 'CMS';
+                complianceState.cliaId ||= generateCliaId();
+                complianceState.inspectionTimer = 730;
+                complianceState.testingDisabled = false;
+                complianceState.ppmRenewalNoticeSentDay = null;
+                complianceState.ppmFinalNoticeSentDay = null;
+                complianceState.ppmLastVerificationDay = currentDay;
+                complianceState.ppmNextVerificationDueDay = currentDay + 180;
+                complianceState.ppmVerificationNoticeDay = null;
+                complianceState.ppmRenewalCount = 0;
+                complianceState.certificate = { title: 'Certificate for PPM Procedures', grade: 'ppm', issuedDay: currentDay, expiresDay: currentDay + 730 };
+                recordTurnEvent({
+                    category: 'event',
+                    severity: 'info',
+                    title: 'CLIA Certificate for PPM Procedures Issued',
+                    detail: `Form CMS-116 approved ($${gameConfig.ppmFee}). CLIA ID ${complianceState.cliaId} is valid 2 years (no routine survey; semi-annual accuracy check every 180d; renewal window opens 180d before expiration). Covers waived tests plus 9 provider-only microscopic exams — upgrade to Moderate/High Registration to run automated non-waived lab analyzers.`
+                });
                 closeComplianceModal(); updateUI();
                 return;
             }
@@ -5145,6 +5323,7 @@
             complianceState.complexity = complexity; complianceState.certificationPath = certificationPath; complianceState.agency = 'CMS';
             complianceState.cliaId ||= generateCliaId();
             complianceState.inspectionTimer = 90;
+            complianceState.testingDisabled = false;
             complianceState.capApplicationDeadlineDay = certificationPath === 'cap' ? currentDay + 330 : null;
             complianceState.capApplicationSubmittedDay = null;
             complianceState.capNumber = null;
@@ -5171,37 +5350,83 @@
             complianceState.cmsReinspectionWindowStartDay = null;
             complianceState.cmsReinspectionScheduledDay = null;
             complianceState.cmsReinspectionWindowDaysRemaining = null;
+            complianceState.ppmRenewalNoticeSentDay = null;
+            complianceState.ppmFinalNoticeSentDay = null;
+            complianceState.ppmNextVerificationDueDay = null;
+            complianceState.ppmLastVerificationDay = null;
+            complianceState.ppmVerificationNoticeDay = null;
+            complianceState.ppmRenewalCount = 0;
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
             recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Registration Issued (${complexity} complexity)`, detail: `Form CMS-116 approved for ${certificationPath.toUpperCase()} pathway. CLIA ID: ${complianceState.cliaId}.${certificationPath === 'cap' ? ' You have 11 months (330 days) to submit your formal CAP application under Manage → Compliance.' : ' Open Compliance to submit your State Agency Survey Profile (42 CFR §493.1777).'}` });
             closeComplianceModal(); updateUI();
         }
+        function onUpgradeComplexityChange() {
+            const complexity = document.querySelector('input[name="upgrade-complexity"]:checked')?.value;
+            const pathSection = document.getElementById('upgrade-pathway-section');
+            const submitBtn = document.getElementById('upgrade-submit-btn');
+            const isPpm = complexity === 'ppm';
+            if (pathSection) pathSection.hidden = isPpm;
+            if (submitBtn) {
+                submitBtn.textContent = isPpm
+                    ? `Submit Upgrade to PPM · $${gameConfig.ppmFee}`
+                    : `Submit Upgrade · $${gameConfig.registrationFee.toLocaleString()}`;
+            }
+        }
         function openComplexityUpgradeForm() {
+            const fromPpm = complianceState.complexity === 'ppm';
+            const ppmOptionHtml = fromPpm
+                ? ''
+                : `<label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="ppm" onchange="onUpgradeComplexityChange()"><strong>Provider-Performed Microscopy (PPM) · $${gameConfig.ppmFee}</strong><span>Moderate-complexity subcategory (42 CFR §493.19) for clinician offices: waived tests + 9 provider-only microscopic exams. Valid 2 years with no routine survey; does not cover automated non-waived lab analyzers.</span></label>`;
             complianceContent.innerHTML = `
-                <div class="compliance-section registration-intro"><span class="cap-form-kicker">Updated CMS-116</span><h3>Upgrade from Certificate of Waiver</h3><p class="devtools-note">Upgrade your CLIA certificate to Moderate or High Complexity ($${gameConfig.registrationFee.toLocaleString()}) to perform non-waived testing and pursue CMS Compliance or CAP Accreditation.</p></div>
+                <div class="compliance-section registration-intro"><span class="cap-form-kicker">Updated CMS-116</span><h3>Upgrade from ${fromPpm ? 'Certificate for PPM Procedures' : 'Certificate of Waiver'}</h3><p class="devtools-note">Upgrade your CLIA certificate to Moderate or High Complexity ($${gameConfig.registrationFee.toLocaleString()}) to operate automated non-waived laboratory analyzers and pursue CMS Compliance or CAP Accreditation.</p></div>
                 <div class="compliance-section"><h3>Target Complexity</h3>
                     <div class="compliance-grid">
-                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="moderate" checked><strong>Moderate Complexity</strong><span>Covers waived and moderate-complexity instruments (requires qualified testing staff, method verification, QC, PT, SOP, LIS, and 6-element competencies).</span></label>
-                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="high"><strong>High Complexity</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity MLS staffing).</span></label>
+                        ${ppmOptionHtml}
+                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="moderate" checked onchange="onUpgradeComplexityChange()"><strong>Moderate Complexity · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Covers waived and moderate-complexity instruments (requires qualified testing staff, method verification, QC, PT, SOP, LIS, and 6-element competencies).</span></label>
+                        <label class="compliance-choice"><input type="radio" name="upgrade-complexity" value="high" onchange="onUpgradeComplexityChange()"><strong>High Complexity · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity MLS staffing).</span></label>
                     </div>
                 </div>
-                <div class="compliance-section"><h3>Certificate Pathway</h3>
+                <div class="compliance-section" id="upgrade-pathway-section"><h3>Certificate Pathway</h3>
                     <div class="compliance-grid certificate-path-grid">
                         <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cms"><strong>CMS Certificate of Compliance</strong><span>State Agency on-site survey (90–180d window, announced ≤14d prior), Form CMS-2567 with 10-day response deadline, and 2-year biennial recertification.</span></label>
                         <label class="compliance-choice"><input type="radio" name="upgrade-path" value="cap" checked><strong>CAP Laboratory Accreditation</strong><span>Submit formal CAP application within 11 months (330 days) of registration; announced initial inspection occurs within 90 days after CAP application submission, with non-monetary 30-day Plans of Correction.</span></label>
                     </div>
                 </div>
-                <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back</button><button class="compliance-action" onclick="confirmWaiverUpgrade()">Submit Upgrade · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
+                <div class="cap-form-actions"><button class="quiz-back-btn" onclick="renderComplianceModal()">Back</button><button class="compliance-action" id="upgrade-submit-btn" onclick="confirmWaiverUpgrade()">Submit Upgrade · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
         }
         function confirmWaiverUpgrade() {
             const complexity = document.querySelector('input[name="upgrade-complexity"]:checked')?.value;
             const certificationPath = document.querySelector('input[name="upgrade-path"]:checked')?.value;
-            if (!complexity || !certificationPath) return;
+            if (!complexity) return;
+            const prevTitle = complianceState.certificate?.title || 'Certificate of Waiver';
+            if (complexity === 'ppm') {
+                if (currentBudget < gameConfig.ppmFee) { alert(`Insufficient funds. You need $${gameConfig.ppmFee} to obtain a Certificate for PPM Procedures.`); return; }
+                currentBudget -= gameConfig.ppmFee;
+                complianceState.complexity = 'ppm';
+                complianceState.certificationPath = 'ppm';
+                complianceState.agency = 'CMS';
+                complianceState.inspectionTimer = 730;
+                complianceState.testingDisabled = false;
+                complianceState.ppmRenewalNoticeSentDay = null;
+                complianceState.ppmFinalNoticeSentDay = null;
+                complianceState.ppmLastVerificationDay = currentDay;
+                complianceState.ppmNextVerificationDueDay = currentDay + 180;
+                complianceState.ppmVerificationNoticeDay = null;
+                complianceState.ppmRenewalCount = 0;
+                complianceState.certificate = { title: 'Certificate for PPM Procedures', grade: 'ppm', issuedDay: currentDay, expiresDay: currentDay + 730 };
+                recordTurnEvent({ category: 'event', severity: 'info', title: 'CLIA Certificate Updated to PPM Procedures', detail: `Updated from ${prevTitle} to Certificate for PPM Procedures ($${gameConfig.ppmFee}, valid 2 years, no routine survey; semi-annual accuracy checks every 180 days). Automated non-waived analyzers still require upgrading to Moderate/High Registration.` });
+                renderComplianceModal();
+                updateUI();
+                return;
+            }
+            if (!certificationPath) return;
             if (currentBudget < gameConfig.registrationFee) { alert(`Insufficient funds. You need $${gameConfig.registrationFee.toLocaleString()} to upgrade to Moderate/High Complexity.`); return; }
             currentBudget -= gameConfig.registrationFee;
             complianceState.complexity = complexity;
             complianceState.certificationPath = certificationPath;
             complianceState.agency = 'CMS';
             complianceState.inspectionTimer = 90;
+            complianceState.testingDisabled = false;
             complianceState.capApplication = null;
             complianceState.capApplicationDeadlineDay = certificationPath === 'cap' ? currentDay + 330 : null;
             complianceState.capApplicationSubmittedDay = null;
@@ -5229,8 +5454,14 @@
             complianceState.cmsReinspectionWindowStartDay = null;
             complianceState.cmsReinspectionScheduledDay = null;
             complianceState.cmsReinspectionWindowDaysRemaining = null;
+            complianceState.ppmRenewalNoticeSentDay = null;
+            complianceState.ppmFinalNoticeSentDay = null;
+            complianceState.ppmNextVerificationDueDay = null;
+            complianceState.ppmLastVerificationDay = null;
+            complianceState.ppmVerificationNoticeDay = null;
+            complianceState.ppmRenewalCount = 0;
             complianceState.certificate = { title: 'Certificate of Registration', grade: 'registration', issuedDay: currentDay, expiresDay: currentDay + 730 };
-            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Certificate Upgraded (${complexity} complexity)`, detail: `Upgraded from Certificate of Waiver to ${complexity} complexity under the ${certificationPath.toUpperCase()} pathway.${certificationPath === 'cap' ? ' You have 11 months (330 days) to submit your formal CAP application under Manage → Compliance.' : ' Open Compliance to submit your State Agency Survey Profile (42 CFR §493.1777).'}` });
+            recordTurnEvent({ category: 'event', severity: 'info', title: `CLIA Certificate Upgraded (${complexity} complexity)`, detail: `Upgraded from ${prevTitle} to ${complexity} complexity under the ${certificationPath.toUpperCase()} pathway.${certificationPath === 'cap' ? ' You have 11 months (330 days) to submit your formal CAP application under Manage → Compliance.' : ' Open Compliance to submit your State Agency Survey Profile (42 CFR §493.1777).'}` });
             renderComplianceModal();
             updateUI();
         }
@@ -5294,6 +5525,12 @@
             complianceState.cmsReinspectionWindowStartDay = null;
             complianceState.cmsReinspectionScheduledDay = null;
             complianceState.cmsReinspectionWindowDaysRemaining = null;
+            complianceState.ppmRenewalNoticeSentDay = null;
+            complianceState.ppmFinalNoticeSentDay = null;
+            complianceState.ppmNextVerificationDueDay = null;
+            complianceState.ppmLastVerificationDay = null;
+            complianceState.ppmVerificationNoticeDay = null;
+            complianceState.ppmRenewalCount = 0;
             complianceState.certificate = { title: 'Certificate of Waiver', grade: 'waiver', issuedDay: currentDay, expiresDay: currentDay + 730 };
             recordTurnEvent({
                 category: 'event',
@@ -5432,6 +5669,12 @@
                 cmsReinspectionWindowStartDay: null,
                 cmsReinspectionScheduledDay: null,
                 cmsReinspectionWindowDaysRemaining: null,
+                ppmRenewalNoticeSentDay: null,
+                ppmFinalNoticeSentDay: null,
+                ppmNextVerificationDueDay: null,
+                ppmLastVerificationDay: null,
+                ppmVerificationNoticeDay: null,
+                ppmRenewalCount: 0,
                 pocTimer: null,
                 deficiencies: [],
                 testingDisabled: false,
@@ -5969,6 +6212,7 @@
                     <div class="compliance-section"><h3>Laboratory Complexity</h3><p class="devtools-note">Choose the complexity level for testing performed by this laboratory.</p>
                         <div class="compliance-grid">
                             <label class="compliance-choice"><input type="radio" name="lab-complexity" value="waived" checked onchange="onRegistrationComplexityChange()"><strong>Waived · $${gameConfig.waiverFee}</strong><span>Issues a Certificate of Waiver covering all CLIA-waived tests and instruments. Follow manufacturer instructions for use (IFU) with no routine CMS/CAP survey.</span></label>
+                            <label class="compliance-choice"><input type="radio" name="lab-complexity" value="ppm" onchange="onRegistrationComplexityChange()"><strong>PPM (Provider-Performed Microscopy) · $${gameConfig.ppmFee}</strong><span>Moderate-complexity subcategory (42 CFR §493.19) for clinician offices: covers waived tests plus 9 provider-only microscopic exams (e.g., wet mounts, KOH, urine sediment). Valid 2 years with no routine survey, but restricted to MD/DO/DPM/NP/PA/CNM providers during patient visits — does not authorize automated moderate-complexity lab analyzers.</span></label>
                             <label class="compliance-choice"><input type="radio" name="lab-complexity" value="moderate" onchange="onRegistrationComplexityChange()"><strong>Moderate · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Issues a Certificate of Registration covering waived and moderate-complexity instruments (requires qualified testing staff, verification, QC, PT, SOP, and LIS verification).</span></label>
                             <label class="compliance-choice"><input type="radio" name="lab-complexity" value="high" onchange="onRegistrationComplexityChange()"><strong>High · $${gameConfig.registrationFee.toLocaleString()}</strong><span>Covers waived, moderate-, and high-complexity testing including in-house manual differentials (requires qualified high-complexity MLS staffing).</span></label>
                         </div>
@@ -6014,8 +6258,9 @@
                 return `<div class="compliance-finding"><div>${cmsTags}<p>${item.text}</p><span class="compliance-fine">${fineText} | Preventive action: ${item.action}</span></div>${renderFindingButtons(item)}</div>`;
             }).join('')}</div>` : '';
             let upgradeSection = '';
-            if (complianceState.complexity === 'waived') {
-                upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Scale Your Laboratory</span><h3>Upgrade to Moderate or High Complexity</h3><p class="devtools-note">File an updated CMS-116 ($${gameConfig.registrationFee.toLocaleString()}) when you are ready to acquire moderate- or high-complexity instruments and pursue CMS Compliance or CAP Accreditation.</p><button class="compliance-action" onclick="openComplexityUpgradeForm()">Upgrade CLIA Complexity · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
+            if (complianceState.complexity === 'waived' || complianceState.complexity === 'ppm') {
+                const isPpm = complianceState.complexity === 'ppm';
+                upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">Scale Your Laboratory</span><h3>Upgrade to Moderate or High Complexity</h3><p class="devtools-note">${isPpm ? 'PPM only authorizes waived tests and 9 provider-performed office microscopy exams — not automated non-waived lab analyzers. ' : ''}File an updated CMS-116 ($${gameConfig.registrationFee.toLocaleString()}) when you are ready to acquire moderate- or high-complexity instruments and pursue CMS Compliance or CAP Accreditation.</p><button class="compliance-action" onclick="openComplexityUpgradeForm()">Upgrade CLIA Complexity · $${gameConfig.registrationFee.toLocaleString()}</button></div>`;
             } else if (complianceState.complexity === 'moderate') {
                 upgradeSection = `<div class="compliance-section cap-status-section"><span class="cap-form-kicker">High Complexity Option</span><h3>Add In-House Manual Differentials</h3><p class="devtools-note">Upgrade to High Complexity ($${gameConfig.highComplexityUpgradeFee}, requires an MLS on staff) to perform microscopic manual differentials in-house and slash abnormal send-out losses to 1–2%.</p><button class="compliance-action" ${!hasQualifiedHighComplexityStaff() ? 'disabled' : ''} onclick="upgradeModerateToHighComplexity()">${hasQualifiedHighComplexityStaff() ? `Upgrade to High Complexity · $${gameConfig.highComplexityUpgradeFee}` : 'Hire an MLS First'}</button></div>`;
             }
@@ -6064,6 +6309,41 @@
                 } else {
                     capApplicationSection = `<div class="compliance-section cap-status-section cms-status-section"><span class="cap-form-kicker">Next step · 42 CFR §493.1777</span><h3>Submit CMS / State Agency Survey Profile</h3><p class="devtools-note">Your CLIA Certificate of Registration allows testing while awaiting your initial State Agency survey (within 90 days–12 months). Submit your Form CMS-116 facility &amp; volume profile once ready to enter the initial survey queue.</p><button class="compliance-action" onclick="openCmsApplicationForm()">Open CMS Survey Profile</button></div>`;
                 }
+            } else if (complianceState.certificationPath === 'ppm') {
+                const ppmTimeline = getPpmTimeline();
+                if (ppmTimeline) {
+                    const verifStatusText = ppmTimeline.verificationOverdue
+                        ? `Overdue by ${Math.abs(ppmTimeline.daysUntilVerification)} day${Math.abs(ppmTimeline.daysUntilVerification) === 1 ? '' : 's'} (was due Day ${ppmTimeline.nextVerificationDueDay})`
+                        : ppmTimeline.daysUntilVerification <= 0
+                            ? 'Due today'
+                            : `Due in ${ppmTimeline.daysUntilVerification} day${ppmTimeline.daysUntilVerification === 1 ? '' : 's'} (Day ${ppmTimeline.nextVerificationDueDay})`;
+                    const renewalStatusText = ppmTimeline.expired
+                        ? `Expired on Day ${ppmTimeline.expiresDay} — testing suspended until renewed`
+                        : ppmTimeline.renewalUrgent
+                            ? `Final 30-day window · ${ppmTimeline.daysUntilExpiry} day${ppmTimeline.daysUntilExpiry === 1 ? '' : 's'} until expiration (Day ${ppmTimeline.expiresDay})`
+                            : ppmTimeline.renewalWindowOpen
+                                ? `Renewal coupon issued · ${ppmTimeline.daysUntilExpiry} days remaining (pay at least 30d before Day ${ppmTimeline.expiresDay})`
+                                : `Renewal coupon opens Day ${ppmTimeline.renewalWindowStartDay} (180d before Day ${ppmTimeline.expiresDay} expiry)`;
+                    const ppmActions = [];
+                    if (ppmTimeline.verificationDue || ppmTimeline.verificationOverdue) {
+                        ppmActions.push(`<button class="compliance-action" onclick="completePpmSemiAnnualVerification()">Document Semi-Annual Accuracy Check</button>`);
+                    }
+                    if (ppmTimeline.renewalWindowOpen || ppmTimeline.expired) {
+                        ppmActions.push(`<button class="compliance-action" ${currentBudget < gameConfig.ppmFee ? 'disabled' : ''} onclick="renewPpmCertificate()">${currentBudget >= gameConfig.ppmFee ? `Renew PPM Certificate · $${gameConfig.ppmFee}` : `Need $${gameConfig.ppmFee} to Renew`}</button>`);
+                    }
+                    capApplicationSection = `
+                        <div class="compliance-section cap-status-section ppm-status-section">
+                            <span class="cap-form-kicker">Provider-Performed Microscopy · 42 CFR §493.19 &amp; §493.47</span>
+                            <h3>${ppmTimeline.expired ? 'PPM Certificate Expired' : 'Certificate for PPM Procedures Active'}</h3>
+                            <p class="devtools-note"><strong>Medical Laboratory Limitation:</strong> PPM is a moderate-complexity subcategory built for physician offices and clinics — the 9 approved microscopic exams (wet mounts, KOH preps, pinworm, fern test, post-coital exam, urine sediment, nasal eosinophils, fecal leukocytes, qualitative semen analysis) must be performed personally by an MD, DO, DPM, NP, PA, or CNM during a patient visit. <strong>MLAs, MLTs, and MLSs cannot perform PPM exams</strong>, and automated non-waived analyzers require upgrading to a Moderate/High Registration.</p>
+                            <div class="ppm-timeline-list">
+                                <div class="ppm-timeline-row"><span>Routine Survey (42 CFR §493.1775)</span><strong>Exempt · Complaint / ~2% random sample only</strong></div>
+                                <div class="ppm-timeline-row"><span>Semi-Annual Accuracy Check (§493.1236)</span><strong>${verifStatusText}</strong></div>
+                                <div class="ppm-timeline-row"><span>Biennial Renewal (2-yr / 730d cycle)</span><strong>${renewalStatusText}</strong></div>
+                            </div>
+                            ${ppmActions.length ? `<div class="cap-form-actions" style="justify-content:flex-start; margin-top:10px;">${ppmActions.join('')}</div>` : ''}
+                        </div>`;
+                }
             }
                 const cert = complianceState.certificate;
                 const isGoldCert = cert.grade === 'gold';
@@ -6071,32 +6351,41 @@
                 const isCmsGoldCert = isGoldCert && complianceState.agency !== 'CAP';
                 const certThemeClass = cert.grade === 'waiver'
                     ? 'cert-theme-waiver'
-                    : isCapCert
-                        ? 'cert-theme-cap'
-                        : isCmsGoldCert
-                            ? 'cert-theme-cms'
-                            : 'cert-theme-registration';
+                    : cert.grade === 'ppm'
+                        ? 'cert-theme-ppm'
+                        : isCapCert
+                            ? 'cert-theme-cap'
+                            : isCmsGoldCert
+                                ? 'cert-theme-cms'
+                                : 'cert-theme-registration';
                 const certSealCode = cert.grade === 'waiver'
                     ? 'COW'
-                    : cert.grade === 'registration'
-                        ? 'REG'
-                        : isCapCert
-                            ? 'CAP'
-                            : 'CMS';
+                    : cert.grade === 'ppm'
+                        ? 'PPM'
+                        : cert.grade === 'registration'
+                            ? 'REG'
+                            : isCapCert
+                                ? 'CAP'
+                                : 'CMS';
                 const certAuthorityLine = cert.grade === 'waiver'
                     ? 'CLIA · Certificate Status'
-                    : isCapCert
-                        ? 'College of American Pathologists · CLIA Deemed'
-                        : isCmsGoldCert
-                            ? 'CMS · CLIA Compliance Program'
-                            : 'CMS · CLIA Registration';
+                    : cert.grade === 'ppm'
+                        ? 'CMS · CLIA Provider-Performed Microscopy'
+                        : isCapCert
+                            ? 'College of American Pathologists · CLIA Deemed'
+                            : isCmsGoldCert
+                                ? 'CMS · CLIA Compliance Program'
+                                : 'CMS · CLIA Registration';
                 const complexityDisplay = complianceState.complexity === 'high'
                     ? `High Complexity${complianceState.manualDiffEnabled ? ' · Manual Diffs Active' : ''}`
                     : complianceState.complexity === 'moderate'
                         ? 'Moderate Complexity'
-                        : 'CLIA-Waived';
+                        : complianceState.complexity === 'ppm'
+                            ? 'PPM · Moderate Subcategory'
+                            : 'CLIA-Waived';
                 const daysValid = Number.isFinite(cert.expiresDay) ? Math.max(0, cert.expiresDay - currentDay) : null;
                 const validityText = daysValid === null ? 'Active' : daysValid > 0 ? `${daysValid} days remaining` : 'Expired';
+                const ppmTimelineForCard = getPpmTimeline();
                 const milestoneText = complianceState.pocTimer !== null
                     ? `${isCmsPath ? 'CMS-2567' : 'POC'} · ${complianceState.pocTimer}d left`
                     : isCapCert
@@ -6105,13 +6394,19 @@
                             ? (getCmsReinspectionTimeline()?.shortText || 'CMS Certified')
                             : cert.grade === 'waiver'
                                 ? 'No routine survey'
-                                : complianceState.certificationPath === 'cap'
-                                    ? (Number.isFinite(complianceState.capApplicationSubmittedDay) && Number.isFinite(complianceState.capInspectionScheduledDay)
-                                        ? `In ${Math.max(0, complianceState.capInspectionScheduledDay - currentDay)}d (Day ${complianceState.capInspectionScheduledDay})`
-                                        : 'CAP app. pending')
-                                    : (Number.isFinite(complianceState.cmsApplicationSubmittedDay)
-                                        ? 'CMS survey window'
-                                        : 'CMS profile pending');
+                                : cert.grade === 'ppm'
+                                    ? (ppmTimelineForCard?.expired
+                                        ? 'Expired · Renew'
+                                        : ppmTimelineForCard?.renewalWindowOpen
+                                            ? `Renewal · ${ppmTimelineForCard.daysUntilExpiry}d left`
+                                            : 'No routine survey')
+                                    : complianceState.certificationPath === 'cap'
+                                        ? (Number.isFinite(complianceState.capApplicationSubmittedDay) && Number.isFinite(complianceState.capInspectionScheduledDay)
+                                            ? `In ${Math.max(0, complianceState.capInspectionScheduledDay - currentDay)}d (Day ${complianceState.capInspectionScheduledDay})`
+                                            : 'CAP app. pending')
+                                        : (Number.isFinite(complianceState.cmsApplicationSubmittedDay)
+                                            ? 'CMS survey window'
+                                            : 'CMS profile pending');
 
                 const certificateGraphicCard = `
                     <aside class="compliance-cert-frame ${certThemeClass}" aria-label="Certificate Status">
@@ -6166,7 +6461,9 @@
                     ? 'Cancel CLIA Registration'
                     : cert.grade === 'waiver'
                         ? 'Cancel Certificate of Waiver'
-                        : `Cancel ${cert.title}`;
+                        : cert.grade === 'ppm'
+                            ? 'Cancel Certificate for PPM'
+                            : `Cancel ${cert.title}`;
                 const cancelSection = `
                     <div class="compliance-section compliance-cancel-section">
                         <div>
@@ -6546,66 +6843,6 @@
             }
             document.querySelectorAll('[data-delegation-slot-id]').forEach(el => el.classList.remove('drop-hover'));
             const hit = document.elementFromPoint(event.clientX, event.clientY);
-            hit?.closest('[data-delegation-slot-id]')?.classList.add('drop-hover');
-        }
-        function handleDelegationPointerUp(event) {
-            if (!draggedDelegationMemberId) return;
-            const memberId = draggedDelegationMemberId;
-            const hit = document.elementFromPoint(event.clientX, event.clientY);
-            const slotEl = hit?.closest('[data-delegation-slot-id]');
-            const positionId = slotEl?.dataset.delegationSlotId || null;
-            document.querySelectorAll('[data-delegation-staff-id].dragging').forEach(el => el.classList.remove('dragging'));
-            document.querySelectorAll('[data-delegation-slot-id]').forEach(el => el.classList.remove('drag-eligible', 'drag-ineligible', 'drop-hover'));
-            delegationDragGhost?.remove();
-            delegationDragGhost = null;
-            draggedDelegationMemberId = null;
-            if (positionId) {
-                attemptDelegationAssignment(memberId, positionId);
-            }
-        }
-        document.addEventListener('pointerdown', handleDelegationPointerDown);
-        document.addEventListener('pointermove', moveDelegationDragGhost);
-        document.addEventListener('pointerup', handleDelegationPointerUp);
-        function getStaffCompetencyStatus(member, catalogId) {
-            const cat = getCatalogItem(catalogId);
-            if (!member || !cat) return { status: 'na', label: 'N/A', nextLabel: '', dueDay: null };
-            member.training ||= {};
-            member.competencies ||= {};
-            const trained = member.training[cat.id];
-            if (!trained) {
-                return { status: 'untrained', label: 'Initial Training Needed', nextLabel: 'Initial Training', dueDay: currentDay };
-            }
-            if (cat.waived) {
-                return { status: 'current', label: `Trained Day ${trained.trainedDay}`, nextLabel: 'Initial Training Complete', dueDay: null };
-            }
-            const history = Array.isArray(member.competencies[cat.id]) ? member.competencies[cat.id] : [];
-            const hasSixMonth = history.some(c => c.type === '6-month');
-            const hasTwelveMonth = history.some(c => c.type === '12-month');
-            let nextType = '6-month';
-            let nextLabel = '6-Month';
-            let dueDay = trained.trainedDay + 180;
-            if (hasSixMonth && !hasTwelveMonth) {
-                nextType = '12-month';
-                nextLabel = '12-Month';
-                dueDay = trained.trainedDay + 365;
-            } else if (hasTwelveMonth) {
-                const last = history[history.length - 1];
-                nextType = 'annual';
-                nextLabel = 'Annual';
-                dueDay = (last?.completedDay || trained.trainedDay) + 365;
-            }
-            if (currentDay > dueDay) {
-                return { status: 'overdue', label: `${nextLabel} Overdue (Due Day ${dueDay})`, nextType, nextLabel, dueDay };
-            }
-            if (dueDay - currentDay <= 30) {
-                return { status: 'due-soon', label: `${nextLabel} Due Day ${dueDay}`, nextType, nextLabel, dueDay };
-            }
-            return { status: 'current', label: `Current · Next ${nextLabel} Day ${dueDay}`, nextType, nextLabel, dueDay };
-        }
-        let activeCompetencyTarget = null;
-        function openCompetencyModal(personnelId, catalogId = null, instrumentId = null) {
-            const member = personnel.find(item => item.id === personnelId);
-            if (!member) return;
             const assignedInst = ownedInstruments.find(inst => inst.id === (instrumentId || member.assignedInstrumentId));
             const targetCatalogId = catalogId || assignedInst?.catalogId || ownedInstruments[0]?.catalogId || 'benchtop_poc_analyzer';
             activeCompetencyTarget = { personnelId, catalogId: targetCatalogId, instrumentId: assignedInst?.id || null, lockedToInstrument: Boolean(assignedInst) };

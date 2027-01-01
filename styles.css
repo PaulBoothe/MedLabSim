@@ -39,6 +39,7 @@
         .floor-certificate-label { position: absolute; top: 8px; left: 8px; color: currentColor; font-size: .52rem; font-weight: 900; letter-spacing: .04em; text-align: left; }
         .floor-certificate-graphic.cap-seal { border-color: #c4b5fd; color: #ddd6fe; background: linear-gradient(160deg, rgba(139,92,246,.3), rgba(30,27,75,.95)); box-shadow: 0 0 9px rgba(167,139,250,.22); }
         .floor-certificate-graphic.cms-seal { border-color: #38bdf8; color: #bae6fd; background: linear-gradient(160deg, rgba(14,165,233,.28), rgba(8,47,73,.95)); box-shadow: 0 0 9px rgba(56,189,248,.24); }
+        .floor-certificate-graphic.ppm-seal { border-color: #f472b6; color: #fbcfe8; background: linear-gradient(160deg, rgba(219,39,119,.26), rgba(49,16,44,.95)); box-shadow: 0 0 9px rgba(244,114,182,.24); }
         .floor-compliance-eyebrow { display: none; }
         .floor-compliance-header h2 { margin: 0; color: var(--text-main); font-size: 0.75rem; line-height: 1.15; }
         .floor-compliance-manage { flex: 0 0 auto; margin-left: 8px; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 5px; background: transparent; color: var(--accent-color); font-size: 0.62rem; font-weight: 700; text-transform: uppercase; cursor: pointer; }
@@ -251,6 +252,7 @@
         .compliance-hero-left > .compliance-section { margin-bottom: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; }
         .compliance-cert-frame { position: relative; padding: 7px; border-radius: 10px; background: linear-gradient(145deg, rgba(251, 191, 36, 0.28), rgba(15, 23, 42, 0.95) 45%, rgba(56, 189, 248, 0.22)); border: 1.5px solid rgba(251, 191, 36, 0.55); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.1); display: flex; }
         .compliance-cert-frame.cert-theme-waiver { border-color: rgba(45, 212, 191, 0.65); background: linear-gradient(145deg, rgba(20, 184, 166, 0.22), rgba(15, 23, 42, 0.96) 48%, rgba(56, 189, 248, 0.16)); }
+        .compliance-cert-frame.cert-theme-ppm { border-color: rgba(244, 114, 182, 0.68); background: linear-gradient(145deg, rgba(219, 39, 119, 0.22), rgba(20, 16, 36, 0.96) 50%, rgba(168, 85, 247, 0.18)); }
         .compliance-cert-frame.cert-theme-registration { border-color: rgba(251, 191, 36, 0.62); background: linear-gradient(145deg, rgba(245, 158, 11, 0.2), rgba(15, 23, 42, 0.96) 50%, rgba(56, 189, 248, 0.16)); }
         .compliance-cert-frame.cert-theme-cms { border-color: rgba(56, 189, 248, 0.8); background: linear-gradient(145deg, rgba(56, 189, 248, 0.28), rgba(15, 23, 42, 0.95) 50%, rgba(251, 191, 36, 0.25)); }
         .compliance-cert-frame.cert-theme-cap { border-color: rgba(196, 181, 253, 0.82); background: linear-gradient(145deg, rgba(139, 92, 246, 0.3), rgba(20, 18, 52, 0.96) 50%, rgba(251, 191, 36, 0.24)); }
@@ -261,15 +263,18 @@
         .compliance-cert-corner.bl { bottom: 5px; left: 5px; border-width: 0 0 2px 2px; }
         .compliance-cert-corner.br { bottom: 5px; right: 5px; border-width: 0 2px 2px 0; }
         .cert-theme-waiver .compliance-cert-corner { border-color: rgba(45, 212, 191, 0.7); }
+        .cert-theme-ppm .compliance-cert-corner { border-color: rgba(244, 114, 182, 0.72); }
         .cert-theme-cms .compliance-cert-corner { border-color: rgba(56, 189, 248, 0.8); }
         .cert-theme-cap .compliance-cert-corner { border-color: rgba(196, 181, 253, 0.85); }
         .compliance-cert-eyebrow { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); text-align: center; }
         .compliance-cert-title { margin: 5px 0 7px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.18rem; font-weight: 700; line-height: 1.2; text-align: center; color: #fde68a; letter-spacing: 0.02em; }
         .cert-theme-waiver .compliance-cert-title { color: #99f6e4; }
+        .cert-theme-ppm .compliance-cert-title { color: #fbcfe8; }
         .cert-theme-cms .compliance-cert-title { color: #bae6fd; }
         .cert-theme-cap .compliance-cert-title { color: #e9d5ff; }
         .compliance-cert-complexity-pill { align-self: center; padding: 3px 11px; border-radius: 999px; border: 1px solid rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.12); color: #fef3c7; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; text-align: center; }
         .cert-theme-waiver .compliance-cert-complexity-pill { border-color: rgba(45, 212, 191, 0.5); background: rgba(20, 184, 166, 0.16); color: #ccfbf1; }
+        .cert-theme-ppm .compliance-cert-complexity-pill { border-color: rgba(244, 114, 182, 0.52); background: rgba(219, 39, 119, 0.18); color: #fce7f3; }
         .cert-theme-cms .compliance-cert-complexity-pill { border-color: rgba(56, 189, 248, 0.55); background: rgba(14, 165, 233, 0.18); color: #e0f2fe; }
         .cert-theme-cap .compliance-cert-complexity-pill { border-color: rgba(196, 181, 253, 0.58); background: rgba(139, 92, 246, 0.22); color: #f3e8ff; }
         .compliance-cert-divider { height: 1px; margin: 10px 0 9px; background: linear-gradient(90deg, transparent, rgba(226, 232, 240, 0.35), transparent); }
@@ -279,8 +284,14 @@
         .compliance-cert-field strong { font-size: 0.74rem; color: var(--text-main); font-weight: 700; overflow-wrap: anywhere; }
         .compliance-cert-seal { position: absolute; right: 10px; bottom: 10px; color: #fbbf24; opacity: 0.95; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
         .cert-theme-waiver .compliance-cert-seal { color: #2dd4bf; }
+        .cert-theme-ppm .compliance-cert-seal { color: #f472b6; }
         .cert-theme-cms .compliance-cert-seal { color: #38bdf8; }
         .cert-theme-cap .compliance-cert-seal { color: #c4b5fd; }
+        .ppm-status-section { border-color: rgba(244, 114, 182, 0.42); }
+        .ppm-timeline-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+        .ppm-timeline-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 10px; border-radius: 6px; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(51, 65, 85, 0.7); font-size: 0.78rem; flex-wrap: wrap; }
+        .ppm-timeline-row span { color: var(--text-muted); }
+        .ppm-timeline-row strong { color: var(--text-main); text-align: right; }
         .compliance-cancel-section { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border-color: rgba(248, 113, 113, 0.35); background: rgba(127, 29, 29, 0.12); margin-bottom: 0; }
         .compliance-cancel-section h3 { color: #fca5a5; margin-bottom: 6px; }
         .compliance-cancel-section > div:first-child { flex: 1 1 360px; }
